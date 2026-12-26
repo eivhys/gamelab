@@ -1,5 +1,5 @@
 import { setReady, toggleClaim } from '../game/loot'
-import { addPlayer, backToLobby, hitBoss, hurt, movePlayer, newGame, pickUp, removePlayer, startRun, step, useCharm } from '../game/sim'
+import { addPlayer, backToLobby, hitBoss, hurt, movePlayer, newGame, pickUp, removePlayer, startRun, step, swing, useCharm } from '../game/sim'
 import type { Game, GameEvent, Look, Rng, Vec } from '../game/types'
 import { type GuestMsg, type HostMsg, type Refusal, VERSION, parseGuestMsg } from './protocol'
 import type { Link, Transport } from './transport'
@@ -59,6 +59,9 @@ export async function hostSession(transport: Transport, code: string, look: Look
         // A move from the previous phase would undo the new starting position.
         if (m.phase === g.phase) movePlayer(g, id, m.pos, m.aim, m.blocking)
         break
+      case 'swing':
+        publish(swing(g, id, m.weapon))
+        break
       case 'hit':
         publish(hitBoss(g, id, m.weapon, m.part))
         break
@@ -72,7 +75,7 @@ export async function hostSession(transport: Transport, code: string, look: Look
         toggleClaim(g, id, m.item)
         break
       case 'charm':
-        useCharm(g, id)
+        publish(useCharm(g, id))
         break
       case 'ready':
         setReady(g, id, m.ready)

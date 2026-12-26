@@ -189,7 +189,7 @@ test('weak point returns 15 s after resistance does', () => {
   g.phase = 'rematch'
   g.boss.weakHp = 5
   g.players.a.pos = { x: -3, z: 0 }
-  hitBoss(g, 'a', 'club', 'weak')
+  hitBoss(g, 'a', 'cleaver', 'weak')
   run(g, 24.9)
   expect(g.boss.weakHp).toBe(0)
   run(g, 0.2)

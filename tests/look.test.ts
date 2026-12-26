@@ -10,14 +10,14 @@ afterEach(() => {
 const rng = () => 0.99
 
 test('saved look is restored', () => {
-  saveLook({ name: 'Bo', hat: 2, outfit: 3 })
-  expect(loadLook(rng)).toEqual({ name: 'Bo', hat: 2, outfit: 3 })
+  saveLook({ name: 'Bo', hat: 2, outfit: 3, weapon: 1 })
+  expect(loadLook(rng)).toEqual({ name: 'Bo', hat: 2, outfit: 3, weapon: 1 })
 })
 
 test.each(['{broken', 'null', '[]', '"x"'])('corrupt storage %s gives a random valid look', (text) => {
   localStorage.setItem('cursed-cartridge-look', text)
   const look = loadLook(rng)
-  expect(look).toMatchObject({ hat: 5, outfit: 3 })
+  expect(look).toMatchObject({ hat: 5, outfit: 3, weapon: 3 })
   expect(cleanLook(look)).toEqual(look)
 })
 
@@ -25,5 +25,5 @@ test('blocked storage gives a random look and does not throw', () => {
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
   expect(loadLook(rng).hat).toBe(5)
-  expect(() => saveLook({ name: 'Bo', hat: 0, outfit: 0 })).not.toThrow()
+  expect(() => saveLook({ name: 'Bo', hat: 0, outfit: 0, weapon: 0 })).not.toThrow()
 })

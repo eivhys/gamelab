@@ -10,9 +10,11 @@ const slamAt = (x: number, z: number): Attack => ({ id: 1, kind: 'slam', zone: {
 
 let g: Game
 let sent: { t: string; [k: string]: unknown }[]
+let swings: { t: string; [k: string]: unknown }[]
 function player() {
   sent = []
-  const session = { myId: 'a', game: () => g, send: (m: never) => void sent.push(m), move: () => {} } as unknown as Session
+  swings = []
+  const session = { myId: 'a', game: () => g, send: (m: { t: string }) => void (m.t === 'swing' ? swings : sent).push(m), move: () => {} } as unknown as Session
   const p = createLocalPlayer(session)
   let now = 100
   const run = (seconds: number, input: Partial<Input> = {}) => {
@@ -101,7 +103,7 @@ test('statues cannot move or attack', () => {
   expect(sent).toEqual([])
 })
 
-test('club hits the part in front of you, only in reach and facing the boss', () => {
+test('starting weapon hits the part in front of you, only in reach and facing the boss', () => {
   const { p, run } = player()
   run(0.1, { attack: true })
   expect(sent).toEqual([])
@@ -109,7 +111,7 @@ test('club hits the part in front of you, only in reach and facing the boss', ()
   run(0.6, { attack: true, aim: { x: 0, z: 9 } })
   expect(sent).toEqual([])
   run(0.6, { attack: true })
-  expect(sent[0]).toEqual({ t: 'hit', weapon: 'club', part: 'horn' })
+  expect(sent[0]).toEqual({ t: 'hit', weapon: 'cleaver', part: 'horn' })
 })
 
 test('lance dashes toward the aim and hits on the way', () => {
@@ -185,4 +187,11 @@ test('holding one of two shields keeps blocking', () => {
   expect(sent).toEqual([])
   run(0.02)
   expect(sent).toEqual([{ t: 'hit', weapon: 'shield', part: 'horn' }])
+})
+
+test('swings are announced even when they miss, so teammates see them', () => {
+  const { run } = player()
+  run(0.1, { attack: true })
+  expect(swings).toEqual([{ t: 'swing', weapon: 'cleaver' }])
+  expect(sent).toEqual([])
 })

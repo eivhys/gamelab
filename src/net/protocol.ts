@@ -1,14 +1,17 @@
 import { CFG } from '../game/config'
 import type { Game, GameEvent, HitPart, Look, Phase, Vec, Weapon } from '../game/types'
 
-export const VERSION = 1
+export const VERSION = 2
 export const HATS = ['None', 'Wizard hat', 'Bucket', 'Traffic cone', "Chef's hat", 'Crown']
+/** In the same order as STARTERS. */
+export const WEAPONS = ['Cleaver', 'Hammer', 'Frying pan', 'Lantern']
 export const OUTFITS = ['Tunic', 'Robe', 'Overalls', 'Barrel']
 
 export type GuestMsg =
   | { t: 'hello'; v: number; look: Look }
   | { t: 'look'; look: Look }
   | { t: 'move'; seq: number; phase: Phase; pos: Vec; aim: number; blocking: boolean }
+  | { t: 'swing'; weapon: Weapon }
   | { t: 'hit'; weapon: Weapon; part: HitPart }
   | { t: 'hurt'; attack: number }
   | { t: 'pickup' | 'claim'; item: string }
@@ -26,6 +29,7 @@ const PARTS: unknown[] = ['tail', 'shell', 'horn', 'weak', 'body'] satisfies Hit
 const PHASES: unknown[] = ['lobby', 'fight', 'loot', 'rematch', 'result'] satisfies Phase[]
 const obj = (v: unknown): Record<string, unknown> | null =>
   typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null
+const isWeapon = (v: unknown): v is Weapon => typeof v === 'string' && Object.hasOwn(CFG.weapons, v)
 const int = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0
 const within = (v: unknown, max: number): v is number => typeof v === 'number' && Math.abs(v) <= max
 
@@ -40,6 +44,7 @@ export function cleanLook(raw: unknown): Look {
     name: /[^\p{Cf}\p{Z}]/u.test(name) ? name : 'Nobody',
     hat: pick(o.hat, HATS),
     outfit: pick(o.outfit, OUTFITS),
+    weapon: pick(o.weapon, WEAPONS),
   }
 }
 
@@ -59,9 +64,11 @@ export function parseGuestMsg(raw: unknown): GuestMsg | null {
       if (!int(m.seq) || !PHASES.includes(m.phase) || typeof m.blocking !== 'boolean') return null
       return { t: 'move', seq: m.seq, phase: m.phase as Phase, pos: { x: pos.x, z: pos.z }, aim: m.aim, blocking: m.blocking }
     }
+    case 'swing':
+      return isWeapon(m.weapon) ? { t: 'swing', weapon: m.weapon } : null
     case 'hit':
-      return typeof m.weapon === 'string' && Object.hasOwn(CFG.weapons, m.weapon) && PARTS.includes(m.part)
-        ? { t: 'hit', weapon: m.weapon as Weapon, part: m.part as HitPart }
+      return isWeapon(m.weapon) && PARTS.includes(m.part)
+        ? { t: 'hit', weapon: m.weapon, part: m.part as HitPart }
         : null
     case 'hurt':
       return int(m.attack) ? { t: 'hurt', attack: m.attack } : null

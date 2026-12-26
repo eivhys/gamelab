@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest'
 import type { GameEvent } from '../src/game/types'
+import { VERSION } from '../src/net/protocol'
 import { hostSession, joinSession, newRoomCode } from '../src/net/session'
 import type { Link, Transport } from '../src/net/transport'
 
-const look = (name: string, hat = 0) => ({ name, hat, outfit: 0 })
+const look = (name: string, hat = 0) => ({ name, hat, outfit: 0, weapon: 0 })
 const rng = () => 0.5
 
 /** Two linked ends that deliver JSON copies immediately. */
@@ -154,7 +155,7 @@ test('garbage from a guest changes nothing and does not throw', async () => {
   const { host, raw } = await room(1)
   host.startRun()
   const before = JSON.stringify(host.game())
-  for (const m of [null, 'x', { t: 'hit' }, { t: 'startRun' }, { t: 'hello', v: 1, look: look('Again') }]) raw[0].send(m)
+  for (const m of [null, 'x', { t: 'hit' }, { t: 'startRun' }, { t: 'hello', v: VERSION, look: look('Again') }]) raw[0].send(m)
   expect(JSON.stringify(host.game())).toBe(before)
 })
 

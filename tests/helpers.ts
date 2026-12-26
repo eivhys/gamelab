@@ -3,7 +3,7 @@ import { ahead } from '../src/game/geometry'
 import { addPlayer, newGame, startRun } from '../src/game/sim'
 import type { Game, ItemKind, Vec } from '../src/game/types'
 
-export const look = { name: 'Bo', hat: 0, outfit: 0 }
+export const look = { name: 'Bo', hat: 0, outfit: 0, weapon: 0 }
 
 /** A started fight with the boss at the center facing +z and everyone in reach of it. */
 export function fight(...ids: string[]): Game {

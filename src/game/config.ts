@@ -1,4 +1,4 @@
-import type { AttackKind, DamageType, ItemKind, Part, Weapon } from './types'
+import type { AttackKind, DamageType, ItemKind, Part, Starter, Weapon } from './types'
 
 const rad = (deg: number) => (deg * Math.PI) / 180
 
@@ -20,11 +20,20 @@ export const CFG = {
   bossWalk: 2,
   bossStop: 2.6,
   weapons: {
-    club: { damage: 10, cooldown: 0.5, reach: 3.6 },
-    whip: { damage: 60, cooldown: 4, reach: 5 },
-    shield: { damage: 50, cooldown: 5, reach: 3.6 },
-    lance: { damage: 80, cooldown: 6, reach: 7 },
-  } satisfies Record<Weapon, { damage: number; cooldown: number; reach: number }>,
+    cleaver: { damage: 10, cooldown: 0.5, reach: 3.6, threat: 1 },
+    hammer: { damage: 20, cooldown: 1, reach: 3.6, threat: 1 },
+    pan: { damage: 7, cooldown: 0.5, reach: 3.6, threat: 4 },
+    lantern: { damage: 5, cooldown: 0.5, reach: 3.6, threat: 1 },
+    whip: { damage: 60, cooldown: 4, reach: 5, threat: 1 },
+    shield: { damage: 50, cooldown: 5, reach: 3.6, threat: 1 },
+    lance: { damage: 80, cooldown: 6, reach: 7, threat: 1 },
+  } satisfies Record<Weapon, { damage: number; cooldown: number; reach: number; threat: number }>,
+  partBonus: 2,
+  lantern: { radius: 5, heal: 2, buff: 1.15, buffTime: 4 },
+  /** Seconds until half of a player's drawn attention is gone. */
+  threatHalfLife: 8,
+  /** The boss changes target only for this much more attention. */
+  threatLead: 1.1,
   // Allowances for network delay.
   lagReach: 1.5,
   lagTime: 0.1,
@@ -46,5 +55,10 @@ export const CFG = {
   lootTime: 45,
 }
 
-export const TYPE_OF: Record<Exclude<Weapon, 'club'>, DamageType> = { whip: 'slash', shield: 'blunt', lance: 'pierce' }
+/** Starting weapons, in the order the lobby lists them. */
+export const STARTERS: Starter[] = ['cleaver', 'hammer', 'pan', 'lantern']
+/** Damage types of loot, which the boss can learn to resist. */
+export const TYPE_OF: Record<Exclude<Weapon, Starter>, DamageType> = { whip: 'slash', shield: 'blunt', lance: 'pierce' }
+/** The damage type that breaks each part twice as fast. */
+export const WEAK_TO: Record<Part, DamageType> = { tail: 'slash', shell: 'blunt', horn: 'blunt' }
 export const DROP: Record<Part, Exclude<ItemKind, 'charm'>> = { tail: 'whip', shell: 'shield', horn: 'lance' }

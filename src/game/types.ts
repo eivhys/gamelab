@@ -4,8 +4,9 @@ export type DamageType = 'slash' | 'blunt' | 'pierce'
 export type Part = 'tail' | 'shell' | 'horn'
 export type HitPart = Part | 'weak' | 'body'
 export type ItemKind = 'whip' | 'shield' | 'lance' | 'charm'
-export type Weapon = 'club' | 'whip' | 'shield' | 'lance'
-export type Look = { name: string; hat: number; outfit: number }
+export type Starter = 'cleaver' | 'hammer' | 'pan' | 'lantern'
+export type Weapon = Starter | 'whip' | 'shield' | 'lance'
+export type Look = { name: string; hat: number; outfit: number; weapon: number }
 export type Rng = () => number
 
 export type Player = {
@@ -23,6 +24,10 @@ export type Player = {
   /** Item ids, at most two. */
   items: string[]
   ready: boolean
+  /** How much of the boss's attention this player has drawn. */
+  threat: number
+  /** Deals extra damage until this game time. */
+  buffUntil: number
   autoRevive: boolean
   /** Game time at which each weapon can hit again. */
   cooldowns: Partial<Record<Weapon, number>>
@@ -76,6 +81,9 @@ export type Game = {
 export type GameEvent =
   | { e: 'attack'; attack: Attack }
   | { e: 'break'; part: HitPart }
-  | { e: 'hit'; part: HitPart; amount: number; resisted: boolean }
+  | { e: 'swing'; by: string; weapon: Weapon }
+  /** `strong` means the weapon's type suits the part, which takes double damage. */
+  | { e: 'hit'; by: string; weapon: Weapon; part: HitPart; amount: number; resisted: boolean; strong: boolean }
+  | { e: 'heal'; by: string; weapon: 'lantern' | 'charm'; ids: string[] }
   | { e: 'fall' | 'revive'; id: string }
   | { e: 'phase'; phase: Phase }

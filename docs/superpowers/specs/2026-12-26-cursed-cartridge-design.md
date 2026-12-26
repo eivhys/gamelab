@@ -85,7 +85,17 @@ Who decides what:
 
 ### Hunters
 
-- Everyone starts with identical stats and a weak club. WASD moves, the mouse aims, left-click attacks, Space dodges, and Q and E use loot abilities.
+- Everyone has the same health and speed, and picks a starting weapon in the lobby. WASD moves, the mouse aims, left-click attacks, Space dodges, and Q and E use loot abilities.
+
+| Starting weapon | Role | Behavior |
+|---|---|---|
+| Cleaver | Cut damage | Fast. Double damage to the tail |
+| Hammer | Blunt damage | Slow and heavy. Double damage to the horn and shell |
+| Frying pan | Tank | Lower damage, four times the attention |
+| Lantern | Healer and buffer | Weak hits heal everyone nearby, including its holder, and give teammates 15% more damage for 4 seconds |
+
+- Double damage applies to the part's health, not the boss's health. Loot follows the same rule: slash breaks tails, blunt breaks horns and shells.
+- The boss chases whoever has drawn the most attention. Damage adds attention, and it fades over time. Before anyone hits it, it chases the closest player. A marker shows its target.
 - At zero health you become a corrupted statue. A teammate revives you by standing next to you for 3 seconds.
 - All statues at once ends the run. A solo player gets one automatic revive per fight.
 
@@ -112,12 +122,15 @@ Boss health scales with player count. Each part has its own health, and breaking
 
 ### Adaptation
 
-- The rematch resists whichever loot damage type did the most damage in fight one. The club has no type and is never resisted. If nobody dealt loot damage, the boss resists the type of the first part broken, or blunt if none broke. Resisted hits do a quarter of the damage.
+- The rematch resists whichever loot damage type did the most damage in fight one. Starting weapons don't count and are never resisted. If nobody dealt loot damage, the boss resists the type of the first part broken, or blunt if none broke. Resisted hits do a quarter of the damage.
 - It regrows its parts and gains one new attack: a glitch slam that repeats in the same place a moment later.
 - The resistance is announced in words and shown by scrambled textures, a duplicated limb, and a corrupted name on the health bar.
 - Breaking the glowing orange weak point turns the resistance off for 10 seconds, so no build is useless.
 
 ## Look and sound
+
+- Every ability has an effect that all players can see: swing trails, sparks, damage numbers, the whip's crack, a dome and shockwave for the shield, a streak for the lance, and green rings for healing. Reduced motion tones them down.
+- Yellow marks the boss's target. Red and orange keep their single meanings.
 
 - Foggy marsh at night: murky purple, blue, and green, lit mostly by the players.
 - Low-resolution 3D, chunky polygons, slight wobble, dithered fog. Interface text and bars render crisp on top.

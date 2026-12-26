@@ -1,4 +1,4 @@
-import { CFG } from './game/config'
+import { CFG, STARTERS } from './game/config'
 import { ahead, angleTo, clampToArena, dist, inZone, partAt, turn } from './game/geometry'
 import { fighting } from './game/sim'
 import type { Attack, Phase, Vec, Weapon } from './game/types'
@@ -7,7 +7,7 @@ import type { Session } from './net/session'
 export type Input = { x: number; z: number; aim: Vec; attack: boolean; dodge: boolean; q: boolean; e: boolean }
 
 /** Half-angle in front of the player that each weapon covers. */
-const SPREAD = { club: 1.2, shield: 1.2, whip: 1.8 }
+const SPREAD = { cleaver: 1.2, hammer: 1.2, pan: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8 }
 
 /** Your own hunter: moves instantly on your screen and decides whether attacks hit you. */
 export function createLocalPlayer(session: Session) {
@@ -27,6 +27,9 @@ export function createLocalPlayer(session: Session) {
     swungAt: -9,
     /** Seconds until a weapon can be used again. */
     cooldown: (w: Weapon, now: number) => Math.max(0, (ready[w] ?? 0) - now),
+
+    /** Called right away for your own swings, so their effects don't wait for the host. */
+    onSwing: (_: Weapon) => {},
 
     onAttack(attack: Attack, now: number) {
       pending.push({ attack, lands: now + attack.windup })
@@ -57,9 +60,14 @@ export function createLocalPlayer(session: Session) {
       const boss = g.boss
       const pressed = (k: 'dodge' | 'q' | 'e') => input[k] && !before?.[k]
       const strike = (weapon: Weapon) => session.send({ t: 'hit', weapon, part: partAt(boss, me.pos, g.phase === 'rematch') })
-      const swing = (weapon: 'club' | 'whip' | 'shield') => {
+      const announce = (weapon: Weapon) => {
         ready[weapon] = now + CFG.weapons[weapon].cooldown
         me.swungAt = now
+        me.onSwing(weapon)
+        session.send({ t: 'swing', weapon })
+      }
+      const swing = (weapon: keyof typeof SPREAD) => {
+        announce(weapon)
         const inReach = dist(me.pos, boss.pos) <= CFG.weapons[weapon].reach
         if (inReach && Math.abs(turn(angleTo(me.pos, boss.pos), me.aim)) <= SPREAD[weapon]) strike(weapon)
       }
@@ -67,6 +75,7 @@ export function createLocalPlayer(session: Session) {
       if (dash && now >= dash.until - 1e-9) dash = null
       if (!dash) me.aim = angleTo(me.pos, input.aim)
 
+      const starter = STARTERS[self.look.weapon]
       const wasBlocking = me.blocking
       const wantsBlock = (['q', 'e'] as const).some((k, slot) => input[k] && g.items[self.items[slot]]?.kind === 'shield')
       me.blocking = wantsBlock && me.cooldown('shield', now) === 0
@@ -79,12 +88,12 @@ export function createLocalPlayer(session: Session) {
         } else if (kind !== 'shield' && pressed(k) && me.cooldown(kind, now) === 0) {
           if (kind === 'whip') swing('whip')
           else {
-            ready.lance = now + CFG.weapons.lance.cooldown
+            announce('lance')
             dash = { angle: me.aim, speed: CFG.lanceDash.distance / CFG.lanceDash.time, until: now + CFG.lanceDash.time, lance: true, hit: false }
           }
         }
       })
-      if (input.attack && !me.blocking && !dash && me.cooldown('club', now) === 0) swing('club')
+      if (input.attack && !me.blocking && !dash && me.cooldown(starter, now) === 0) swing(starter)
       if (pressed('dodge') && !dash && now >= dodgeReady) {
         const moving = input.x || input.z
         dash = {
@@ -100,7 +109,7 @@ export function createLocalPlayer(session: Session) {
 
       if (dash) {
         me.pos = ahead(me.pos, dash.angle, dash.speed * dt)
-        if (dash.lance && !dash.hit && dist(me.pos, boss.pos) <= CFG.weapons.club.reach) {
+        if (dash.lance && !dash.hit && dist(me.pos, boss.pos) <= CFG.weapons.cleaver.reach) {
           dash.hit = true
           strike('lance')
         }

@@ -2,28 +2,28 @@ import { expect, test } from 'vitest'
 import { addPlayer, hitBoss, newGame, pickResist, pickUp, useCharm } from '../src/game/sim'
 import { behindBoss, drop, far, fight, give, look } from './helpers'
 
-test('club takes 10 from boss and part', () => {
+test('cleaver takes 10 from the boss and 20 from the tail', () => {
   const g = fight('a')
-  hitBoss(g, 'a', 'club', 'tail')
+  hitBoss(g, 'a', 'cleaver', 'tail')
   expect(g.boss.hp).toBe(1790)
-  expect(g.boss.parts.tail).toBe(290)
+  expect(g.boss.parts.tail).toBe(280)
   expect(g.players.a.stats.damage).toBe(10)
 })
 
 test('hit during cooldown does nothing', () => {
   const g = fight('a')
-  hitBoss(g, 'a', 'club', 'tail')
-  expect(hitBoss(g, 'a', 'club', 'tail')).toEqual([])
+  hitBoss(g, 'a', 'cleaver', 'tail')
+  expect(hitBoss(g, 'a', 'cleaver', 'tail')).toEqual([])
   expect(g.boss.hp).toBe(1790)
 })
 
 test('a hit up to 0.1 s early still counts', () => {
   const g = fight('a')
-  hitBoss(g, 'a', 'club', 'tail')
+  hitBoss(g, 'a', 'cleaver', 'tail')
   g.time += 0.35
-  expect(hitBoss(g, 'a', 'club', 'tail')).toEqual([])
+  expect(hitBoss(g, 'a', 'cleaver', 'tail')).toEqual([])
   g.time += 0.07
-  expect(hitBoss(g, 'a', 'club', 'tail')).not.toEqual([])
+  expect(hitBoss(g, 'a', 'cleaver', 'tail')).not.toEqual([])
 })
 
 test('weapon you do not hold does nothing', () => {
@@ -35,29 +35,29 @@ test('weapon you do not hold does nothing', () => {
 test('statue cannot hit', () => {
   const g = fight('a', 'b')
   g.players.a.statue = true
-  expect(hitBoss(g, 'a', 'club', 'horn')).toEqual([])
+  expect(hitBoss(g, 'a', 'cleaver', 'horn')).toEqual([])
 })
 
 test('hit from beyond weapon reach does nothing', () => {
   const g = fight('a')
   g.players.a.pos = { x: 0, z: 5 }
-  expect(hitBoss(g, 'a', 'club', 'horn')).not.toEqual([])
+  expect(hitBoss(g, 'a', 'cleaver', 'horn')).not.toEqual([])
   g.time += 1
   g.players.a.pos = { x: 0, z: 5.2 }
-  expect(hitBoss(g, 'a', 'club', 'horn')).toEqual([])
+  expect(hitBoss(g, 'a', 'cleaver', 'horn')).toEqual([])
 })
 
 test('breaking the tail drops one whip', () => {
   const g = fight('a')
   g.boss.parts.tail = 10
-  const events = hitBoss(g, 'a', 'club', 'tail')
+  const events = hitBoss(g, 'a', 'cleaver', 'tail')
   expect(events).toContainEqual({ e: 'break', part: 'tail' })
   const items = Object.values(g.items)
   expect(items.map((i) => i.kind)).toEqual(['whip'])
   expect(items[0].pos!.z).toBeCloseTo(behindBoss(g).z)
   expect(g.firstBroken).toBe('tail')
   g.time += 1
-  hitBoss(g, 'a', 'club', 'tail')
+  hitBoss(g, 'a', 'cleaver', 'tail')
   expect(Object.values(g.items)).toHaveLength(1)
 })
 
@@ -87,22 +87,22 @@ test('most-used loot type is resisted', () => {
   expect(pickResist(g)).toBe('slash')
 })
 
-test('club damage never counts toward resistance', () => {
+test('starting weapon damage never counts toward resistance', () => {
   const g = fight('a')
   g.boss.parts.horn = 10
-  hitBoss(g, 'a', 'club', 'horn')
+  hitBoss(g, 'a', 'cleaver', 'horn')
   expect(g.dealt).toEqual({ slash: 0, blunt: 0, pierce: 0 })
   expect(pickResist(g)).toBe('pierce')
 })
 
 test('no loot damage and no breaks resists blunt', () => expect(pickResist(fight('a'))).toBe('blunt'))
 
-test('resisted whip deals 15, club still deals 10', () => {
+test('resisted whip deals 15, starting weapon still deals 10', () => {
   const g = fight('a')
   give(g, 'a', 'whip')
   g.boss.resist = 'slash'
-  expect(hitBoss(g, 'a', 'whip', 'horn')).toContainEqual({ e: 'hit', part: 'horn', amount: 15, resisted: true })
-  expect(hitBoss(g, 'a', 'club', 'horn')).toContainEqual({ e: 'hit', part: 'horn', amount: 10, resisted: false })
+  expect(hitBoss(g, 'a', 'whip', 'horn')).toContainEqual(expect.objectContaining({ e: 'hit', part: 'horn', amount: 15, resisted: true }))
+  expect(hitBoss(g, 'a', 'cleaver', 'horn')).toContainEqual(expect.objectContaining({ e: 'hit', part: 'horn', amount: 10, resisted: false }))
 })
 
 test('breaking weak point restores full damage for 10 s', () => {
@@ -112,7 +112,7 @@ test('breaking weak point restores full damage for 10 s', () => {
   g.boss.resist = 'slash'
   g.boss.weakHp = 10
   g.players.a.pos = { x: -3, z: 0 }
-  expect(hitBoss(g, 'a', 'club', 'weak')).toContainEqual({ e: 'break', part: 'weak' })
+  expect(hitBoss(g, 'a', 'cleaver', 'weak')).toContainEqual({ e: 'break', part: 'weak' })
   g.time += 9.9
   let hp = g.boss.hp
   hitBoss(g, 'a', 'whip', 'horn')
@@ -134,7 +134,7 @@ test('whip pulls the boss toward its user', () => {
 test('damage beyond remaining health is not counted', () => {
   const g = fight('a')
   g.boss.hp = 4
-  hitBoss(g, 'a', 'club', 'body')
+  hitBoss(g, 'a', 'cleaver', 'body')
   expect(g.boss.hp).toBe(0)
   expect(g.players.a.stats.damage).toBe(4)
 })
@@ -158,10 +158,10 @@ test('charm heals up to 100 and is consumed', () => {
   const g = fight('a')
   give(g, 'a', 'charm')
   g.players.a.hp = 70
-  expect(useCharm(g, 'a')).toBe(true)
+  expect(useCharm(g, 'a')).toEqual([{ e: 'heal', by: 'a', weapon: 'charm', ids: ['a'] }])
   expect(g.players.a.hp).toBe(100)
   expect(g.players.a.items).toEqual([])
-  expect(useCharm(g, 'a')).toBe(false)
+  expect(useCharm(g, 'a')).toEqual([])
 })
 
 test('loot broken off at the arena edge lands where players can reach it', () => {
@@ -169,7 +169,7 @@ test('loot broken off at the arena edge lands where players can reach it', () =>
   g.boss.pos = { x: 0, z: -12 }
   g.players.a.pos = { x: 0, z: -10 }
   g.boss.parts.tail = 10
-  hitBoss(g, 'a', 'club', 'tail')
+  hitBoss(g, 'a', 'cleaver', 'tail')
   const { pos } = Object.values(g.items)[0]
   expect(Math.hypot(pos!.x, pos!.z)).toBeLessThanOrEqual(12)
 })

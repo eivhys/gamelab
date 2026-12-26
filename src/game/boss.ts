@@ -8,7 +8,11 @@ function chooseTarget(g: Game): Player | undefined {
   const b = g.boss
   const up = Object.values(g.players).filter((p) => !p.statue)
   const taunter = g.time < b.targetUntil ? up.find((p) => p.id === b.target) : undefined
-  return taunter ?? up.sort((x, y) => dist(x.pos, b.pos) - dist(y.pos, b.pos))[0]
+  if (taunter) return taunter
+  const top = up.sort((x, y) => y.threat - x.threat || dist(x.pos, b.pos) - dist(y.pos, b.pos))[0]
+  const current = up.find((p) => p.id === b.target)
+  // Two similar hitters would otherwise make the boss spin back and forth.
+  return current && current.threat > 0 && top.threat < current.threat * CFG.threatLead ? current : top
 }
 
 function chooseAttack(g: Game, target: Player, rng: Rng): { kind: AttackKind; zone: Zone } {
