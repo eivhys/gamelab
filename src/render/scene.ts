@@ -250,8 +250,9 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
     snapped = 'fight'
     look.lerp(goal, 1 - Math.exp(-dt / 0.2))
     shake = Math.max(0, shake - dt)
-    camera.position.set(look.x + Math.sin(last * 60) * shake * 0.5, 13, look.z + 12.5)
-    camera.lookAt(look.x, 0.6, look.z)
+    camera.position.set(look.x + Math.sin(last * 60) * shake * 0.5, 13, look.z + 11)
+    // Aim past the action, so the boss stays below its health bar.
+    camera.lookAt(look.x, 0.6, look.z - 1.5)
   }
 
   const ray = new THREE.Raycaster()
@@ -296,8 +297,10 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
     /** Where to place a player's name tag, in page pixels. */
     screenPos(id: string): { x: number; y: number } | null {
       const h = hunters.get(id)
-      if (!h) return null
-      const v = h.model.position.clone().setY(2.15).project(camera)
+      return h ? this.toScreen(h.model.position, 2.15) : null
+    },
+    toScreen(at: Vec, height = 0): { x: number; y: number } | null {
+      const v = new THREE.Vector3(at.x, height, at.z).project(camera)
       const r = canvas.getBoundingClientRect()
       return v.z > 1 ? null : { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }
     },
