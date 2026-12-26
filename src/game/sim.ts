@@ -1,3 +1,4 @@
+import { stepBoss } from './boss'
 import { CFG, DROP, TYPE_OF } from './config'
 import { ahead, angleTo, clampToArena, dist } from './geometry'
 import { addItem, openSplit, settleLoot } from './loot'
@@ -265,7 +266,7 @@ export function step(g: Game, dt: number, rng: Rng): GameEvent[] {
   if (!players.some((p) => !p.statue || p.autoRevive)) return finish(g, false)
 
   if (g.phase === 'rematch' && b.weakHp === 0 && g.time >= b.weakBackAt) b.weakHp = CFG.weakHp
-  return stepRevives(g, dt)
+  return [...stepRevives(g, dt), ...stepBoss(g, dt, rng)]
 }
 
 export function backToLobby(g: Game): void {
