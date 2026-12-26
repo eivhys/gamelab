@@ -70,8 +70,6 @@ export type Game = {
   dealt: Record<DamageType, number>
   firstBroken: Part | null
   won: boolean
-  /** Player count the boss was scaled for. */
-  scale: number
   nextId: number
 }
 

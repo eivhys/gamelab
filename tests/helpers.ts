@@ -1,0 +1,33 @@
+import { CFG } from '../src/game/config'
+import { ahead } from '../src/game/geometry'
+import { addPlayer, newGame, startRun } from '../src/game/sim'
+import type { Game, ItemKind, Vec } from '../src/game/types'
+
+export const look = { name: 'Bo', hat: 0, outfit: 0 }
+
+/** A started fight with the boss at the center facing +z and everyone in reach of it. */
+export function fight(...ids: string[]): Game {
+  const g = newGame()
+  for (const id of ids) addPlayer(g, id, look)
+  startRun(g)
+  g.boss.pos = { x: 0, z: 0 }
+  g.boss.angle = 0
+  for (const id of ids) g.players[id].pos = { x: 0, z: 3 }
+  return g
+}
+
+export function give(g: Game, id: string, kind: ItemKind): string {
+  const itemId = `test-${g.nextId++}`
+  g.items[itemId] = { id: itemId, kind, pos: null, claims: [] }
+  g.players[id].items.push(itemId)
+  return itemId
+}
+
+export function drop(g: Game, kind: ItemKind, pos: Vec): string {
+  const itemId = `test-${g.nextId++}`
+  g.items[itemId] = { id: itemId, kind, pos, claims: [] }
+  return itemId
+}
+
+export const behindBoss = (g: Game) => ahead(g.boss.pos, g.boss.angle + Math.PI, 3)
+export const far: Vec = { x: 0, z: CFG.arena }
