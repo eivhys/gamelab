@@ -1,8 +1,8 @@
 import { CFG, DROP, TYPE_OF } from './config'
-import { ahead, angleTo, dist } from './geometry'
-import type { Boss, DamageType, Game, GameEvent, HitPart, ItemKind, Look, Part, Player, Vec, Weapon } from './types'
+import { ahead, angleTo, clampToArena, dist } from './geometry'
+import { addItem, openSplit, settleLoot } from './loot'
+import type { Boss, DamageType, Game, GameEvent, HitPart, ItemKind, Look, Player, Rng, Vec, Weapon } from './types'
 
-const PARTS: Part[] = ['tail', 'shell', 'horn']
 const TYPES: DamageType[] = ['blunt', 'slash', 'pierce']
 
 export const fighting = (g: Game) => g.phase === 'fight' || g.phase === 'rematch'
@@ -147,12 +147,6 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): 
   return [{ e: 'hit', part, amount, resisted }, ...events]
 }
 
-export function addItem(g: Game, kind: ItemKind, pos: Vec | null): string {
-  const id = `i${g.nextId++}`
-  g.items[id] = { id, kind, pos, claims: [] }
-  return id
-}
-
 export function pickUp(g: Game, id: string, itemId: string): boolean {
   const p = g.players[id]
   const item = Object.hasOwn(g.items, itemId) ? g.items[itemId] : undefined
@@ -180,4 +174,103 @@ export function pickResist(g: Game): DamageType {
   return g.firstBroken ? TYPE_OF[DROP[g.firstBroken]] : 'blunt'
 }
 
-export { PARTS, startFight }
+export function movePlayer(g: Game, id: string, pos: Vec, aim: number, blocking: boolean): void {
+  const p = g.players[id]
+  if (!fighting(g) || !p || p.statue) return
+  p.pos = clampToArena(pos, CFG.arena)
+  p.aim = aim
+  p.blocking = blocking && holds(g, p, 'shield')
+}
+
+export function hurt(g: Game, id: string, attackId: number): GameEvent[] {
+  const p = g.players[id]
+  const attack = g.boss.recent.find((a) => a.id === attackId)
+  if (!fighting(g) || !p || p.statue || !attack || p.hurtBy.includes(attackId)) return []
+  p.hurtBy = [...p.hurtBy, attackId].slice(-5)
+  p.hp = Math.max(0, p.hp - attack.damage)
+  if (p.hp > 0) return []
+  p.statue = true
+  p.blocking = false
+  p.fellAt = g.time
+  p.reviveProgress = 0
+  p.stats.falls++
+  return [{ e: 'fall', id }]
+}
+
+export function removePlayer(g: Game, id: string): void {
+  const p = g.players[id]
+  if (!p) return
+  for (const i of p.items) if (g.items[i]) g.items[i].pos = { ...p.pos }
+  for (const i of Object.values(g.items)) i.claims = i.claims.filter((c) => c !== id)
+  delete g.players[id]
+}
+
+function finish(g: Game, won: boolean): GameEvent[] {
+  g.phase = 'result'
+  g.phaseEnds = null
+  g.won = won
+  g.boss.attack = null
+  return [{ e: 'phase', phase: 'result' }]
+}
+
+function revive(p: Player): GameEvent {
+  p.statue = false
+  p.hp = CFG.revive.hp
+  p.reviveProgress = 0
+  return { e: 'revive', id: p.id }
+}
+
+function stepRevives(g: Game, dt: number): GameEvent[] {
+  const events: GameEvent[] = []
+  const up = standing(g)
+  for (const p of Object.values(g.players)) {
+    if (!p.statue) continue
+    if (p.autoRevive) {
+      if (g.time - p.fellAt < CFG.revive.autoDelay) continue
+      p.autoRevive = false
+      events.push(revive(p))
+      continue
+    }
+    const helpers = up.filter((o) => dist(o.pos, p.pos) <= CFG.revive.radius)
+    p.reviveProgress = helpers.length ? p.reviveProgress + dt : 0
+    if (p.reviveProgress >= CFG.revive.time) {
+      for (const h of helpers) h.stats.revives++
+      events.push(revive(p))
+    }
+  }
+  return events
+}
+
+/** Advances the whole game by dt seconds. Only the host calls this. */
+export function step(g: Game, dt: number, rng: Rng): GameEvent[] {
+  g.time += dt
+  const players = Object.values(g.players)
+  if (g.phase === 'loot') {
+    if (g.time < g.phaseEnds! && !players.every((p) => p.ready)) return []
+    settleLoot(g, rng)
+    return startFight(g, 'rematch', pickResist(g))
+  }
+  if (!fighting(g)) return []
+
+  const b = g.boss
+  if (b.hp <= 0) {
+    if (g.phase === 'rematch') return finish(g, true)
+    openSplit(g)
+    b.attack = null
+    g.phase = 'loot'
+    g.phaseEnds = g.time + CFG.lootTime
+    for (const p of players) Object.assign(p, { statue: false, hp: CFG.hp, blocking: false, ready: false })
+    return [{ e: 'phase', phase: 'loot' }]
+  }
+  if (!players.some((p) => !p.statue || p.autoRevive)) return finish(g, false)
+
+  if (g.phase === 'rematch' && b.weakHp === 0 && g.time >= b.weakBackAt) b.weakHp = CFG.weakHp
+  return stepRevives(g, dt)
+}
+
+export function backToLobby(g: Game): void {
+  if (g.phase !== 'result') return
+  const looks = Object.values(g.players)
+  Object.assign(g, newGame())
+  for (const p of looks) addPlayer(g, p.id, p.look)
+}
