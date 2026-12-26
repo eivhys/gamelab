@@ -1,0 +1,83 @@
+export type Vec = { x: number; z: number }
+export type Phase = 'lobby' | 'fight' | 'loot' | 'rematch' | 'result'
+export type DamageType = 'slash' | 'blunt' | 'pierce'
+export type Part = 'tail' | 'shell' | 'horn'
+export type HitPart = Part | 'weak' | 'body'
+export type ItemKind = 'whip' | 'shield' | 'lance' | 'charm'
+export type Weapon = 'club' | 'whip' | 'shield' | 'lance'
+export type Look = { name: string; hat: number; outfit: number }
+export type Rng = () => number
+
+export type Player = {
+  id: string
+  look: Look
+  color: number
+  pos: Vec
+  /** Radians. 0 faces +z, positive turns toward +x. */
+  aim: number
+  hp: number
+  statue: boolean
+  fellAt: number
+  reviveProgress: number
+  blocking: boolean
+  /** Item ids, at most two. */
+  items: string[]
+  ready: boolean
+  autoRevive: boolean
+  /** Game time at which each weapon can hit again. */
+  cooldowns: Partial<Record<Weapon, number>>
+  /** Recent attack ids that already hurt this player. */
+  hurtBy: number[]
+  stats: { damage: number; revives: number; falls: number }
+}
+
+export type Item = { id: string; kind: ItemKind; pos: Vec | null; claims: string[] }
+
+export type Zone =
+  | { shape: 'circle'; at: Vec; r: number }
+  | { shape: 'lane'; from: Vec; to: Vec; w: number }
+  | { shape: 'arc'; at: Vec; angle: number; half: number; r: number }
+
+export type AttackKind = 'slam' | 'charge' | 'sweep' | 'glitch'
+export type Attack = { id: number; kind: AttackKind; zone: Zone; windup: number; damage: number }
+
+export type Boss = {
+  pos: Vec
+  angle: number
+  hp: number
+  maxHp: number
+  parts: Record<Part, number>
+  weakHp: number
+  weakBackAt: number
+  resist: DamageType | null
+  resistOffUntil: number
+  target: string | null
+  targetUntil: number
+  attack: Attack | null
+  attackEnds: number
+  nextAttackAt: number
+  /** Recent attacks, so late "hurt" reports still find their damage. */
+  recent: Attack[]
+}
+
+export type Game = {
+  phase: Phase
+  time: number
+  phaseEnds: number | null
+  players: Record<string, Player>
+  boss: Boss
+  items: Record<string, Item>
+  dealt: Record<DamageType, number>
+  firstBroken: Part | null
+  won: boolean
+  /** Player count the boss was scaled for. */
+  scale: number
+  nextId: number
+}
+
+export type GameEvent =
+  | { e: 'attack'; attack: Attack }
+  | { e: 'break'; part: HitPart }
+  | { e: 'hit'; part: HitPart; amount: number; resisted: boolean }
+  | { e: 'fall' | 'revive'; id: string }
+  | { e: 'phase'; phase: Phase }
