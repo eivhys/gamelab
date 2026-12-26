@@ -42,6 +42,8 @@ button[aria-pressed='true'] { background: #8dffb0; color: var(--ink); }
 .pop { position: fixed; translate: -50% -50%; font-size: 26px; pointer-events: none; text-shadow: 2px 2px 0 var(--ink), -1px -1px 0 var(--ink); animation: pop 0.75s ease-out forwards; }
 .pop.strong { font-size: 44px; color: #ffe23c; }
 .pop.resisted { font-size: 22px; color: var(--dim); }
+.pop.risk { color: #7fe8ff; }
+.pop.dodge { font-size: 38px; color: #7fe8ff; }
 .pop.heal { color: #8dffb0; }
 @keyframes pop { from { transform: scale(1.5); } 20% { transform: scale(1); } 60% { opacity: 1; } to { transform: translateY(-50px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pop { animation-name: fade; } }

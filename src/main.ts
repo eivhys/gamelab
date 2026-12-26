@@ -84,6 +84,10 @@ async function play() {
         const hurt = e.ids.filter((id) => (session.game().players[id]?.hp ?? 0) < CFG.hp)
         for (const id of hurt) ui.pop(`+${amount}`, scene.screenPos(id), 'heal')
       }
+      if (e.e === 'risk' && e.id === session.myId && me.recharge(e.cut, now)) {
+        ui.pop(e.kind === 'dodge' ? `Close call -${e.cut} s` : `-${e.cut} s`, scene.screenPos(e.id), e.kind === 'dodge' ? 'dodge' : 'risk')
+        if (e.kind === 'dodge') audio.play('risk')
+      }
       const sound = e.e === 'hit' && e.strong ? 'heavy' : sounds[e.e]
       if (sound) audio.play(sound)
       if (e.e === 'attack') me.onAttack(e.attack, now)

@@ -118,6 +118,10 @@ Boss health scales with player count. Each part has its own health, and breaking
 - Broken parts drop on the ground right away. Walk over one with a free slot to use it for the rest of that fight.
 - After fight one, all dropped and held loot goes into the split, plus one healing charm, so there's rarely enough for everyone.
 - During the split, click an item to claim it. If several players claim the same one, they see each other's names and can back off. If nobody does before time runs out, the host's browser picks one of them at random.
+- Every item has its own cooldown, so two horn lances give two separate dashes.
+- Taking risks recharges loot faster:
+  - **Close call:** being in a red zone during the last 0.35 seconds and escaping unhurt takes 2 seconds off every item's cooldown. Blocking doesn't count.
+  - **Greed:** each starting weapon hit made while standing in an active red zone takes that weapon's own swing time off every item's cooldown, which roughly doubles the recharge speed.
 - A player can hold two items. Equipped loot is visible on the body.
 
 ### Adaptation

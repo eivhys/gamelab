@@ -1,6 +1,6 @@
 import { stepBoss } from './boss'
 import { CFG, DROP, STARTERS, TYPE_OF, WEAK_TO } from './config'
-import { ahead, angleTo, clampToArena, dist } from './geometry'
+import { ahead, angleTo, clampToArena, dist, inZone } from './geometry'
 import { addItem, openSplit, settleLoot } from './loot'
 import type { Boss, DamageType, Game, GameEvent, HitPart, ItemKind, Look, Player, Rng, Vec, Weapon } from './types'
 
@@ -131,9 +131,12 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): 
   const b = g.boss
   const w = CFG.weapons[weapon]
   if (!canUse(g, p, weapon) || b.hp <= 0) return []
-  if (g.time < (p.cooldowns[weapon] ?? 0) - CFG.lagTime) return []
+  const ready = (key: string) => g.time >= (p.cooldowns[key] ?? 0) - CFG.lagTime
+  // Items of the same kind recharge separately, so use any that's ready.
+  const tool = isLoot(weapon) ? p.items.find((i) => g.items[i]?.kind === weapon && ready(i)) : ready(weapon) ? weapon : undefined
+  if (!tool) return []
   if (dist(p.pos, b.pos) > w.reach + CFG.lagReach) return []
-  p.cooldowns[weapon] = g.time + w.cooldown
+  p.cooldowns[tool] = g.time + w.cooldown
 
   const loot = isLoot(weapon) ? TYPE_OF[weapon] : null
   const type = loot ?? (weapon === 'cleaver' ? 'slash' : weapon === 'hammer' ? 'blunt' : null)
@@ -173,6 +176,7 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): 
     }
   }
   if (weapon === 'lantern') events.push(shine(g, p))
+  if (!loot && b.attack && inZone(p.pos, b.attack.zone)) events.push(...reward(g, p, 'greed', w.cooldown * CFG.risk.greed))
   return [{ e: 'hit', by: id, weapon, part, amount, resisted, strong }, ...events]
 }
 
@@ -225,6 +229,21 @@ export function hurt(g: Game, id: string, attackId: number): GameEvent[] {
   p.reviveProgress = 0
   p.stats.falls++
   return [{ e: 'fall', id }]
+}
+
+/** Shortens the cooldown of every item that's still recharging. */
+function reward(g: Game, p: Player, kind: 'dodge' | 'greed', cut: number): GameEvent[] {
+  for (const i of p.items) if (p.cooldowns[i]) p.cooldowns[i] -= cut
+  // A missed swing starts a cooldown only on that player's side, so they decide whether this helped.
+  return p.items.some((i) => g.items[i] && g.items[i].kind !== 'charm') ? [{ e: 'risk', id: p.id, kind, cut }] : []
+}
+
+/** Rewards a player who escaped an attack at the last moment. */
+export function closeCall(g: Game, id: string, attackId: number): GameEvent[] {
+  const p = g.players[id]
+  if (!fighting(g) || !p || p.statue || p.hurtBy.includes(attackId) || !g.boss.recent.some((a) => a.id === attackId)) return []
+  p.hurtBy = [...p.hurtBy, attackId].slice(-5)
+  return reward(g, p, 'dodge', CFG.risk.dodge)
 }
 
 export function removePlayer(g: Game, id: string): void {

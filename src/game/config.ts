@@ -37,6 +37,8 @@ export const CFG = {
   // Allowances for network delay.
   lagReach: 1.5,
   lagTime: 0.1,
+  /** Rewards for risky play, in seconds off item cooldowns. `greed` is per second of the weapon's swing time. */
+  risk: { window: 0.35, dodge: 2, greed: 1 },
   lanceDash: { distance: 6, time: 0.3 },
   bossBody: 1.6,
   charmHeal: 60,

@@ -29,9 +29,9 @@ export type Player = {
   /** Deals extra damage until this game time. */
   buffUntil: number
   autoRevive: boolean
-  /** Game time at which each weapon can hit again. */
-  cooldowns: Partial<Record<Weapon, number>>
-  /** Recent attack ids that already hurt this player. */
+  /** Game time at which each item (by id) or starting weapon (by name) can hit again. */
+  cooldowns: Record<string, number>
+  /** Recent attack ids that already hurt this player or were a close call. */
   hurtBy: number[]
   stats: { damage: number; revives: number; falls: number }
 }
@@ -85,5 +85,7 @@ export type GameEvent =
   /** `strong` means the weapon's type suits the part, which takes double damage. */
   | { e: 'hit'; by: string; weapon: Weapon; part: HitPart; amount: number; resisted: boolean; strong: boolean }
   | { e: 'heal'; by: string; weapon: 'lantern' | 'charm'; ids: string[] }
+  /** A risk that took `cut` seconds off this player's item cooldowns. */
+  | { e: 'risk'; id: string; kind: 'dodge' | 'greed'; cut: number }
   | { e: 'fall' | 'revive'; id: string }
   | { e: 'phase'; phase: Phase }

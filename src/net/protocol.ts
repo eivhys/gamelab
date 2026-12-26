@@ -1,7 +1,7 @@
 import { CFG } from '../game/config'
 import type { Game, GameEvent, HitPart, Look, Phase, Vec, Weapon } from '../game/types'
 
-export const VERSION = 2
+export const VERSION = 3
 export const HATS = ['None', 'Wizard hat', 'Bucket', 'Traffic cone', "Chef's hat", 'Crown']
 /** In the same order as STARTERS. */
 export const WEAPONS = ['Cleaver', 'Hammer', 'Frying pan', 'Lantern']
@@ -13,7 +13,7 @@ export type GuestMsg =
   | { t: 'move'; seq: number; phase: Phase; pos: Vec; aim: number; blocking: boolean }
   | { t: 'swing'; weapon: Weapon }
   | { t: 'hit'; weapon: Weapon; part: HitPart }
-  | { t: 'hurt'; attack: number }
+  | { t: 'hurt' | 'closecall'; attack: number }
   | { t: 'pickup' | 'claim'; item: string }
   | { t: 'charm' }
   | { t: 'ready'; ready: boolean }
@@ -71,7 +71,8 @@ export function parseGuestMsg(raw: unknown): GuestMsg | null {
         ? { t: 'hit', weapon: m.weapon, part: m.part as HitPart }
         : null
     case 'hurt':
-      return int(m.attack) ? { t: 'hurt', attack: m.attack } : null
+    case 'closecall':
+      return int(m.attack) ? { t: m.t, attack: m.attack } : null
     case 'pickup':
     case 'claim':
       return typeof m.item === 'string' && m.item.length <= 20 ? { t: m.t, item: m.item } : null

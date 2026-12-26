@@ -12,11 +12,14 @@ const SPREAD = { cleaver: 1.2, hammer: 1.2, pan: 1.2, lantern: 1.2, shield: 1.2,
 /** Your own hunter: moves instantly on your screen and decides whether attacks hit you. */
 export function createLocalPlayer(session: Session) {
   let phase: Phase | undefined
-  let pending: { attack: Attack; lands: number }[] = []
+  let pending: { attack: Attack; lands: number; inside: number }[] = []
   let dash: { angle: number; speed: number; until: number; lance: boolean; hit: boolean } | null = null
   let dodgeReady = 0
   let askedForLoot = 0
-  let ready: Partial<Record<Weapon, number>> = {}
+  /** When each item (by id) or starting weapon (by name) can be used again. */
+  let ready: Record<string, number> = {}
+  /** The shield item that's raised, if any. */
+  let raised: string | undefined
   let held: Input | undefined
 
   const me = {
@@ -25,14 +28,20 @@ export function createLocalPlayer(session: Session) {
     blocking: false,
     dodging: false,
     swungAt: -9,
-    /** Seconds until a weapon can be used again. */
-    cooldown: (w: Weapon, now: number) => Math.max(0, (ready[w] ?? 0) - now),
+    /** Seconds until an item (by id) or starting weapon (by name) can be used again. */
+    cooldown: (key: string, now: number) => Math.max(0, (ready[key] ?? 0) - now),
+    /** Takes time off every item's cooldown. Returns whether any was still recharging. */
+    recharge(cut: number, now: number): boolean {
+      const cooling = (session.game().players[session.myId]?.items ?? []).filter((id) => me.cooldown(id, now) > 0)
+      for (const id of cooling) ready[id] -= cut
+      return cooling.length > 0
+    },
 
     /** Called right away for your own swings, so their effects don't wait for the host. */
     onSwing: (_: Weapon) => {},
 
     onAttack(attack: Attack, now: number) {
-      pending.push({ attack, lands: now + attack.windup })
+      pending.push({ attack, lands: now + attack.windup, inside: -9 })
     },
 
     update(dt: number, now: number, input: Input) {
@@ -45,6 +54,7 @@ export function createLocalPlayer(session: Session) {
         pending = []
         dash = null
         ready = {}
+        raised = undefined
         me.blocking = false
       }
       const before = held
@@ -53,6 +63,7 @@ export function createLocalPlayer(session: Session) {
       if (self.statue) {
         dash = null
         pending = []
+        raised = undefined
         me.blocking = me.dodging = false
         return
       }
@@ -60,14 +71,14 @@ export function createLocalPlayer(session: Session) {
       const boss = g.boss
       const pressed = (k: 'dodge' | 'q' | 'e') => input[k] && !before?.[k]
       const strike = (weapon: Weapon) => session.send({ t: 'hit', weapon, part: partAt(boss, me.pos, g.phase === 'rematch') })
-      const announce = (weapon: Weapon) => {
-        ready[weapon] = now + CFG.weapons[weapon].cooldown
+      const announce = (weapon: Weapon, key: string) => {
+        ready[key] = now + CFG.weapons[weapon].cooldown
         me.swungAt = now
         me.onSwing(weapon)
         session.send({ t: 'swing', weapon })
       }
-      const swing = (weapon: keyof typeof SPREAD) => {
-        announce(weapon)
+      const swing = (weapon: keyof typeof SPREAD, key: string = weapon) => {
+        announce(weapon, key)
         const inReach = dist(me.pos, boss.pos) <= CFG.weapons[weapon].reach
         if (inReach && Math.abs(turn(angleTo(me.pos, boss.pos), me.aim)) <= SPREAD[weapon]) strike(weapon)
       }
@@ -76,19 +87,24 @@ export function createLocalPlayer(session: Session) {
       if (!dash) me.aim = angleTo(me.pos, input.aim)
 
       const starter = STARTERS[self.look.weapon]
-      const wasBlocking = me.blocking
-      const wantsBlock = (['q', 'e'] as const).some((k, slot) => input[k] && g.items[self.items[slot]]?.kind === 'shield')
-      me.blocking = wantsBlock && me.cooldown('shield', now) === 0
-      if (wasBlocking && !wantsBlock) swing('shield')
+      const heldShields = (['q', 'e'] as const).flatMap((k, slot) => (input[k] && g.items[self.items[slot]]?.kind === 'shield' ? [self.items[slot]] : []))
+      if (raised && !heldShields.includes(raised)) {
+        // Letting go of a shield bashes with it, unless it's gone.
+        if (self.items.includes(raised)) swing('shield', raised)
+        raised = undefined
+      }
+      raised ??= heldShields.find((id) => me.cooldown(id, now) === 0)
+      me.blocking = !!raised
       ;(['q', 'e'] as const).forEach((k, slot) => {
-        const kind = g.items[self.items[slot]]?.kind
+        const id = self.items[slot]
+        const kind = g.items[id]?.kind
         if (!kind) return
         if (kind === 'charm') {
           if (pressed(k)) session.send({ t: 'charm' })
-        } else if (kind !== 'shield' && pressed(k) && me.cooldown(kind, now) === 0) {
-          if (kind === 'whip') swing('whip')
-          else {
-            announce('lance')
+        } else if (kind !== 'shield' && pressed(k) && me.cooldown(id, now) === 0) {
+          if (kind === 'whip') swing('whip', id)
+          else if (!dash) {
+            announce('lance', id)
             dash = { angle: me.aim, speed: CFG.lanceDash.distance / CFG.lanceDash.time, until: now + CFG.lanceDash.time, lance: true, hit: false }
           }
         }
@@ -129,9 +145,14 @@ export function createLocalPlayer(session: Session) {
             p.id !== session.myId && p.blocking && !p.statue &&
             dist(p.pos, me.pos) <= CFG.blockRadius && dist(p.pos, boss.pos) < dist(me.pos, boss.pos),
         )
-      pending = pending.filter(({ attack, lands }) => {
-        if (now < lands) return true
-        if (inZone(me.pos, attack.zone) && !me.dodging && !sheltered()) session.send({ t: 'hurt', attack: attack.id })
+      pending = pending.filter((hit) => {
+        const inside = inZone(me.pos, hit.attack.zone)
+        if (inside) hit.inside = now
+        if (now < hit.lands) return true
+        const { id } = hit.attack
+        if (inside && !me.dodging) {
+          if (!sheltered()) session.send({ t: 'hurt', attack: id })
+        } else if (now - hit.inside <= CFG.risk.window) session.send({ t: 'closecall', attack: id })
         return false
       })
 

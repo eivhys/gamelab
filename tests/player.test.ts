@@ -195,3 +195,48 @@ test('swings are announced even when they miss, so teammates see them', () => {
   expect(swings).toEqual([{ t: 'swing', weapon: 'cleaver' }])
   expect(sent).toEqual([])
 })
+
+test('two lances dash one after the other, each on its own cooldown', () => {
+  const [first, second] = [give(g, 'a', 'lance'), give(g, 'a', 'lance')]
+  const { p, run, now } = player()
+  run(0.4, { q: true })
+  expect(p.cooldown(first, now())).toBeGreaterThan(5)
+  expect(p.cooldown(second, now())).toBe(0)
+  run(0.4, { e: true })
+  expect(swings).toHaveLength(2)
+  expect(p.cooldown(second, now())).toBeGreaterThan(5)
+  run(0.4, { q: true })
+  expect(swings).toHaveLength(2)
+})
+
+test('escaping a zone at the last moment is a close call', () => {
+  const { p, run, now } = player()
+  p.onAttack(slamAt(0, 8), now())
+  run(1.1)
+  run(0.3, { dodge: true, x: 1 })
+  expect(sent).toEqual([{ t: 'closecall', attack: 1 }])
+})
+
+test('leaving early, never being in it, or blocking is not a close call', () => {
+  const { p, run, now } = player()
+  p.onAttack(slamAt(0, 8), now())
+  run(0.6, { x: 1 })
+  run(1)
+  p.onAttack({ ...slamAt(-9, 0), id: 2 }, now())
+  run(1.5)
+  give(g, 'a', 'shield')
+  p.onAttack({ ...slamAt(p.pos.x, p.pos.z), id: 3 }, now())
+  run(1.4, { q: true })
+  expect(sent).toEqual([])
+})
+
+test('a risk reward shortens item cooldowns but not swings', () => {
+  const lance = give(g, 'a', 'lance')
+  const { p, run, now } = player()
+  run(0.35, { q: true })
+  const before = p.cooldown(lance, now())
+  expect(p.recharge(2, now())).toBe(true)
+  expect(p.cooldown(lance, now())).toBeCloseTo(before - 2)
+  run(5)
+  expect(p.recharge(2, now())).toBe(false)
+})

@@ -29,6 +29,8 @@ Pick a starting weapon in the lobby:
 
 A yellow marker shows who the boss is after.
 
+Each item has its own cooldown. To recharge items faster, escape a red zone at the last moment, or keep hitting the boss from inside one.
+
 Attack from the front to break the horn, from behind to break the tail, and from the side to break the shell.
 
 ## Develop

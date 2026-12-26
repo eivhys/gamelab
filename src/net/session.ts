@@ -1,5 +1,5 @@
 import { setReady, toggleClaim } from '../game/loot'
-import { addPlayer, backToLobby, hitBoss, hurt, movePlayer, newGame, pickUp, removePlayer, startRun, step, swing, useCharm } from '../game/sim'
+import { addPlayer, backToLobby, closeCall, hitBoss, hurt, movePlayer, newGame, pickUp, removePlayer, startRun, step, swing, useCharm } from '../game/sim'
 import type { Game, GameEvent, Look, Rng, Vec } from '../game/types'
 import { type GuestMsg, type HostMsg, type Refusal, VERSION, parseGuestMsg } from './protocol'
 import type { Link, Transport } from './transport'
@@ -67,6 +67,9 @@ export async function hostSession(transport: Transport, code: string, look: Look
         break
       case 'hurt':
         publish(hurt(g, id, m.attack))
+        break
+      case 'closecall':
+        publish(closeCall(g, id, m.attack))
         break
       case 'pickup':
         pickUp(g, id, m.item)

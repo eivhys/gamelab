@@ -161,6 +161,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       h('section', { class: 'bossbox' }, name, health.el, resist, h('ul', { class: 'parts' }, ...parts.map((p) => p.el))),
       notice, team, h('div', { class: 'bottom' }, help, h('div', { class: 'slots' }, ...slots.map((s) => s.el))))
     let began = -1
+    let armed = -1
     return {
       el,
       update({ game: g, myId, me, now }) {
@@ -194,13 +195,18 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
         const self = g.players[myId]
         slots.forEach((s, i) => {
           const kind = g.items[self?.items[i] ?? '']?.kind
-          const wait = kind && kind !== 'charm' ? me.cooldown(kind, now) : 0
+          const wait = kind && kind !== 'charm' ? me.cooldown(self!.items[i], now) : 0
           text(s.label, kind ? ITEMS[kind].name : 'Empty')
           text(s.wait, wait > 0 ? `${Math.ceil(wait)} s` : '')
           s.el.classList.toggle('off', !kind || wait > 0)
         })
-        help.hidden = g.phase !== 'fight' || now - began > 10
+        if (armed < 0 && self?.items.some((id) => g.items[id]?.kind !== 'charm')) armed = now
+        // Explain the controls first, then the risk rewards once there's something to recharge.
+        const learning = armed >= 0 && now - armed < 12
+        text(help, learning ? 'Escape a red zone at the last moment, or keep hitting from inside one, to recharge your loot faster.' : 'WASD to move, mouse to aim, click to attack, Space to dodge. Leave the red zones.')
+        help.hidden = !learning && (g.phase !== 'fight' || now - began > 10)
         const early = g.phase === 'rematch' && now - began < 6
+        if (early) help.hidden = true
         text(notice, self?.statue
           ? self.autoRevive ? "You're a statue. The curse lets go of you once." : "You're a statue. A teammate can stand next to you to revive you."
           : early ? `It learned from you. It resists ${b.resist}. Hit the orange growth on its side to break that.` : '')

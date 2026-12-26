@@ -15,6 +15,7 @@ type Debris = { model: THREE.Object3D; v: THREE.Vector3; spin: number; until: nu
 
 const RED = 0xff2a1c
 const HEAL = 0x7dffb0
+const RISK = 0x7fe8ff
 const WARM = 0xffd890
 /** Effect colors avoid red and orange, which mean "move" and "break this part". */
 const SWING: Record<Weapon, number> = {
@@ -354,7 +355,12 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
       } else if (e.e === 'break') breakOff(e.part)
       else if (e.e === 'swing') showSwing(e.by, e.weapon, now)
       else if (e.e === 'hit') showHit(e, now)
-      else if (e.e === 'heal') {
+      else if (e.e === 'risk') {
+        const s = spot(e.id)
+        if (!s) return
+        effects.rise(s.at, RISK, e.kind === 'dodge' ? 14 : 4)
+        if (e.kind === 'dodge') effects.ring(s.at, RISK, 0.4, 2.6, 0.45)
+      } else if (e.e === 'heal') {
         const by = spot(e.by)
         if (by && e.weapon === 'lantern') effects.ring(by.at, HEAL, 0.6, CFG.lantern.radius, 0.5)
         for (const id of e.ids) {
