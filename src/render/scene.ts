@@ -252,7 +252,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
     shake = Math.max(0, shake - dt)
     camera.position.set(look.x + Math.sin(last * 60) * shake * 0.5, 13, look.z + 11)
     // Aim past the action, so the boss stays below its health bar.
-    camera.lookAt(look.x, 0.6, look.z - 1.5)
+    camera.lookAt(look.x, 0.6, look.z - 0.7)
   }
 
   const ray = new THREE.Raycaster()

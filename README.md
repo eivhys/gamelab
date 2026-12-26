@@ -1,0 +1,47 @@
+# Cursed Cartridge
+
+An online co-op boss hunt for 1-4 players. Hunt Old Crustjaw, split its parts, then fight it again after it learns how you play. There are no accounts, and nothing carries over between runs.
+
+One player hosts from their browser and everyone else connects directly to it. There's no game server. The host must keep the tab open.
+
+## Play
+
+1. Open the game and dress your hunter.
+2. Select **Copy link** and send the link to your friends.
+3. Select **Start hunt** when everyone is in.
+
+| Control | Action |
+|---|---|
+| WASD or arrow keys | Move |
+| Mouse | Aim |
+| Left-click | Attack |
+| Space | Dodge |
+| Q, E | Use loot |
+
+Attack from the front to break the horn, from behind to break the tail, and from the side to break the shell.
+
+## Develop
+
+Run `npm install` once. Then use these commands:
+
+| Command | Result |
+|---|---|
+| `npm run dev` | Starts the game locally |
+| `npm test` | Tests the rules, networking, and controls |
+| `npm run test:e2e` | Plays a full run in four tabs. Requires Chrome |
+| `npm run build` | Creates static files in `dist/` |
+
+These URL parameters help during development:
+
+- `?local` connects tabs of one browser without a network. Add `&lag=150` for delay or `&fast` for weak bosses.
+- `?preview=fight` shows the art without starting a game. Other values are `rematch`, `lobby`, and `lobby2`. It works only with `npm run dev`.
+
+Every health, damage, and timing number is in `src/game/config.ts`.
+
+## If someone can't connect
+
+Strict networks can block direct connections. To fix that, add a TURN relay to `PEER_OPTIONS` in `src/net/transport.ts`.
+
+## Credits
+
+The Jersey 10 font is licensed under the SIL Open Font License. See `src/ui/jersey-10-LICENSE.txt`.

@@ -1,0 +1,43 @@
+export type Sound = 'warn' | 'hit' | 'break' | 'fall' | 'revive'
+
+/** [wave, start Hz, end Hz, seconds, volume], played one after another. */
+type Note = [OscillatorType, number, number, number, number]
+const SOUNDS: Record<Sound, Note[]> = {
+  warn: [['square', 180, 260, 0.12, 0.05], ['square', 180, 260, 0.12, 0.05]],
+  hit: [['square', 220, 90, 0.07, 0.05]],
+  break: [['sawtooth', 500, 60, 0.3, 0.12], ['triangle', 660, 880, 0.18, 0.12]],
+  fall: [['sawtooth', 300, 40, 0.6, 0.12]],
+  revive: [['triangle', 440, 440, 0.1, 0.12], ['triangle', 660, 660, 0.1, 0.12], ['triangle', 880, 880, 0.18, 0.12]],
+}
+
+export function createAudio() {
+  let context: AudioContext | undefined
+  // Browsers only allow sound after the player interacts with the page.
+  const unlock = () => {
+    context ??= new AudioContext()
+    void context.resume()
+  }
+  addEventListener('pointerdown', unlock)
+  addEventListener('keydown', unlock)
+
+  return {
+    muted: false,
+    play(sound: Sound) {
+      if (!context || this.muted) return
+      let at = context.currentTime
+      for (const [wave, from, to, length, volume] of SOUNDS[sound]) {
+        const tone = context.createOscillator()
+        const gain = context.createGain()
+        tone.type = wave
+        tone.frequency.setValueAtTime(from, at)
+        tone.frequency.exponentialRampToValueAtTime(to, at + length)
+        gain.gain.setValueAtTime(volume, at)
+        gain.gain.exponentialRampToValueAtTime(0.001, at + length)
+        tone.connect(gain).connect(context.destination)
+        tone.start(at)
+        tone.stop(at + length)
+        at += length
+      }
+    },
+  }
+}

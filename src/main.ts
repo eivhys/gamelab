@@ -1,3 +1,4 @@
+import { type Sound, createAudio } from './audio'
 import { CFG } from './game/config'
 import { loadLook, saveLook } from './look'
 import { hostSession, joinSession, newRoomCode, startTicker } from './net/session'
@@ -19,6 +20,7 @@ async function play() {
     CFG.bossHp = CFG.bossHp.map((n) => n / 20)
     CFG.partHp = CFG.partHp.map((n) => n / 20)
   }
+  const audio = createAudio()
   const transport = local ? localTransport(Number(params.get('lag')) || 0) : peerTransport()
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
   const look = loadLook(Math.random)
@@ -36,7 +38,7 @@ async function play() {
     claim: (item) => session.send({ t: 'claim', item }),
     ready: (ready) => session.send({ t: 'ready', ready }),
     newRoom,
-    toggleMute: () => false,
+    toggleMute: () => (audio.muted = !audio.muted),
   }, look, reducedMotion)
   addEventListener('hashchange', () => location.reload())
 
@@ -62,10 +64,13 @@ async function play() {
   // Lets automated tests see and drive the game.
   if (local) Object.assign(window, { cursed: { session, scene, me } })
 
+  const sounds: Partial<Record<string, Sound>> = { attack: 'warn', hit: 'hit', break: 'break', fall: 'fall', revive: 'revive' }
   session.onEvents((list) => {
     const now = seconds()
     for (const e of list) {
       scene.event(e, now)
+      const sound = sounds[e.e]
+      if (sound) audio.play(sound)
       if (e.e === 'attack') me.onAttack(e.attack, now)
     }
   })
