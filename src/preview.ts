@@ -3,12 +3,12 @@ import { addItem } from './game/loot'
 import { addPlayer, newGame, startRun } from './game/sim'
 import { createScene } from './render/scene'
 
-/** Shows the art without a network: ?preview=lobby, lobby2, fight, or rematch. */
+/** Shows the art without a network: ?preview=lobby, lobby2, fight, effects, or rematch. */
 export function preview(canvas: HTMLCanvasElement, which: string) {
   const g = newGame()
   const looks = [[1, 0], [2, 1], [3, 2], [5, 3]]
   if (which === 'lobby2') looks.splice(0, 4, [0, 0], [4, 1], [5, 2], [1, 3])
-  looks.forEach(([hat, outfit], i) => addPlayer(g, `p${i}`, { name: `P${i}`, hat, outfit }))
+  looks.forEach(([hat, outfit], i) => addPlayer(g, `p${i}`, { name: `P${i}`, hat, outfit, weapon: i }))
   const scene = createScene(canvas, matchMedia('(prefers-reduced-motion: reduce)').matches)
   const now = () => performance.now() / 1000
   if (!which.startsWith('lobby')) {
@@ -33,7 +33,26 @@ export function preview(canvas: HTMLCanvasElement, which: string) {
       g.boss.angle = 0.9
       g.boss.parts.tail = 0
     }
+    if (which === 'effects') {
+      c.statue = false
+      c.blocking = true
+      d.buffUntil = Infinity
+      g.boss.target = 'p2'
+      const cast = () => {
+        const t = now()
+        const hit = { part: 'horn', amount: 20, resisted: false } as const
+        scene.event({ e: 'swing', by: 'p0', weapon: 'whip' }, t)
+        scene.event({ e: 'swing', by: 'p1', weapon: 'hammer' }, t)
+        scene.event({ e: 'swing', by: 'p2', weapon: 'shield' }, t)
+        scene.event({ e: 'swing', by: 'p3', weapon: 'lance' }, t)
+        scene.event({ e: 'hit', by: 'p1', weapon: 'hammer', strong: true, ...hit }, t)
+        scene.event({ e: 'hit', by: 'p0', weapon: 'whip', strong: false, ...hit }, t)
+        scene.event({ e: 'heal', by: 'p3', weapon: 'lantern', ids: ['p3', 'p2'] }, t)
+      }
+      setInterval(cast, 700)
+    }
     const show = () => {
+      if (which === 'effects') return
       const start = now()
       scene.event({ e: 'attack', attack: { id: 1, kind: 'slam', windup: 4, damage: 1, zone: { shape: 'circle', at: { x: 2.8, z: 1.5 }, r: 2.5 } } }, start)
       scene.event({ e: 'attack', attack: { id: 2, kind: 'sweep', windup: 4, damage: 1, zone: { shape: 'arc', at: g.boss.pos, angle: g.boss.angle + Math.PI, half: Math.PI / 3, r: 5 } } }, start)

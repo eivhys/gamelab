@@ -1,17 +1,25 @@
 import * as THREE from 'three'
 import { CFG } from '../game/config'
-import { turn } from '../game/geometry'
-import type { Attack, Game, GameEvent, HitPart, Item, Player, Vec, Zone } from '../game/types'
+import { ahead, angleTo, dist, turn } from '../game/geometry'
+import { fighting } from '../game/sim'
+import type { Attack, Game, GameEvent, HitPart, Item, Player, Vec, Weapon, Zone } from '../game/types'
 import { COLORS, ORANGE, bossModel, dispose, hunterModel, lootModel, scenery } from './models'
+import { createEffects } from './effects'
 import { FOG, createRetroRenderer } from './retro'
 
-export type Me = { pos: Vec; aim: number; dodging?: boolean; swungAt?: number }
+export type Me = { pos: Vec; aim: number; dodging?: boolean; swungAt?: number; blocking?: boolean }
 
-type Hunter = { model: THREE.Group; key: string; light: THREE.PointLight; ring: THREE.Mesh; clubReady: number; swungAt: number; walk: number }
+type Hunter = { model: THREE.Group; key: string; light: THREE.PointLight; ring: THREE.Mesh; dome: THREE.Mesh; aura: THREE.Mesh; mark: THREE.Mesh; swungAt: number; walk: number }
 type Warning = { attack: Attack; start: number; group: THREE.Group; fill: THREE.Object3D }
 type Debris = { model: THREE.Object3D; v: THREE.Vector3; spin: number; until: number }
 
 const RED = 0xff2a1c
+const HEAL = 0x7dffb0
+const WARM = 0xffd890
+/** Effect colors avoid red and orange, which mean "move" and "break this part". */
+const SWING: Record<Weapon, number> = {
+  cleaver: 0xd8f0ff, hammer: 0xb8c0ff, pan: 0xfff0a0, lantern: 0xffe8a0, whip: 0x9dff8a, shield: 0xc8a0ff, lance: 0xf4f0d0,
+}
 const ease = (dt: number) => 1 - Math.exp(-dt / 0.08)
 const flat = (color: number, opacity: number) =>
   new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false, side: THREE.DoubleSide })
@@ -72,6 +80,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
   const items = new Map<string, THREE.Group>()
   const debris: Debris[] = []
   let warnings: Warning[] = []
+  const effects = createEffects(scene, reducedMotion)
   let last = 0
   let shake = 0
   let hitFlash = 0
@@ -81,13 +90,16 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
 
   function updateHunter(p: Player, g: Game, me: Me | null, now: number, dt: number) {
     const kinds = p.items.flatMap((i) => (g.items[i] ? [g.items[i].kind] : []))
-    const key = JSON.stringify([p.look.hat, p.look.outfit, p.color, kinds, p.statue])
+    const key = JSON.stringify([p.look.hat, p.look.outfit, p.look.weapon, p.color, kinds, p.statue])
     let h = hunters.get(p.id)
     if (!h) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(CFG.revive.radius - 0.12, CFG.revive.radius, 32).rotateX(-Math.PI / 2), flat(0x9fe8ff, 0.8))
       const light = new THREE.PointLight(COLORS[p.color], 14, 7, 1.6)
-      scene.add(ring, light)
-      h = { model: new THREE.Group(), key: '', light, ring, clubReady: 0, swungAt: -9, walk: 0 }
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(1.25, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), flat(SWING.shield, 0.3))
+      const aura = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 20).rotateX(-Math.PI / 2), flat(WARM, 0.9))
+      const mark = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 4).rotateX(-Math.PI / 2), flat(0xffe23c, 0.95))
+      scene.add(ring, light, dome, aura, mark)
+      h = { model: new THREE.Group(), key: '', light, ring, dome, aura, mark, swungAt: -9, walk: 0 }
       h.model.position.set(p.pos.x, 0, p.pos.z)
       hunters.set(p.id, h)
     }
@@ -102,7 +114,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
     }
     const m = h.model
     const lobby = g.phase === 'lobby'
-    const x = me?.pos.x ?? p.pos.x
+    const x = lobby ? (p.color - 1.5) * 1.3 : (me?.pos.x ?? p.pos.x)
     const z = me?.pos.z ?? p.pos.z
     const k = me || lobby ? 1 : ease(dt)
     const moved = Math.hypot(x - m.position.x, z - m.position.z)
@@ -113,16 +125,28 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
     m.position.y = p.statue ? 0 : lobby ? Math.abs(Math.sin(now * 2 + p.color)) * 0.04 : Math.abs(Math.sin(h.walk)) * 0.12
     m.rotation.x = me?.dodging ? 0.7 : 0
 
-    // Other players' swings show up as a new club cooldown.
-    const ready = p.cooldowns.club ?? 0
-    if (ready > h.clubReady) h.swungAt = now
-    h.clubReady = ready
-    const swing = (now - Math.max(h.swungAt, me?.swungAt ?? -9)) / 0.22
-    const club = m.getObjectByName('club')
-    if (club) club.rotation.x = swing < 1 ? Math.sin(swing * Math.PI) * 1.9 : 0
+    const swing = (now - Math.max(h.swungAt, me?.swungAt ?? -9)) / (p.look.weapon === 1 ? 0.34 : 0.22)
+    const weapon = m.getObjectByName('weapon')
+    if (weapon) weapon.rotation.x = swing < 1 ? Math.sin(swing * Math.PI) * 1.9 : 0
 
-    h.light.position.set(m.position.x, 1.7, m.position.z)
-    h.light.intensity = p.statue ? 0 : 14
+    const at = (o: THREE.Object3D, y: number) => o.position.set(m.position.x, y, m.position.z)
+    const active = fighting(g) && !p.statue
+    const buffed = active && g.time < p.buffUntil
+    h.dome.visible = active && (me?.blocking ?? p.blocking)
+    h.aura.visible = buffed
+    h.mark.visible = active && g.boss.target === p.id
+    at(h.dome, 0)
+    at(h.aura, 0.08)
+    at(h.mark, 0.075)
+    if (!reducedMotion) {
+      h.dome.scale.setScalar(1 + Math.sin(now * 14) * 0.03)
+      h.mark.rotation.y = now * 1.5
+    }
+    h.light.color.setHex(buffed ? WARM : COLORS[p.color])
+
+    // In the lobby, light faces instead of hats.
+    h.light.position.set(m.position.x, lobby ? 1.4 : 1.7, m.position.z + (lobby ? 1.6 : 0))
+    h.light.intensity = p.statue ? 0 : buffed ? 24 : 14
     h.ring.visible = p.statue
     if (p.statue) {
       h.ring.position.set(m.position.x, 0.07, m.position.z)
@@ -148,7 +172,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
     part('weak').scale.setScalar(1 + Math.sin(now * 6) * 0.05)
     for (const { name, materials } of glowing) {
       part(name).visible = b.parts[name] > 0
-      for (const m of materials) m.emissiveIntensity = 0.28 + 0.14 * Math.sin(now * 3)
+      for (const m of materials) m.emissiveIntensity = 0.2 + 0.12 * Math.sin(now * 3)
     }
 
     // Poses: rear up before a slam, lash the tail for a sweep, tremble before a charge.
@@ -226,6 +250,47 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
     debris.push({ model, v: new THREE.Vector3(Math.sin(a) * 4, 7, Math.cos(a) * 4), spin: 4, until: last + 1.3 })
   }
 
+  const spot = (id: string) => {
+    const h = hunters.get(id)
+    return h && { at: { x: h.model.position.x, z: h.model.position.z }, aim: h.model.rotation.y, h }
+  }
+
+  /** Where a hunter's hit lands: on the boss's near side. */
+  function impact(id: string): THREE.Vector3 {
+    const from = spot(id)?.at ?? { x: 0, z: 0 }
+    const b = { x: boss.position.x, z: boss.position.z }
+    const p = ahead(b, angleTo(b, from), Math.min(1.7, dist(b, from)))
+    return new THREE.Vector3(p.x, 1.4, p.z)
+  }
+
+  function showSwing(id: string, weapon: Weapon, now: number, from?: { at: Vec; aim: number }) {
+    const s = spot(id)
+    if (!s) return
+    s.h.swungAt = now
+    const { at, aim } = from ?? s
+    const color = SWING[weapon]
+    if (weapon === 'whip') effects.whip(at, aim, color, CFG.weapons.whip.reach)
+    else if (weapon === 'lance') effects.streak(at, aim, color, CFG.lanceDash.distance)
+    else if (weapon === 'shield') {
+      effects.ring(at, color, 0.5, 3.6, 0.5)
+      effects.ring(at, color, 0.3, 2.4, 0.5, 0.6, 0.06)
+    } else if (weapon === 'hammer') effects.slash(at, aim, color, 2.3, 1.5, 0.34)
+    else effects.slash(at, aim, color, 2, 1.2)
+  }
+
+  function showHit(e: GameEvent & { e: 'hit' }, now: number) {
+    hitFlash = now
+    const at = impact(e.by)
+    const loot = e.weapon === 'whip' || e.weapon === 'shield' || e.weapon === 'lance'
+    effects.sparks(at, e.resisted ? 0x8088a0 : SWING[e.weapon], loot ? 18 : e.strong ? 12 : 6, loot || e.strong ? 7 : 4.5, e.strong || loot ? 0.17 : 0.12)
+    if (loot || e.weapon === 'hammer') {
+      effects.ring({ x: at.x, z: at.z }, SWING[e.weapon], 0.3, loot ? 2.2 : 1.3, 0.35, 1.2)
+      if (!reducedMotion) shake = Math.max(shake, loot ? 0.18 : 0.08)
+    }
+    // The whip makes the boss angry.
+    if (e.weapon === 'whip') effects.sparks(new THREE.Vector3(boss.position.x, 3, boss.position.z), 0xffe23c, 14, 6, 0.2)
+  }
+
   function updateDebris(now: number, dt: number) {
     for (const d of [...debris]) {
       d.v.y -= 16 * dt
@@ -239,8 +304,9 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
 
   function updateCamera(g: Game, focus: Vec | undefined, dt: number) {
     if (g.phase === 'lobby') {
-      camera.position.set(0, 2.5, 12.8)
-      camera.lookAt(0, 0.55, 6)
+      // Off-center, because the panels cover the left side.
+      camera.position.set(-1.45, 2.1, 12.8)
+      camera.lookAt(-1.45, 0.95, 6)
       snapped = 'lobby'
       return
     }
@@ -264,7 +330,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
       last = now
       for (const [id, h] of hunters) {
         if (g.players[id]) continue
-        for (const o of [h.model, h.light, h.ring]) dispose(o)
+        for (const o of [h.model, h.light, h.ring, h.dome, h.aura, h.mark]) dispose(o)
         hunters.delete(id)
       }
       if (g.phase !== 'fight' && g.phase !== 'rematch' && warnings.length) {
@@ -276,6 +342,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
       updateBoss(g, now, dt)
       updateItems(g.items, now)
       updateDebris(now, dt)
+      effects.update(now, dt)
       updateCamera(g, me?.pos ?? g.players[myId]?.pos, dt)
       retro.render(scene, camera, now)
     },
@@ -285,7 +352,17 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
         scene.add(z.group)
         warnings.push({ attack: e.attack, start: now, ...z })
       } else if (e.e === 'break') breakOff(e.part)
-      else if (e.e === 'hit') hitFlash = now
+      else if (e.e === 'swing') showSwing(e.by, e.weapon, now)
+      else if (e.e === 'hit') showHit(e, now)
+      else if (e.e === 'heal') {
+        const by = spot(e.by)
+        if (by && e.weapon === 'lantern') effects.ring(by.at, HEAL, 0.6, CFG.lantern.radius, 0.5)
+        for (const id of e.ids) {
+          const s = spot(id)
+          if (s) effects.rise(s.at, HEAL, e.weapon === 'charm' ? 14 : 6)
+          if (s && e.weapon === 'charm') effects.ring(s.at, HEAL, 0.3, 1.8, 0.6)
+        }
+      }
       else if (e.e === 'phase') boss.position.set(0, 0, -4)
     },
     groundAt(clientX: number, clientY: number): Vec {
@@ -293,6 +370,12 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
       ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2), camera)
       const hit = ray.ray.intersectPlane(floor, new THREE.Vector3())
       return hit ? { x: hit.x, z: hit.z } : { x: 0, z: 0 }
+    },
+    /** Your own swing, from where you are on your screen. */
+    mySwing: (id: string, weapon: Weapon, from: { at: Vec; aim: number }, now: number) => showSwing(id, weapon, now, from),
+    impactOnScreen(id: string): { x: number; y: number } | null {
+      const p = impact(id)
+      return this.toScreen(p, 2)
     },
     /** Where to place a player's name tag, in page pixels. */
     screenPos(id: string): { x: number; y: number } | null {

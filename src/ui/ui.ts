@@ -1,7 +1,7 @@
 import './style.css'
-import { CFG } from '../game/config'
-import type { Game, ItemKind, Look, Part, Player } from '../game/types'
-import { HATS, OUTFITS, type Refusal, cleanLook } from '../net/protocol'
+import { CFG, STARTERS } from '../game/config'
+import type { Game, ItemKind, Look, Part, Player, Starter } from '../game/types'
+import { HATS, OUTFITS, WEAPONS, type Refusal, cleanLook } from '../net/protocol'
 import type { JoinError } from '../net/transport'
 import type { LocalPlayer } from '../player'
 
@@ -34,10 +34,16 @@ const PROBLEMS: Record<Problem, string> = {
   failed: "Couldn't connect. A strict network might be blocking direct connections.",
 }
 const ITEMS: Record<ItemKind, { name: string; text: string }> = {
-  whip: { name: 'Tail whip', text: 'Slash. A wide sweep that makes the boss come after you.' },
-  shield: { name: 'Shell shield', text: 'Blunt. Hold to block for everyone behind you, release to bash.' },
+  whip: { name: 'Tail whip', text: 'Slash. A wide sweep that makes the boss come after you. Good against tails.' },
+  shield: { name: 'Shell shield', text: 'Blunt. Hold to block for everyone behind you, release to bash. Good against horns and shells.' },
   lance: { name: 'Horn lance', text: 'Pierce. A long dash that stabs whatever is in the way.' },
   charm: { name: 'Healing charm', text: 'Restores 60 health. Works once.' },
+}
+const STARTER_TEXT: Record<Starter, string> = {
+  cleaver: 'Cuts. Breaks the tail twice as fast.',
+  hammer: 'Slow and blunt. Breaks the horn and shell twice as fast.',
+  pan: 'For tanks. Weaker hits, but the boss comes after you.',
+  lantern: 'For healers. Hits heal everyone nearby and strengthen teammates.',
 }
 const PART_NAMES: Record<Part, string> = { tail: 'Tail', shell: 'Shell', horn: 'Horn' }
 const BOSS = 'Old Crustjaw'
@@ -84,11 +90,15 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       look = { ...look, ...next }
       text(hat, HATS[look.hat])
       text(outfit, OUTFITS[look.outfit])
+      text(weapon, WEAPONS[look.weapon])
+      text(about, STARTER_TEXT[STARTERS[look.weapon]])
       actions.look(cleanLook(look))
     }
     const hat = h('output', {}, HATS[look.hat])
     const outfit = h('output', {}, OUTFITS[look.outfit])
-    const picker = (label: string, out: HTMLElement, list: string[], key: 'hat' | 'outfit') => {
+    const weapon = h('output', {}, WEAPONS[look.weapon])
+    const about = h('p', { class: 'about' }, STARTER_TEXT[STARTERS[look.weapon]])
+    const picker = (label: string, out: HTMLElement, list: string[], key: 'hat' | 'outfit' | 'weapon') => {
       const turn = (by: number) => change({ [key]: (look[key] + by + list.length) % list.length })
       const prev = h('button', { type: 'button', label: `Previous ${label.toLowerCase()}`, onclick: () => turn(-1) }, '<')
       const next = h('button', { type: 'button', label: `Next ${label.toLowerCase()}`, onclick: () => turn(1) }, '>')
@@ -118,7 +128,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     return {
       el: h('main', { class: 'lobby' },
         h('h1', {}, 'Cursed Cartridge'),
-        h('section', { class: 'panel' }, h('h2', {}, 'Your hunter'), h('label', { class: 'row' }, h('span', {}, 'Name'), name), picker('Hat', hat, HATS, 'hat'), picker('Clothes', outfit, OUTFITS, 'outfit')),
+        h('section', { class: 'panel' }, h('h2', {}, 'Your hunter'), h('label', { class: 'row' }, h('span', {}, 'Name'), name), picker('Hat', hat, HATS, 'hat'), picker('Clothes', outfit, OUTFITS, 'outfit'), picker('Weapon', weapon, WEAPONS, 'weapon'), about),
         h('section', { class: 'panel' }, h('h2', {}, 'Invite friends'), h('div', { class: 'row' }, link, copy), count, go),
       ),
       update(now) {
@@ -178,7 +188,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
             team.append(r.el)
           }
           text(r.name, p.look.name)
-          text(r.note, p.statue ? 'Statue' : String(Math.ceil(p.hp)))
+          text(r.note, p.statue ? 'Statue' : `${p.id === b.target ? 'Targeted ' : ''}${Math.ceil(p.hp)}`)
           r.b.set(p.hp / CFG.hp)
         }
         const self = g.players[myId]
@@ -257,13 +267,24 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       const at = v.tagAt(p.id)
       const el = tags.children[i] as HTMLElement
       el.hidden = !at
-      el.className = `c${p.color}`
+      const hunted = !p.statue && v.game.boss.target === p.id && v.game.phase !== 'lobby'
+      el.className = `c${p.color}${hunted ? ' hunted' : ''}`
       text(el, p.look.name)
       if (at) el.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`
     })
   }
 
   return {
+    /** A number that floats up from a hit. */
+    pop(value: string, at: { x: number; y: number } | null, kind: string) {
+      if (!at || document.hidden) return
+      const el = h('span', { class: `pop ${kind}` }, value)
+      el.setAttribute('aria-hidden', 'true')
+      el.style.left = `${at.x + (Math.random() - 0.5) * 50}px`
+      el.style.top = `${at.y + (Math.random() - 0.5) * 24}px`
+      el.addEventListener('animationend', () => el.remove())
+      root.append(el)
+    },
     show(v: View) {
       if (shown !== v.game.phase) {
         shown = v.game.phase

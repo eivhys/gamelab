@@ -64,12 +64,27 @@ async function play() {
   // Lets automated tests see and drive the game.
   if (local) Object.assign(window, { cursed: { session, scene, me } })
 
-  const sounds: Partial<Record<string, Sound>> = { attack: 'warn', hit: 'hit', break: 'break', fall: 'fall', revive: 'revive' }
+  const sounds: Partial<Record<string, Sound>> = { attack: 'warn', hit: 'hit', break: 'break', fall: 'fall', revive: 'revive', swing: 'swing', heal: 'heal' }
+  me.onSwing = (weapon) => {
+    scene.mySwing(session.myId, weapon, { at: me.pos, aim: me.aim }, seconds())
+    audio.play('swing')
+  }
   session.onEvents((list) => {
     const now = seconds()
     for (const e of list) {
+      // Your own swings already showed when you made them.
+      if (e.e === 'swing' && e.by === session.myId) continue
       scene.event(e, now)
-      const sound = sounds[e.e]
+      if (e.e === 'hit') {
+        const kind = e.resisted ? 'resisted' : e.strong ? 'strong' : ''
+        ui.pop(String(Math.round(e.amount * (e.strong ? CFG.partBonus : 1))), scene.impactOnScreen(e.by), kind)
+      }
+      if (e.e === 'heal') {
+        const amount = e.weapon === 'charm' ? CFG.charmHeal : CFG.lantern.heal
+        const hurt = e.ids.filter((id) => (session.game().players[id]?.hp ?? 0) < CFG.hp)
+        for (const id of hurt) ui.pop(`+${amount}`, scene.screenPos(id), 'heal')
+      }
+      const sound = e.e === 'hit' && e.strong ? 'heavy' : sounds[e.e]
       if (sound) audio.play(sound)
       if (e.e === 'attack') me.onAttack(e.attack, now)
     }

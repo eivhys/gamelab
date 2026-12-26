@@ -18,6 +18,17 @@ One player hosts from their browser and everyone else connects directly to it. T
 | Space | Dodge |
 | Q, E | Use loot |
 
+Pick a starting weapon in the lobby:
+
+| Weapon | Good for |
+|---|---|
+| Cleaver | Breaking the tail |
+| Hammer | Breaking the horn and shell |
+| Frying pan | Keeping the boss's attention on you |
+| Lantern | Healing everyone nearby and strengthening teammates |
+
+A yellow marker shows who the boss is after.
+
 Attack from the front to break the horn, from behind to break the tail, and from the side to break the shell.
 
 ## Develop
@@ -34,7 +45,7 @@ Run `npm install` once. Then use these commands:
 These URL parameters help during development:
 
 - `?local` connects tabs of one browser without a network. Add `&lag=150` for delay or `&fast` for weak bosses.
-- `?preview=fight` shows the art without starting a game. Other values are `rematch`, `lobby`, and `lobby2`. It works only with `npm run dev`.
+- `?preview=fight` shows the art without starting a game. Other values are `effects`, `rematch`, `lobby`, and `lobby2`. It works only with `npm run dev`.
 
 Every health, damage, and timing number is in `src/game/config.ts`.
 
