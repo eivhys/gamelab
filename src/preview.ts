@@ -1,0 +1,50 @@
+import { CFG } from './game/config'
+import { addItem } from './game/loot'
+import { addPlayer, newGame, startRun } from './game/sim'
+import { createScene } from './render/scene'
+
+/** Shows the art without a network: ?preview=lobby, lobby2, fight, or rematch. */
+export function preview(canvas: HTMLCanvasElement, which: string) {
+  const g = newGame()
+  const looks = [[1, 0], [2, 1], [3, 2], [5, 3]]
+  if (which === 'lobby2') looks.splice(0, 4, [0, 0], [4, 1], [5, 2], [1, 3])
+  looks.forEach(([hat, outfit], i) => addPlayer(g, `p${i}`, { name: `P${i}`, hat, outfit }))
+  const scene = createScene(canvas, matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const now = () => performance.now() / 1000
+  if (!which.startsWith('lobby')) {
+    startRun(g)
+    const [a, b, c, d] = Object.values(g.players)
+    a.pos = { x: -3.6, z: 1.5 }
+    b.pos = { x: -1.2, z: 3 }
+    c.pos = { x: 1.8, z: 2.8 }
+    d.pos = { x: 4, z: 0.5 }
+    a.items = [addItem(g, 'whip', null), addItem(g, 'shield', null)]
+    b.items = [addItem(g, 'lance', null), addItem(g, 'charm', null)]
+    a.aim = 2.2
+    d.aim = -1.9
+    c.statue = true
+    c.reviveProgress = 1
+    addItem(g, 'lance', { x: 5, z: 4 })
+    g.boss.pos = { x: 0, z: -1.5 }
+    g.boss.angle = 0.45
+    if (which === 'rematch') {
+      g.phase = 'rematch'
+      g.boss.weakHp = CFG.weakHp
+      g.boss.angle = 0.9
+      g.boss.parts.tail = 0
+    }
+    const show = () => {
+      const start = now()
+      scene.event({ e: 'attack', attack: { id: 1, kind: 'slam', windup: 4, damage: 1, zone: { shape: 'circle', at: { x: 2.8, z: 1.5 }, r: 2.5 } } }, start)
+      scene.event({ e: 'attack', attack: { id: 2, kind: 'sweep', windup: 4, damage: 1, zone: { shape: 'arc', at: g.boss.pos, angle: g.boss.angle + Math.PI, half: Math.PI / 3, r: 5 } } }, start)
+      scene.event({ e: 'attack', attack: { id: 3, kind: 'charge', windup: 4, damage: 1, zone: { shape: 'lane', from: g.boss.pos, to: { x: -7, z: 5 }, w: 2.4 } } }, start)
+    }
+    show()
+    setInterval(show, 4200)
+  }
+  const frame = () => {
+    scene.draw(g, 'p1', null, now())
+    requestAnimationFrame(frame)
+  }
+  frame()
+}

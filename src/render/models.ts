@@ -1,0 +1,232 @@
+import * as THREE from 'three'
+import type { ItemKind, Look } from '../game/types'
+import { retro } from './retro'
+
+export const COLORS = [0x4a90e0, 0xe8c040, 0x58c070, 0xe05080]
+export const ORANGE = 0xff7a3c
+const BONE = 0xc9c2a0
+const DARK = 0x2a1f33
+const METAL = 0x9aa8b8
+const SKIN = 0xe0b090
+
+type P = [number, number, number]
+type Mat = THREE.Material
+
+const ball = (at: P, r: number | P, m: Mat, detail = 7) => {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, detail, Math.max(4, detail - 2)), m)
+  mesh.position.set(...at)
+  if (typeof r === 'number') mesh.scale.setScalar(r)
+  else mesh.scale.set(...r)
+  return mesh
+}
+/** A tapered cylinder from a to b. */
+const limb = (a: P, b: P, r1: number, r2: number, m: Mat, sides = 6) => {
+  const from = new THREE.Vector3(...a)
+  const to = new THREE.Vector3(...b)
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, from.distanceTo(to), sides), m)
+  mesh.position.copy(from).add(to).multiplyScalar(0.5)
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize())
+  return mesh
+}
+const group = (name: string, ...parts: THREE.Object3D[]) => {
+  const g = new THREE.Group()
+  g.name = name
+  if (parts.length) g.add(...parts)
+  return g
+}
+
+export function dispose(o: THREE.Object3D): void {
+  o.removeFromParent()
+  o.traverse((c) => {
+    if (c instanceof THREE.Mesh) {
+      c.geometry.dispose()
+      for (const m of [c.material].flat()) m.dispose()
+    }
+  })
+}
+
+function hat(kind: number, m: (c: number, glow?: number) => Mat, color: number): THREE.Object3D[] {
+  switch (kind) {
+    case 1: // Wizard hat
+      return [limb([0, 1.0, 0], [0, 1.05, 0], 0.42, 0.4, m(0x5a3f8c), 9), limb([0, 1.05, 0], [0.1, 1.62, -0.12], 0.25, 0.02, m(0x5a3f8c)), limb([0, 1.05, 0], [0, 1.12, 0], 0.265, 0.25, m(color))]
+    case 2: // Bucket
+      return [limb([0, 0.95, 0], [0, 1.32, 0], 0.32, 0.23, m(METAL), 8), limb([0, 0.95, 0], [0, 1.0, 0], 0.35, 0.35, m(0x6a7888), 8)]
+    case 3: // Traffic cone
+      return [limb([0, 1.02, 0], [0, 1.07, 0], 0.36, 0.36, m(0xd86a28), 4), limb([0, 1.07, 0], [0, 1.6, 0], 0.23, 0.05, m(0xd86a28), 8), limb([0, 1.24, 0], [0, 1.38, 0], 0.185, 0.14, m(0xf0f0e0), 8)]
+    case 4: // Chef's hat
+      return [limb([0, 1.0, 0], [0, 1.25, 0], 0.24, 0.24, m(0xe8e8e0), 8), ball([0, 1.34, 0], [0.34, 0.2, 0.34], m(0xf4f4ec), 8)]
+    case 5: // Crown
+      return [limb([0, 1.03, 0], [0, 1.17, 0], 0.24, 0.27, m(0xe8c040, 0x503800), 8), ...[0, 1, 2, 3, 4].map((i) => {
+        const a = (i / 5) * Math.PI * 2
+        return limb([Math.sin(a) * 0.24, 1.15, Math.cos(a) * 0.24], [Math.sin(a) * 0.29, 1.36, Math.cos(a) * 0.29], 0.075, 0.01, m(0xe8c040, 0x503800), 4)
+      })]
+    default:
+      return [ball([0, 1.13, -0.12], [0.1, 0.1, 0.16], m(color))]
+  }
+}
+
+function clothes(kind: number, m: (c: number) => Mat, color: number): THREE.Object3D[] {
+  const legs = (c: number) => [-1, 1].map((s) => limb([s * 0.12, 0.04, 0], [s * 0.11, 0.34, 0], 0.1, 0.1, m(c)))
+  switch (kind) {
+    case 1: // Robe
+      return [limb([0, 0.02, 0], [0, 0.7, 0], 0.4, 0.15, m(color), 8), limb([0, 0.34, 0], [0, 0.41, 0], 0.305, 0.28, m(BONE), 8)]
+    case 2: // Overalls
+      return [...legs(color), limb([0, 0.3, 0], [0, 0.52, 0], 0.26, 0.25, m(color), 8), limb([0, 0.5, 0], [0, 0.7, 0], 0.24, 0.16, m(0xd8d0b8), 8), ...[-1, 1].map((s) => limb([s * 0.13, 0.48, 0.23], [s * 0.1, 0.71, 0.12], 0.045, 0.04, m(color), 4))]
+    case 3: // Barrel
+      return [...legs(DARK), limb([0, 0.22, 0], [0, 0.45, 0], 0.28, 0.35, m(color), 9), limb([0, 0.45, 0], [0, 0.7, 0], 0.35, 0.28, m(color), 9), ...[0.27, 0.6].map((y) => limb([0, y, 0], [0, y + 0.06, 0], 0.345, 0.345, m(0x4a3a3a), 9))]
+    default: // Tunic
+      return [...legs(DARK), limb([0, 0.24, 0], [0, 0.7, 0], 0.3, 0.16, m(color), 7), limb([0, 0.38, 0], [0, 0.45, 0], 0.27, 0.26, m(DARK), 7)]
+  }
+}
+
+/** Loot as worn: tail on the back, shield on the left arm, lance over the shoulder, charm on the belt. */
+export function lootModel(kind: ItemKind, m: (c: number, glow?: number) => Mat = (c, glow) => retro(c, { glow })): THREE.Group {
+  switch (kind) {
+    case 'whip':
+      return group(kind, limb([0, 0, 0], [0, 0.12, -0.4], 0.14, 0.11, m(0x5e7f5a)), limb([0, 0.12, -0.4], [0.05, 0.45, -0.7], 0.11, 0.07, m(0x5e7f5a)), ball([0.05, 0.52, -0.72], 0.14, m(0x6d5a86)), ...([[0.2, 0, 0], [-0.2, 0, 0], [0, 0.2, 0]] as P[]).map((d) => limb([0.05, 0.52, -0.72], [0.05 + d[0], 0.52 + d[1], -0.72], 0.06, 0.01, m(BONE), 4)))
+    case 'shield':
+      return group(kind, ball([0, 0, 0], [0.4, 0.46, 0.14], m(0x6d5a86), 8), ...([[0, 0, 0], [0.2, 0.2, -0.02], [-0.2, 0.2, -0.02], [0, -0.26, -0.02]] as P[]).map((p) => limb([p[0], p[1], 0.08], [p[0] * 1.2, p[1] * 1.2, 0.32], 0.07, 0.01, m(BONE), 4)))
+    case 'lance':
+      return group(kind, limb([0, -0.55, 0], [0, 0.2, 0], 0.04, 0.05, m(0x6a4a3a), 5), limb([0, 0.2, 0], [0, 1.1, 0], 0.13, 0.01, m(BONE), 6))
+    case 'charm':
+      return group(kind, ball([0, 0, 0], [0.13, 0.17, 0.13], m(0x60ffa0, 0x30b060), 6))
+  }
+}
+
+export function hunterModel(look: Look, colorIndex: number, items: ItemKind[] = [], statue = false): THREE.Group {
+  const stone = retro(0x8c8ca4, { slice: true, glitch: { value: 0.35 } })
+  const m = (c: number, glow?: number): Mat => (statue ? stone : retro(c, { glow }))
+  const color = COLORS[colorIndex]
+  const worn = items.map((kind) => {
+    const g = lootModel(kind, m)
+    if (kind === 'whip') g.position.set(0, 0.35, -0.2)
+    if (kind === 'shield') g.position.set(-0.36, 0.5, 0.3)
+    if (kind === 'lance') {
+      g.position.set(-0.1, 0.65, -0.3)
+      g.rotation.z = 0.6
+    }
+    if (kind === 'charm') g.position.set(-0.25, 0.32, 0.22)
+    return g
+  })
+  const club = group('club', limb([0, 0, 0], [0, 0.65, 0.12], 0.05, 0.12, m(0x7a5238)), ball([0, 0.66, 0.12], 0.13, m(0x7a5238), 6))
+  club.position.set(0.38, 0.46, 0.18)
+  const body = group(
+    'hunter',
+    ...clothes(look.outfit, m, color),
+    ball([0, 0.88, 0.02], 0.22, m(SKIN)),
+    ball([0, 0.94, -0.04], [0.25, 0.2, 0.24], m(color)),
+    ...[-1, 1].map((s) => ball([s * 0.08, 0.87, 0.23], [0.03, 0.045, 0.02], m(DARK), 5)),
+    limb([0.18, 0.6, 0], [0.38, 0.48, 0.18], 0.07, 0.065, m(color)),
+    limb([-0.18, 0.6, 0], [-0.36, 0.48, 0.18], 0.07, 0.065, m(color)),
+    club,
+    ...hat(look.hat, m, color),
+    ...worn,
+  )
+  body.scale.setScalar(1.15)
+  return body
+}
+
+/** Old Crustjaw, facing +z. `glitch` drives the corruption in the rematch. */
+export function bossModel(glitch: { value: number } = { value: 0 }): THREE.Group {
+  const m = (c: number, glow?: number, glowPower?: number) => retro(c, { glow, glowPower, glitch })
+  const skin = m(0x5e7f5a)
+  const claw = m(BONE)
+  const dark = m(0x2a1426)
+  // Each breakable part has its own materials, so its orange glow can pulse alone.
+  const part = (c: number) => m(c, ORANGE, 0.1)
+
+  const leg = (name: string, s: number, z: number) =>
+    group(name, limb([s * 0.85, 1.1, z * 0.8], [s * 1.25, 0.25, z * 1.05], 0.42, 0.3, skin), ball([s * 1.28, 0.2, z * 1.05 + 0.12], [0.38, 0.21, 0.46], skin), ...[-0.22, 0, 0.22].map((t) => limb([s * 1.28 + t, 0.14, z * 1.05 + 0.45], [s * 1.28 + t * 1.2, 0.05, z * 1.05 + 0.78], 0.09, 0.01, claw, 4)))
+
+  const plate = part(0x6d5a86)
+  const spike = part(BONE)
+  const spots: [number, number, number][] = [[0, 0.75, 0.6], [0, 0, 0.85], [0, -0.8, 0.75], [-0.75, 0.4, 0.55], [0.75, 0.4, 0.55], [-0.8, -0.5, 0.65], [0.8, -0.5, 0.65]]
+  const shell = group('shell', ball([0, 1.6, -0.25], [1.45, 1.1, 1.55], plate, 9), ...spots.map(([x, z, l]) => {
+    const n = new THREE.Vector3(x / 1.1, Math.sqrt(Math.max(0.1, 1 - (x / 1.5) ** 2 - (z / 1.6) ** 2)), z / 1.2).normalize()
+    const p: P = [n.x * 1.38, 1.55 + n.y * 1.02, -0.25 + n.z * 1.46]
+    return limb(p, [p[0] + n.x * l, p[1] + n.y * l, p[2] + n.z * l], 0.24, 0.01, spike, 5)
+  }))
+
+  const tailSkin = part(0x5e7f5a)
+  const tail = group('tail')
+  let from: P = [0, 0, 0]
+  for (let i = 0; i < 7; i++) {
+    const to: P = [Math.sin(i * 0.32) * 0.5, i * i * 0.045 - 0.05, -0.4 - i * 0.36]
+    tail.add(limb(from, to, 0.52 - i * 0.05, 0.47 - i * 0.05, tailSkin))
+    from = to
+  }
+  const mace = part(0x6d5a86)
+  const maceSpike = part(BONE)
+  tail.add(ball(from, 0.45, mace))
+  for (const d of [[1, 0.2, 0], [-1, 0.2, 0], [0, 1, 0], [0, 0.2, -1]] as P[])
+    tail.add(limb([from[0] + d[0] * 0.35, from[1] + d[1] * 0.35, from[2] + d[2] * 0.35], [from[0] + d[0] * 0.95, from[1] + d[1] * 0.95, from[2] + d[2] * 0.95], 0.16, 0.01, maceSpike, 4))
+  tail.position.set(0, 1.05, -1.35)
+
+  const eye = m(0xffd23c, 0xffb020, 0.9)
+  const head = group('head', ball([0, 1.45, 1.85], [0.72, 0.58, 0.78], skin), ball([0, 1.05, 2.05], [0.6, 0.22, 0.7], skin), ball([0, 1.17, 2.12], [0.55, 0.16, 0.7], dark))
+  for (let i = -3; i < 4; i++) {
+    const x = Math.sin(i * 0.36) * 0.55
+    const z = 2.12 + Math.cos(i * 0.36) * 0.62
+    head.add(limb([x, 1.34, z], [x, 1.08, z + 0.02], 0.08, 0.01, claw, 4))
+  }
+  for (const s of [-1, 1]) head.add(ball([s * 0.4, 1.78, 2.3], [0.19, 0.2, 0.16], eye, 5))
+  const hornMat = part(BONE)
+  const horn = group('horn', ...[-1, 1].flatMap((s) => [limb([s * 0.45, 1.85, 1.7], [s * 1.05, 2.2, 1.75], 0.22, 0.17, hornMat), limb([s * 1.05, 2.16, 1.74], [s * 1.2, 2.85, 2.2], 0.17, 0.01, hornMat)]))
+
+  const weak = group('weak', ball([-1.3, 1.5, 0], [0.4, 0.45, 0.45], m(ORANGE, ORANGE, 1.2), 6))
+  // The duplicated limb: a leg that shouldn't be there.
+  const extra = leg('extra', 1, 0.05)
+  extra.position.set(0.35, 0.9, 0)
+  extra.rotation.z = 0.7
+  weak.visible = extra.visible = false
+
+  return group('boss', group('base', ball([0, 1.2, 0], [1.2, 0.85, 1.55], skin, 9), ball([0, 0.95, 0.35], [1, 0.7, 1.35], m(0x98a070), 8), head), leg('leg0', -1, 1), leg('leg1', 1, 1), leg('leg2', -1, -0.95), leg('leg3', 1, -0.95), shell, tail, horn, weak, extra)
+}
+
+export function scenery(arena: number): THREE.Group {
+  const g = group('scenery')
+  const noise = (n: number) => Math.abs(Math.sin(n * 127.1) * 43758.5) % 1
+  const ground = new THREE.PlaneGeometry(110, 110, 90, 90).rotateX(-Math.PI / 2)
+  const at = ground.attributes.position
+  const colors: number[] = []
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i)
+    const z = at.getZ(i)
+    const wave = Math.sin(x * 0.55 + Math.sin(z * 0.4) * 1.7) * Math.cos(z * 0.5 + Math.sin(x * 0.3)) * 0.5 + 0.5
+    const c = new THREE.Color(wave < 0.17 ? 0x3c4f78 : 0x3a5148).lerp(new THREE.Color(0x5c7050), wave * 0.7 + noise(i) * 0.3)
+    colors.push(c.r, c.g, c.b)
+    if (Math.hypot(x, z) > arena + 1.5) at.setY(i, (noise(i + 7) - 0.4) * 0.5)
+  }
+  ground.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  ground.computeVertexNormals()
+  const dirt = retro(0xffffff)
+  dirt.vertexColors = true
+  g.add(new THREE.Mesh(ground, dirt))
+
+  const bark = retro(0x4c3f52)
+  const stone = retro(0x5a5f7c)
+  const cap = retro(0x3cd0c0, { glow: 0x1f9088 })
+  const stem = retro(BONE)
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2
+    const r = arena + 0.7 + noise(i) * 0.5
+    g.add(ball([Math.sin(a) * r, 0.1, Math.cos(a) * r], [0.35 + noise(i + 3) * 0.3, 0.25 + noise(i + 5) * 0.5, 0.35], stone, 5))
+  }
+  for (let i = 0; i < 22; i++) {
+    const a = noise(i + 20) * Math.PI * 2
+    const r = arena + 3 + noise(i + 50) * 12
+    const tree = group('tree', limb([0, -0.3, 0], [0.15, 1.7, 0], 0.32, 0.18, bark), limb([0.15, 1.6, 0], [-0.5, 3, 0.1], 0.17, 0.03, bark, 5), limb([0.12, 1.5, 0], [0.95, 2.5, -0.2], 0.14, 0.02, bark, 5), limb([-0.2, 2.3, 0], [0.25, 2.95, 0], 0.08, 0.01, bark, 4))
+    tree.position.set(Math.sin(a) * r, 0, Math.cos(a) * r)
+    tree.rotation.y = a * 3
+    tree.scale.setScalar(1.1 + noise(i + 80))
+    g.add(tree)
+  }
+  for (let i = 0; i < 18; i++) {
+    const a = noise(i + 200) * Math.PI * 2
+    const r = arena + 1.4 + noise(i + 230) * 4
+    const x = Math.sin(a) * r
+    const z = Math.cos(a) * r
+    g.add(limb([x, 0, z], [x, 0.35, z], 0.07, 0.06, stem, 5), ball([x, 0.4, z], [0.26, 0.15, 0.26], cap, 6))
+  }
+  return g
+}
