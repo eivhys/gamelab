@@ -1,0 +1,37 @@
+import { expect, test } from 'vitest'
+import { cleanLook, parseGuestMsg } from '../src/net/protocol'
+
+const move = { t: 'move', seq: 1, pos: { x: 1, z: 2 }, aim: 0.5, blocking: false }
+
+test.each([
+  null, 'x', 7, [], {}, { t: 'nope' }, { t: 'constructor' },
+  { ...move, pos: { x: NaN, z: 0 } }, { ...move, pos: { x: 1e9, z: 0 } }, { ...move, pos: null },
+  { ...move, aim: Infinity }, { ...move, seq: '1' }, { ...move, blocking: 1 },
+  { t: 'hit', weapon: 'nuke', part: 'tail' }, { t: 'hit', weapon: 'club', part: 'toString' },
+  { t: 'hurt', attack: 1.5 }, { t: 'claim', item: {} }, { t: 'pickup', item: 'x'.repeat(100) },
+  { t: 'ready', ready: 'yes' }, { t: 'hello', v: 1 }, { t: 'hello', look: {} },
+])('rejects %j', (m) => expect(parseGuestMsg(m)).toBeNull())
+
+test.each([
+  move, { t: 'hit', weapon: 'club', part: 'weak' }, { t: 'hurt', attack: 4 }, { t: 'pickup', item: 'i4' },
+  { t: 'claim', item: 'i4' }, { t: 'charm' }, { t: 'ready', ready: true },
+  { t: 'hello', v: 1, look: { name: 'Bo', hat: 5, outfit: 3 } }, { t: 'look', look: { name: 'Bo', hat: 0, outfit: 0 } },
+])('accepts %j', (m) => expect(parseGuestMsg(m)).toEqual(m))
+
+test('drops unknown fields', () => expect(parseGuestMsg({ ...move, evil: 1 })).toEqual(move))
+
+test('another version still parses, so the host can explain the refusal', () =>
+  expect(parseGuestMsg({ t: 'hello', v: 2, look: {} })).toMatchObject({ t: 'hello', v: 2 }))
+
+test('unknown hat and outfit become 0', () =>
+  expect(cleanLook({ name: 'Bo', hat: 99, outfit: -1 })).toEqual({ name: 'Bo', hat: 0, outfit: 0 }))
+
+test('name is trimmed to 16 characters without splitting emoji', () =>
+  expect(cleanLook({ name: '  ' + '🦀'.repeat(20) }).name).toBe('🦀'.repeat(16)))
+
+test.each([undefined, '', '   ', '\u0000\u0007', '\u200b\u202e', 42])('blank or invisible name %j becomes Nobody', (name) =>
+  expect(cleanLook({ name }).name).toBe('Nobody'))
+
+test('joined emoji and accents survive', () => expect(cleanLook({ name: 'Åse 👩‍🚀' }).name).toBe('Åse 👩‍🚀'))
+
+test('markup in a name stays literal text', () => expect(cleanLook({ name: '<b>Bo</b>' }).name).toBe('<b>Bo</b>'))
