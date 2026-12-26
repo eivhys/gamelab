@@ -107,3 +107,19 @@ test('waits the configured gap between attacks', () => {
   const [first, second] = run(g, 6, () => 0)
   expect(second.at - first.at).toBeCloseTo(CFG.attacks.slam.windup + CFG.gap.fight, 0)
 })
+
+test('never sweeps twice in a row, so other attacks still happen', () => {
+  const g = fight('a', 'b')
+  g.phase = 'rematch'
+  g.boss.nextAttackAt = 0
+  const kinds: string[] = []
+  const rng = seeded()
+  while (kinds.length < 60) {
+    // Someone always stands right behind the boss.
+    g.players.b.pos = { x: g.boss.pos.x - Math.sin(g.boss.angle) * 3, z: g.boss.pos.z - Math.cos(g.boss.angle) * 3 }
+    kinds.push(...run(g, 0.05, rng).map((a) => a.attack.kind))
+  }
+  expect(kinds).toContain('sweep')
+  expect(kinds).toContain('glitch')
+  expect(kinds.some((k, i) => k === 'sweep' && kinds[i + 1] === 'sweep')).toBe(false)
+})

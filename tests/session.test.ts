@@ -181,3 +181,22 @@ test('room codes are long and vary', () => {
   expect(newRoomCode()).toMatch(/^[a-z2-9]{10}$/)
   expect(newRoomCode()).not.toBe(newRoomCode())
 })
+
+test('playing again starts guests at the start line, not where they fell', async () => {
+  const { host, guests } = await room(1)
+  const [guest] = guests
+  host.startRun()
+  host.tick(0.05)
+  guest.move({ x: 7, z: -7 }, 0, false)
+  guest.tick(0.05)
+  const g = host.game()
+  expect(g.players[guest.myId].pos).toEqual({ x: 7, z: -7 })
+  for (const p of Object.values(g.players)) p.statue = true
+  host.tick(0.05)
+  expect(guest.game().phase).toBe('result')
+  host.playAgain()
+  host.tick(0.05)
+  host.startRun()
+  guest.tick(0.05)
+  expect(host.game().players[guest.myId].pos.z).toBe(6)
+})

@@ -141,7 +141,8 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): 
     if (b.parts[claimed] === 0) {
       g.firstBroken ??= claimed
       const side = claimed === 'horn' ? 0 : claimed === 'tail' ? Math.PI : angleTo(b.pos, p.pos) - b.angle
-      addItem(g, DROP[claimed], ahead(b.pos, b.angle + side, 3))
+      // Charges end at the arena edge, so keep the drop where players can walk.
+      addItem(g, DROP[claimed], clampToArena(ahead(b.pos, b.angle + side, 3), CFG.arena - 1))
       events.push({ e: 'break', part })
     }
   }

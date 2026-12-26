@@ -15,7 +15,9 @@ function chooseAttack(g: Game, target: Player, rng: Rng): { kind: AttackKind; zo
   const b = g.boss
   const a = CFG.attacks
   const sweep: Zone = { shape: 'arc', at: { ...b.pos }, angle: b.angle + Math.PI, half: a.sweep.half, r: a.sweep.r }
-  if (Object.values(g.players).some((p) => !p.statue && inZone(p.pos, sweep))) return { kind: 'sweep', zone: sweep }
+  // Never twice in a row. Otherwise anyone standing behind would block every other attack.
+  const swept = b.recent.at(-1)?.kind === 'sweep'
+  if (!swept && Object.values(g.players).some((p) => !p.statue && inZone(p.pos, sweep))) return { kind: 'sweep', zone: sweep }
 
   const roll = rng()
   const [slam, charge] = g.phase === 'rematch' ? [0.35, 0.65] : [0.6, 1]

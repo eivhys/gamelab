@@ -172,3 +172,17 @@ test('keys typed in a text box are ignored', () => {
   expect(e.defaultPrevented).toBe(false)
   input.dispose()
 })
+
+test('holding one of two shields keeps blocking', () => {
+  give(g, 'a', 'shield')
+  give(g, 'a', 'shield')
+  g.players.a.pos = { x: 0, z: 3 }
+  const { p, run } = player()
+  for (let i = 0; i < 20; i++) {
+    run(0.01, { q: true })
+    expect(p.blocking).toBe(true)
+  }
+  expect(sent).toEqual([])
+  run(0.02)
+  expect(sent).toEqual([{ t: 'hit', weapon: 'shield', part: 'horn' }])
+})

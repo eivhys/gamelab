@@ -163,3 +163,13 @@ test('charm heals up to 100 and is consumed', () => {
   expect(g.players.a.items).toEqual([])
   expect(useCharm(g, 'a')).toBe(false)
 })
+
+test('loot broken off at the arena edge lands where players can reach it', () => {
+  const g = fight('a')
+  g.boss.pos = { x: 0, z: -12 }
+  g.players.a.pos = { x: 0, z: -10 }
+  g.boss.parts.tail = 10
+  hitBoss(g, 'a', 'club', 'tail')
+  const { pos } = Object.values(g.items)[0]
+  expect(Math.hypot(pos!.x, pos!.z)).toBeLessThanOrEqual(12)
+})

@@ -68,16 +68,15 @@ export function createLocalPlayer(session: Session) {
       if (!dash) me.aim = angleTo(me.pos, input.aim)
 
       const wasBlocking = me.blocking
-      me.blocking = false
+      const wantsBlock = (['q', 'e'] as const).some((k, slot) => input[k] && g.items[self.items[slot]]?.kind === 'shield')
+      me.blocking = wantsBlock && me.cooldown('shield', now) === 0
+      if (wasBlocking && !wantsBlock) swing('shield')
       ;(['q', 'e'] as const).forEach((k, slot) => {
         const kind = g.items[self.items[slot]]?.kind
         if (!kind) return
         if (kind === 'charm') {
           if (pressed(k)) session.send({ t: 'charm' })
-        } else if (kind === 'shield') {
-          if (input[k] && me.cooldown('shield', now) === 0) me.blocking = true
-          else if (wasBlocking) swing('shield')
-        } else if (pressed(k) && me.cooldown(kind, now) === 0) {
+        } else if (kind !== 'shield' && pressed(k) && me.cooldown(kind, now) === 0) {
           if (kind === 'whip') swing('whip')
           else {
             ready.lance = now + CFG.weapons.lance.cooldown

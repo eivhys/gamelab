@@ -167,6 +167,8 @@ export async function joinSession(transport: Transport, code: string, look: Look
       } else if (m?.t === 'events') eventListeners.forEach((f) => f(m.list))
       else if (m?.t === 'state' && m.seq > stateSeq) {
         stateSeq = m.seq
+        // Forget the last position when the phase changes. Otherwise it would count in the next run's first fight.
+        if (game && game.phase !== m.game.phase) last.phase = 'lobby'
         game = m.game
         if (myId) resolve()
       }
