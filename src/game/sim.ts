@@ -110,7 +110,7 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): 
   const w = CFG.weapons[weapon]
   if (!fighting(g) || !p || p.statue || b.hp <= 0) return []
   if (weapon !== 'club' && !holds(g, p, weapon)) return []
-  if (g.time < (p.cooldowns[weapon] ?? 0)) return []
+  if (g.time < (p.cooldowns[weapon] ?? 0) - CFG.lagTime) return []
   if (dist(p.pos, b.pos) > w.reach + CFG.lagReach) return []
   p.cooldowns[weapon] = g.time + w.cooldown
 

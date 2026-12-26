@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest'
 import { cleanLook, parseGuestMsg } from '../src/net/protocol'
 
-const move = { t: 'move', seq: 1, pos: { x: 1, z: 2 }, aim: 0.5, blocking: false }
+const move = { t: 'move', seq: 1, phase: 'fight', pos: { x: 1, z: 2 }, aim: 0.5, blocking: false }
 
 test.each([
   null, 'x', 7, [], {}, { t: 'nope' }, { t: 'constructor' },
   { ...move, pos: { x: NaN, z: 0 } }, { ...move, pos: { x: 1e9, z: 0 } }, { ...move, pos: null },
-  { ...move, aim: Infinity }, { ...move, seq: '1' }, { ...move, blocking: 1 },
+  { ...move, aim: Infinity }, { ...move, seq: '1' }, { ...move, blocking: 1 }, { ...move, phase: 'moon' },
   { t: 'hit', weapon: 'nuke', part: 'tail' }, { t: 'hit', weapon: 'club', part: 'toString' },
   { t: 'hurt', attack: 1.5 }, { t: 'claim', item: {} }, { t: 'pickup', item: 'x'.repeat(100) },
   { t: 'ready', ready: 'yes' }, { t: 'hello', v: 1 }, { t: 'hello', look: {} },

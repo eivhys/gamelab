@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+import { beforeEach, expect, test } from 'vitest'
+import type { Attack, Game } from '../src/game/types'
+import type { Session } from '../src/net/session'
+import { type Input, bindInput, createLocalPlayer } from '../src/player'
+import { fight, give } from './helpers'
+
+const idle: Input = { x: 0, z: 0, aim: { x: 0, z: 0 }, attack: false, dodge: false, q: false, e: false }
+const slamAt = (x: number, z: number): Attack => ({ id: 1, kind: 'slam', zone: { shape: 'circle', at: { x, z }, r: 2.5 }, windup: 1.3, damage: 35 })
+
+let g: Game
+let sent: { t: string; [k: string]: unknown }[]
+function player() {
+  sent = []
+  const session = { myId: 'a', game: () => g, send: (m: never) => void sent.push(m), move: () => {} } as unknown as Session
+  const p = createLocalPlayer(session)
+  let now = 100
+  const run = (seconds: number, input: Partial<Input> = {}) => {
+    for (let t = 0; t < seconds - 1e-9; t += 0.01) p.update(0.01, (now += 0.01), { ...idle, ...input })
+  }
+  run(0.01)
+  return { p, run, now: () => now }
+}
+const types = () => sent.map((m) => m.t)
+beforeEach(() => {
+  g = fight('a', 'b')
+  g.players.a.pos = { x: 0, z: 8 }
+  g.players.b.pos = { x: 9, z: 0 }
+})
+
+test('starts where the host placed you', () => expect(player().p.pos).toEqual({ x: 0, z: 8 }))
+
+test('standing in the zone when the windup ends sends hurt once', () => {
+  const { p, run, now } = player()
+  p.onAttack(slamAt(0, 8), now())
+  run(1.2)
+  expect(types()).not.toContain('hurt')
+  run(1)
+  expect(sent.filter((m) => m.t === 'hurt')).toEqual([{ t: 'hurt', attack: 1 }])
+})
+
+test('leaving the zone before the windup ends sends no hurt, however late the attack arrived', () => {
+  const { p, run, now } = player()
+  run(0.15)
+  p.onAttack(slamAt(0, 8), now())
+  run(0.75)
+  run(0.52, { x: 1 }) // 2.6 units, just outside 2.5
+  run(1)
+  expect(types()).not.toContain('hurt')
+})
+
+test('dodging as it lands sends no hurt', () => {
+  const { p, run, now } = player()
+  p.onAttack({ ...slamAt(0, 8), zone: { shape: 'circle', at: { x: 0, z: 8 }, r: 50 } }, now())
+  run(1.2)
+  run(0.3, { dodge: true, x: 1 })
+  expect(types()).not.toContain('hurt')
+})
+
+test('holding dodge does not repeat it', () => {
+  const { p, run } = player()
+  run(3, { dodge: true })
+  expect(8 - p.pos.z).toBeCloseTo(4, 0)
+})
+
+test('blocking teammate between you and the boss prevents hurt', () => {
+  const { p, run, now } = player()
+  Object.assign(g.players.b, { pos: { x: 0, z: 6 }, blocking: true })
+  p.onAttack(slamAt(0, 8), now())
+  run(1.5)
+  expect(types()).not.toContain('hurt')
+})
+
+test('blocking teammate behind you does not help', () => {
+  const { p, run, now } = player()
+  Object.assign(g.players.b, { pos: { x: 0, z: 10 }, blocking: true })
+  p.onAttack(slamAt(0, 8), now())
+  run(1.5)
+  expect(types()).toContain('hurt')
+})
+
+test('diagonal speed equals straight speed', () => {
+  const { p, run } = player()
+  run(1, { x: 1, z: -1 })
+  expect(Math.hypot(p.pos.x, p.pos.z - 8)).toBeCloseTo(5, 1)
+})
+
+test('cannot leave the arena or stand inside the boss', () => {
+  const { p, run } = player()
+  run(3, { z: 1 })
+  expect(p.pos.z).toBeCloseTo(12)
+  run(3, { z: -1 })
+  expect(Math.hypot(p.pos.x, p.pos.z)).toBeGreaterThanOrEqual(1.59)
+})
+
+test('statues cannot move or attack', () => {
+  const { p, run } = player()
+  g.players.a.statue = true
+  run(1, { x: 1, attack: true })
+  expect(p.pos).toEqual({ x: 0, z: 8 })
+  expect(sent).toEqual([])
+})
+
+test('club hits the part in front of you, only in reach and facing the boss', () => {
+  const { p, run } = player()
+  run(0.1, { attack: true })
+  expect(sent).toEqual([])
+  p.pos = { x: 0, z: 3 }
+  run(0.6, { attack: true, aim: { x: 0, z: 9 } })
+  expect(sent).toEqual([])
+  run(0.6, { attack: true })
+  expect(sent[0]).toEqual({ t: 'hit', weapon: 'club', part: 'horn' })
+})
+
+test('lance dashes toward the aim and hits on the way', () => {
+  give(g, 'a', 'lance')
+  const { p, run } = player()
+  run(0.5, { q: true })
+  expect(p.pos.z).toBeCloseTo(2, 0)
+  expect(sent).toEqual([{ t: 'hit', weapon: 'lance', part: 'horn' }])
+})
+
+test('shield blocks while held at half speed, then bashes on release', () => {
+  give(g, 'a', 'charm')
+  give(g, 'a', 'shield')
+  g.players.a.pos = { x: 0, z: 3 }
+  const { p, run } = player()
+  run(0.2, { e: true, x: 1 })
+  expect(p.blocking).toBe(true)
+  expect(p.pos.x).toBeCloseTo(0.5, 1)
+  run(0.02)
+  expect(p.blocking).toBe(false)
+  expect(sent).toEqual([{ t: 'hit', weapon: 'shield', part: 'horn' }])
+  run(0.2, { e: true })
+  expect(p.blocking).toBe(false)
+})
+
+test('charm is used once per press', () => {
+  give(g, 'a', 'charm')
+  const { run } = player()
+  run(0.5, { q: true })
+  expect(types()).toEqual(['charm'])
+})
+
+test('walking over loot asks for it when a slot is free', () => {
+  g.items.x = { id: 'x', kind: 'whip', pos: { x: 0, z: 8.5 }, claims: [] }
+  const { run } = player()
+  run(0.1)
+  expect(sent).toEqual([{ t: 'pickup', item: 'x' }])
+})
+
+const key = (type: string, code: string, target: EventTarget = window) =>
+  target.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }))
+
+test('keys move, and blur clears held keys', () => {
+  const input = bindInput(document.body, () => ({ x: 0, z: 0 }))
+  key('keydown', 'KeyW')
+  key('keydown', 'KeyD')
+  expect(input.read()).toMatchObject({ x: 1, z: -1 })
+  window.dispatchEvent(new Event('blur'))
+  expect(input.read()).toMatchObject({ x: 0, z: 0 })
+  input.dispose()
+})
+
+test('keys typed in a text box are ignored', () => {
+  const input = bindInput(document.body, () => ({ x: 0, z: 0 }))
+  const box = document.body.appendChild(document.createElement('input'))
+  const e = new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true })
+  key('keydown', 'KeyW', box)
+  box.dispatchEvent(e)
+  expect(input.read()).toMatchObject({ z: 0, dodge: false })
+  expect(e.defaultPrevented).toBe(false)
+  input.dispose()
+})

@@ -1,5 +1,5 @@
 import { CFG } from '../game/config'
-import type { Game, GameEvent, HitPart, Look, Vec, Weapon } from '../game/types'
+import type { Game, GameEvent, HitPart, Look, Phase, Vec, Weapon } from '../game/types'
 
 export const VERSION = 1
 export const HATS = ['None', 'Wizard hat', 'Bucket', 'Traffic cone', "Chef's hat", 'Crown']
@@ -8,7 +8,7 @@ export const OUTFITS = ['Tunic', 'Robe', 'Overalls', 'Barrel']
 export type GuestMsg =
   | { t: 'hello'; v: number; look: Look }
   | { t: 'look'; look: Look }
-  | { t: 'move'; seq: number; pos: Vec; aim: number; blocking: boolean }
+  | { t: 'move'; seq: number; phase: Phase; pos: Vec; aim: number; blocking: boolean }
   | { t: 'hit'; weapon: Weapon; part: HitPart }
   | { t: 'hurt'; attack: number }
   | { t: 'pickup' | 'claim'; item: string }
@@ -23,6 +23,7 @@ export type HostMsg =
   | { t: 'events'; list: GameEvent[] }
 
 const PARTS: unknown[] = ['tail', 'shell', 'horn', 'weak', 'body'] satisfies HitPart[]
+const PHASES: unknown[] = ['lobby', 'fight', 'loot', 'rematch', 'result'] satisfies Phase[]
 const obj = (v: unknown): Record<string, unknown> | null =>
   typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null
 const int = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0
@@ -55,8 +56,8 @@ export function parseGuestMsg(raw: unknown): GuestMsg | null {
       const pos = obj(m.pos)
       const max = CFG.arena * 2
       if (!pos || !within(pos.x, max) || !within(pos.z, max) || !within(m.aim, 10)) return null
-      if (!int(m.seq) || typeof m.blocking !== 'boolean') return null
-      return { t: 'move', seq: m.seq, pos: { x: pos.x, z: pos.z }, aim: m.aim, blocking: m.blocking }
+      if (!int(m.seq) || !PHASES.includes(m.phase) || typeof m.blocking !== 'boolean') return null
+      return { t: 'move', seq: m.seq, phase: m.phase as Phase, pos: { x: pos.x, z: pos.z }, aim: m.aim, blocking: m.blocking }
     }
     case 'hit':
       return typeof m.weapon === 'string' && Object.hasOwn(CFG.weapons, m.weapon) && PARTS.includes(m.part)

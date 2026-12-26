@@ -25,8 +25,11 @@ export const CFG = {
     shield: { damage: 50, cooldown: 5, reach: 3.6 },
     lance: { damage: 80, cooldown: 6, reach: 7 },
   } satisfies Record<Weapon, { damage: number; cooldown: number; reach: number }>,
+  // Allowances for network delay.
   lagReach: 1.5,
-  lanceDash: 6,
+  lagTime: 0.1,
+  lanceDash: { distance: 6, time: 0.3 },
+  bossBody: 1.6,
   charmHeal: 60,
   blockRadius: 2.5,
   attacks: {

@@ -17,6 +17,15 @@ test('hit during cooldown does nothing', () => {
   expect(g.boss.hp).toBe(1790)
 })
 
+test('a hit up to 0.1 s early still counts', () => {
+  const g = fight('a')
+  hitBoss(g, 'a', 'club', 'tail')
+  g.time += 0.35
+  expect(hitBoss(g, 'a', 'club', 'tail')).toEqual([])
+  g.time += 0.07
+  expect(hitBoss(g, 'a', 'club', 'tail')).not.toEqual([])
+})
+
 test('weapon you do not hold does nothing', () => {
   const g = fight('a')
   expect(hitBoss(g, 'a', 'lance', 'horn')).toEqual([])

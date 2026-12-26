@@ -56,7 +56,8 @@ export async function hostSession(transport: Transport, code: string, look: Look
         if (g.phase === 'lobby') p.look = m.look
         break
       case 'move':
-        movePlayer(g, id, m.pos, m.aim, m.blocking)
+        // A move from the previous phase would undo the new starting position.
+        if (m.phase === g.phase) movePlayer(g, id, m.pos, m.aim, m.blocking)
         break
       case 'hit':
         publish(hitBoss(g, id, m.weapon, m.part))
@@ -142,7 +143,7 @@ export async function joinSession(transport: Transport, code: string, look: Look
   let silent = 0
   let over = false
   let seq = 0
-  let last = { pos: { x: 0, z: 0 }, aim: 0, blocking: false }
+  let last: Omit<GuestMsg & { t: 'move' }, 't' | 'seq'> = { phase: 'lobby', pos: { x: 0, z: 0 }, aim: 0, blocking: false }
 
   function end() {
     if (over) return
@@ -179,7 +180,7 @@ export async function joinSession(transport: Transport, code: string, look: Look
     isHost: false,
     game: () => game!,
     send: (m) => link.send(m),
-    move: (pos, aim, blocking) => void (last = { pos, aim, blocking }),
+    move: (pos, aim, blocking) => void (last = { phase: game!.phase, pos, aim, blocking }),
     onEvents: (f) => void eventListeners.push(f),
     onEnd: (f) => void endListeners.push(f),
     startRun() {},

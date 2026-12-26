@@ -136,10 +136,18 @@ test('leaving on purpose does not report host-left', async () => {
 test('older moves are ignored', async () => {
   const { host, guests, raw } = await room(1)
   host.startRun()
-  const move = (seq: number, x: number) => raw[0].send({ t: 'move', seq, pos: { x, z: 0 }, aim: 0, blocking: false })
+  const move = (seq: number, x: number) => raw[0].send({ t: 'move', seq, phase: 'fight', pos: { x, z: 0 }, aim: 0, blocking: false })
   move(500, 3)
   move(499, 9)
   expect(host.game().players[guests[0].myId].pos.x).toBe(3)
+})
+
+test('a move from an earlier phase is ignored', async () => {
+  const { host, guests } = await room(1)
+  guests[0].move({ x: 0, z: 0 }, 0, false)
+  host.startRun()
+  guests[0].tick(0.05)
+  expect(host.game().players[guests[0].myId].pos.z).toBe(6)
 })
 
 test('garbage from a guest changes nothing and does not throw', async () => {
