@@ -4,7 +4,7 @@ import { hitBoss, hurt, step, swing } from '../src/game/sim'
 import type { Game, HitPart } from '../src/game/types'
 import { fight, give } from './helpers'
 
-const GREATSWORD = 0, HAMMER = 1, FLAIL = 2, LANTERN = 3
+const LONGSWORD = 0, HAMMER = 1, FLAIL = 2, LANTERN = 3
 function armed(...weapons: number[]): Game {
   const g = fight(...weapons.map((_, i) => 'abcd'[i]))
   weapons.forEach((w, i) => (g.players['abcd'[i]].look = { name: 'Bo', hat: 0, outfit: 0, weapon: w }))
@@ -19,8 +19,8 @@ function bonus(g: Game, weapon: Parameters<typeof hitBoss>[2], part: 'tail' | 'h
 }
 
 test('cut breaks tails twice as fast, blunt breaks horns and shells twice as fast', () => {
-  const cut = armed(GREATSWORD)
-  expect([bonus(cut, 'greatsword', 'tail'), bonus(cut, 'greatsword', 'horn'), bonus(cut, 'greatsword', 'shell')]).toEqual([2, 1, 1])
+  const cut = armed(LONGSWORD)
+  expect([bonus(cut, 'longsword', 'tail'), bonus(cut, 'longsword', 'horn'), bonus(cut, 'longsword', 'shell')]).toEqual([2, 1, 1])
   const blunt = armed(HAMMER)
   expect([bonus(blunt, 'hammer', 'tail'), bonus(blunt, 'hammer', 'horn'), bonus(blunt, 'hammer', 'shell')]).toEqual([1, 2, 2])
 })
@@ -34,24 +34,24 @@ test('loot follows the same rule', () => {
 })
 
 test('only your own starting weapon works', () => {
-  const g = armed(GREATSWORD)
+  const g = armed(LONGSWORD)
   expect(hitBoss(g, 'a', 'hammer', 'horn')).toEqual([])
   expect(swing(g, 'a', 'hammer')).toEqual([])
-  expect(swing(g, 'a', 'greatsword')).toEqual([{ e: 'swing', by: 'a', weapon: 'greatsword' }])
+  expect(swing(g, 'a', 'longsword')).toEqual([{ e: 'swing', by: 'a', weapon: 'longsword' }])
 })
 
 test('the boss never resists a starting weapon', () => {
-  const g = armed(GREATSWORD)
+  const g = armed(LONGSWORD)
   g.boss.resist = 'slash'
-  hitBoss(g, 'a', 'greatsword', 'horn')
-  expect(g.boss.hp).toBe(g.boss.maxHp - 24)
+  hitBoss(g, 'a', 'longsword', 'horn')
+  expect(g.boss.hp).toBe(g.boss.maxHp - 10)
 })
 
 test('the flail holds the boss against a harder hitter standing closer', () => {
-  const g = armed(GREATSWORD, FLAIL)
+  const g = armed(LONGSWORD, FLAIL)
   g.players.a.pos = { x: 0, z: 2 }
   for (let i = 0; i < 6; i++) {
-    hitBoss(g, 'a', 'greatsword', 'horn')
+    hitBoss(g, 'a', 'longsword', 'horn')
     hitBoss(g, 'b', 'flail', 'horn')
     g.time += 0.5
   }
@@ -60,18 +60,18 @@ test('the flail holds the boss against a harder hitter standing closer', () => {
 })
 
 test('the boss chases the nearest player until someone hits it', () => {
-  const g = armed(GREATSWORD, GREATSWORD)
+  const g = armed(LONGSWORD, LONGSWORD)
   g.players.a.pos = { x: 0, z: 9 }
   g.boss.nextAttackAt = 99
   stepBoss(g, 0.05, () => 0)
   expect(g.boss.target).toBe('b')
-  hitBoss(g, 'a', 'greatsword', 'horn') // Out of reach, so it draws nothing.
+  hitBoss(g, 'a', 'longsword', 'horn') // Out of reach, so it draws nothing.
   stepBoss(g, 0.05, () => 0)
   expect(g.boss.target).toBe('b')
 })
 
 test('near-equal attention does not make the boss flip between players', () => {
-  const g = armed(GREATSWORD, GREATSWORD)
+  const g = armed(LONGSWORD, LONGSWORD)
   g.boss.nextAttackAt = 99
   g.players.a.threat = 100
   stepBoss(g, 0.05, () => 0)
@@ -96,19 +96,19 @@ test('attention fades, and falling clears it', () => {
 })
 
 test('lantern hits heal nearby hunters and strengthen teammates for 4 s', () => {
-  const g = armed(LANTERN, GREATSWORD, GREATSWORD, GREATSWORD)
+  const g = armed(LANTERN, LONGSWORD, LONGSWORD, LONGSWORD)
   for (const p of Object.values(g.players)) p.hp = 50
   g.players.c.pos = { x: 0, z: 9 }
   g.players.d.statue = true
   expect(hitBoss(g, 'a', 'lantern', 'horn')).toContainEqual({ e: 'heal', by: 'a', weapon: 'lantern', ids: ['a', 'b'] })
   expect(['a', 'b', 'c', 'd'].map((id) => g.players[id].hp)).toEqual([52, 52, 50, 50])
   let hp = g.boss.hp
-  hitBoss(g, 'b', 'greatsword', 'horn')
-  expect(hp - g.boss.hp).toBeCloseTo(27.6)
+  hitBoss(g, 'b', 'longsword', 'horn')
+  expect(hp - g.boss.hp).toBeCloseTo(11.5)
   g.time += 4.1
   hp = g.boss.hp
-  hitBoss(g, 'b', 'greatsword', 'horn')
-  expect(hp - g.boss.hp).toBe(24)
+  hitBoss(g, 'b', 'longsword', 'horn')
+  expect(hp - g.boss.hp).toBe(10)
 })
 
 test('lantern never heals past full health or strengthens itself', () => {

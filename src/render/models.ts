@@ -89,7 +89,7 @@ function clothes(kind: number, m: (c: number) => Mat, color: number): THREE.Obje
 function weaponModel(kind: Starter, m: (c: number, glow?: number) => Mat): THREE.Object3D[] {
   const wood = m(0x7a5238)
   switch (kind) {
-    case 'greatsword': {
+    case 'longsword': {
       const steel = m(0xc4d0e0, 0x2c3850)
       const iron = m(0x5a6072)
       // Four-sided cones, flattened into blades.
@@ -99,16 +99,15 @@ function weaponModel(kind: Starter, m: (c: number, glow?: number) => Mat): THREE
       }
       const sword = group(
         '',
-        ball([0, -0.34, 0], 0.08, iron, 5),
-        limb([0, -0.3, 0], [0, 0.14, 0], 0.045, 0.045, wood),
-        limb([0, 0.17, -0.34], [0, 0.17, 0.34], 0.06, 0.06, iron, 5),
-        flat(limb([0, 0.17, 0], [0, 1.4, 0], 0.2, 0.26, steel, 4)),
-        flat(limb([0, 1.4, 0], [0, 1.8, 0], 0.26, 0.01, steel, 4)),
-        box([0, 0.72, 0], [0.12, 1, 0.09], iron),
+        ball([0, -0.3, 0], 0.06, iron, 5),
+        limb([0, -0.27, 0], [0, 0.1, 0], 0.035, 0.035, wood),
+        limb([0, 0.12, -0.23], [0, 0.12, 0.23], 0.045, 0.045, iron, 5),
+        flat(limb([0, 0.12, 0], [0, 1.15, 0], 0.13, 0.11, steel, 4)),
+        flat(limb([0, 1.15, 0], [0, 1.4, 0], 0.11, 0.01, steel, 4)),
       )
-      // Rests against the shoulder.
-      sword.rotation.set(-0.35, 0.5, 0)
-      sword.scale.setScalar(1.25)
+      // Held ready, with its broad side to the fight camera.
+      sword.rotation.set(-0.25, 0.5, 0)
+      sword.scale.setScalar(1.15)
       return [sword]
     }
     case 'hammer':

@@ -7,7 +7,7 @@ import type { Session } from './net/session'
 export type Input = { x: number; z: number; aim: Vec; attack: boolean; dodge: boolean; q: boolean; e: boolean }
 
 /** Half-angle in front of the player that each weapon covers. */
-const SPREAD = { greatsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8 }
+const SPREAD = { longsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8 }
 
 /** Your own hunter: moves instantly on your screen and decides whether attacks hit you. */
 export function createLocalPlayer(session: Session) {

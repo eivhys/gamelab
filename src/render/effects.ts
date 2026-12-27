@@ -46,7 +46,7 @@ export function createEffects(scene: THREE.Scene, reducedMotion: boolean) {
     },
 
     /** A crescent that sweeps through the swing. */
-    slash(at: Vec, aim: number, color: number, reach: number, half: number, life = 0.2) {
+    slash(at: Vec, aim: number, color: number, reach: number, half: number, life = 0.2, backhand = false) {
       const pivot = new THREE.Group()
       const material = glow(color, 0.9)
       const parts = [0, 1, 2].map((i) => {
@@ -57,8 +57,9 @@ export function createEffects(scene: THREE.Scene, reducedMotion: boolean) {
       })
       pivot.add(...parts)
       pivot.position.set(at.x, 0.75, at.z)
+      if (backhand) pivot.scale.x = -1
       add(pivot, life, (t) => {
-        pivot.rotation.y = aim + (reducedMotion ? 0 : (0.5 - Math.min(1, t * 1.6)) * half * 1.4)
+        pivot.rotation.y = aim + (reducedMotion ? 0 : (0.5 - Math.min(1, t * 1.6)) * half * (backhand ? -1.4 : 1.4))
         material.opacity = 0.9 * fadeOut(t)
       })
     },

@@ -4,7 +4,7 @@ import type { Game, GameEvent, HitPart, Look, Phase, Vec, Weapon } from '../game
 export const VERSION = 4
 export const HATS = ['None', 'Wizard hat', 'Bucket', 'Traffic cone', "Chef's hat", 'Crown']
 /** In the same order as STARTERS. */
-export const WEAPONS = ['Greatsword', 'Hammer', 'Flail', 'Lantern']
+export const WEAPONS = ['Longsword', 'Hammer', 'Flail', 'Lantern']
 export const OUTFITS = ['Tunic', 'Robe', 'Overalls', 'Barrel']
 
 export type GuestMsg =

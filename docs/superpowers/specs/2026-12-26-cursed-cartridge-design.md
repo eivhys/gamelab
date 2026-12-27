@@ -87,11 +87,11 @@ Who decides what:
 
 - Everyone has the same health and speed, and picks a starting weapon in the lobby. WASD moves, the mouse aims, left-click attacks, Space dodges, and Q and E use loot abilities.
 
-Weapons look medieval, in the spirit of Monster Hunter: oversized steel, iron, wood, and bone.
+Weapons look medieval, in the spirit of Monster Hunter: steel, iron, wood, and bone.
 
 | Starting weapon | Role | Behavior |
 |---|---|---|
-| Greatsword | Cut damage | The slowest and hardest hitter, with the longest reach. Double damage to the tail |
+| Longsword | Cut damage | Fast, alternating cuts. Double damage to the tail |
 | Hammer | Blunt damage | Slow and heavy. Double damage to the horn and shell |
 | Flail | Tank | Lower damage, four times the attention |
 | Lantern | Healer and buffer | Weak hits heal everyone nearby, including its holder, and give teammates 15% more damage for 4 seconds |

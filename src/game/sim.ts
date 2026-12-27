@@ -139,7 +139,7 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): 
   p.cooldowns[tool] = g.time + w.cooldown
 
   const loot = isLoot(weapon) ? TYPE_OF[weapon] : null
-  const type = loot ?? (weapon === 'greatsword' ? 'slash' : weapon === 'hammer' ? 'blunt' : null)
+  const type = loot ?? (weapon === 'longsword' ? 'slash' : weapon === 'hammer' ? 'blunt' : null)
   // The boss only learns to resist loot, so a starting weapon always works.
   const resisted = loot !== null && loot === b.resist && g.time >= b.resistOffUntil
   const amount = Math.min(b.hp, w.damage * (resisted ? CFG.resist : 1) * (g.time < p.buffUntil ? CFG.lantern.buff : 1))

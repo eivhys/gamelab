@@ -108,10 +108,10 @@ test('starting weapon hits the part in front of you, only in reach and facing th
   run(0.1, { attack: true })
   expect(sent).toEqual([])
   p.pos = { x: 0, z: 3 }
-  run(1.3, { attack: true, aim: { x: 0, z: 9 } })
+  run(0.6, { attack: true, aim: { x: 0, z: 9 } })
   expect(sent).toEqual([])
-  run(1.3, { attack: true })
-  expect(sent[0]).toEqual({ t: 'hit', weapon: 'greatsword', part: 'horn' })
+  run(0.6, { attack: true })
+  expect(sent[0]).toEqual({ t: 'hit', weapon: 'longsword', part: 'horn' })
 })
 
 test('lance dashes toward the aim and hits on the way', () => {
@@ -192,7 +192,7 @@ test('holding one of two shields keeps blocking', () => {
 test('swings are announced even when they miss, so teammates see them', () => {
   const { run } = player()
   run(0.1, { attack: true })
-  expect(swings).toEqual([{ t: 'swing', weapon: 'greatsword' }])
+  expect(swings).toEqual([{ t: 'swing', weapon: 'longsword' }])
   expect(sent).toEqual([])
 })
 

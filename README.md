@@ -22,7 +22,7 @@ Pick a starting weapon in the lobby:
 
 | Weapon | Good for |
 |---|---|
-| Greatsword | Breaking the tail |
+| Longsword | Breaking the tail |
 | Hammer | Breaking the horn and shell |
 | Flail | Keeping the boss's attention on you |
 | Lantern | Healing everyone nearby and strengthening teammates |

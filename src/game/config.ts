@@ -20,7 +20,7 @@ export const CFG = {
   bossWalk: 2,
   bossStop: 2.6,
   weapons: {
-    greatsword: { damage: 24, cooldown: 1.2, reach: 4.4, threat: 1 },
+    longsword: { damage: 10, cooldown: 0.5, reach: 3.6, threat: 1 },
     hammer: { damage: 20, cooldown: 1, reach: 3.6, threat: 1 },
     flail: { damage: 7, cooldown: 0.5, reach: 3.6, threat: 4 },
     lantern: { damage: 5, cooldown: 0.5, reach: 3.6, threat: 1 },
@@ -58,7 +58,7 @@ export const CFG = {
 }
 
 /** Starting weapons, in the order the lobby lists them. */
-export const STARTERS: Starter[] = ['greatsword', 'hammer', 'flail', 'lantern']
+export const STARTERS: Starter[] = ['longsword', 'hammer', 'flail', 'lantern']
 /** Damage types of loot, which the boss can learn to resist. */
 export const TYPE_OF: Record<Exclude<Weapon, Starter>, DamageType> = { whip: 'slash', shield: 'blunt', lance: 'pierce' }
 /** The damage type that breaks each part twice as fast. */

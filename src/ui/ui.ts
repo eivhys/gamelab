@@ -40,7 +40,7 @@ const ITEMS: Record<ItemKind, { name: string; text: string }> = {
   charm: { name: 'Healing charm', text: 'Restores 60 health. Works once.' },
 }
 const STARTER_TEXT: Record<Starter, string> = {
-  greatsword: 'Slow, huge cuts with long reach. Breaks the tail twice as fast.',
+  longsword: 'Fast, flowing cuts. Breaks the tail twice as fast.',
   hammer: 'Slow and blunt. Breaks the horn and shell twice as fast.',
   flail: 'For tanks. Weaker hits, but the boss comes after you.',
   lantern: 'For healers. Hits heal everyone nearby and strengthen teammates.',

@@ -11,7 +11,7 @@ import { FOG, createRetroRenderer } from './retro'
 
 export type Me = { pos: Vec; aim: number; dodging?: boolean; swungAt?: number; blocking?: boolean }
 
-type Hunter = { model: THREE.Group; key: string; light: THREE.PointLight; ring: THREE.Mesh; dome: THREE.Mesh; aura: THREE.Mesh; mark: THREE.Mesh; swungAt: number; walk: number }
+type Hunter = { model: THREE.Group; key: string; light: THREE.PointLight; ring: THREE.Mesh; dome: THREE.Mesh; aura: THREE.Mesh; mark: THREE.Mesh; swungAt: number; backhand: boolean; walk: number }
 type Warning = { attack: Attack; start: number; group: THREE.Group; fill: THREE.Object3D }
 type Debris = { model: THREE.Object3D; v: THREE.Vector3; spin: number; until: number }
 
@@ -21,7 +21,7 @@ const RISK = 0x7fe8ff
 const WARM = 0xffd890
 /** Effect colors avoid red and orange, which mean "move" and "break this part". */
 const SWING: Record<Weapon, number> = {
-  greatsword: 0xd8f0ff, hammer: 0xb8c0ff, flail: 0xfff0a0, lantern: 0xffe8a0, whip: 0x9dff8a, shield: 0xc8a0ff, lance: 0xf4f0d0,
+  longsword: 0xd8f0ff, hammer: 0xb8c0ff, flail: 0xfff0a0, lantern: 0xffe8a0, whip: 0x9dff8a, shield: 0xc8a0ff, lance: 0xf4f0d0,
 }
 const ease = (dt: number) => 1 - Math.exp(-dt / 0.08)
 const flat = (color: number, opacity: number) =>
@@ -98,7 +98,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       const aura = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 20).rotateX(-Math.PI / 2), flat(WARM, 0.9))
       const mark = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 4).rotateX(-Math.PI / 2), flat(0xffe23c, 0.95))
       scene.add(ring, light, dome, aura, mark)
-      h = { model: new THREE.Group(), key: '', light, ring, dome, aura, mark, swungAt: -9, walk: 0 }
+      h = { model: new THREE.Group(), key: '', light, ring, dome, aura, mark, swungAt: -9, backhand: false, walk: 0 }
       h.model.position.set(p.pos.x, 0, p.pos.z)
       hunters.set(p.id, h)
     }
@@ -124,9 +124,13 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     m.position.y = p.statue ? 0 : lobby ? Math.abs(Math.sin(now * 2 + p.color)) * 0.04 : Math.abs(Math.sin(h.walk)) * 0.12
     m.rotation.x = me?.dodging ? 0.7 : 0
 
-    const swing = (now - Math.max(h.swungAt, me?.swungAt ?? -9)) / { greatsword: 0.42, hammer: 0.34, flail: 0.26, lantern: 0.22 }[STARTERS[p.look.weapon]]
+    const swing = (now - Math.max(h.swungAt, me?.swungAt ?? -9)) / { longsword: 0.22, hammer: 0.34, flail: 0.26, lantern: 0.22 }[STARTERS[p.look.weapon]]
     const weapon = m.getObjectByName('weapon')
-    if (weapon) weapon.rotation.x = swing < 1 ? Math.sin(swing * Math.PI) * 1.9 : 0
+    if (weapon) {
+      const cut = swing < 1 ? Math.sin(swing * Math.PI) : 0
+      weapon.rotation.x = cut * 1.9
+      weapon.rotation.z = p.look.weapon === 0 ? cut * (h.backhand ? -0.9 : 0.9) : 0
+    }
 
     const at = (o: THREE.Object3D, y: number) => o.position.set(m.position.x, y, m.position.z)
     const active = fighting(g) && !p.statue
@@ -235,9 +239,9 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       effects.ring(at, color, 0.5, 3.6, 0.5)
       effects.ring(at, color, 0.3, 2.4, 0.5, 0.6, 0.06)
     } else if (weapon === 'hammer') effects.slash(at, aim, color, 2.3, 1.5, 0.34)
-    else if (weapon === 'greatsword') {
-      effects.slash(at, aim, color, 3.2, 1.6, 0.36)
-      effects.dust(ahead(at, aim, 2.4), 4, 0.8, 0.1)
+    else if (weapon === 'longsword') {
+      s.h.backhand = !s.h.backhand
+      effects.slash(at, aim, color, 2.4, 1.5, 0.2, s.h.backhand)
     } else effects.slash(at, aim, color, 2, 1.2)
   }
 
@@ -245,7 +249,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     const at = impact(e.by)
     const loot = e.weapon === 'whip' || e.weapon === 'shield' || e.weapon === 'lance'
     effects.sparks(at, e.resisted ? 0x8088a0 : SWING[e.weapon], loot ? 18 : e.strong ? 12 : 6, loot || e.strong ? 7 : 4.5, e.strong || loot ? 0.17 : 0.12)
-    if (loot || e.weapon === 'hammer' || e.weapon === 'greatsword') {
+    if (loot || e.weapon === 'hammer') {
       effects.ring({ x: at.x, z: at.z }, SWING[e.weapon], 0.3, loot ? 2.2 : 1.3, 0.35, 1.2)
       if (!reducedMotion) shake = Math.max(shake, loot ? 0.18 : 0.08)
     }
