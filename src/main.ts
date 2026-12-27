@@ -56,7 +56,7 @@ async function play() {
   addEventListener('pagehide', () => session.leave())
 
   const seconds = () => performance.now() / 1000
-  const scene = createScene(canvas, reducedMotion)
+  const scene = createScene(canvas, reducedMotion, (s) => audio.play(s))
   const me = createLocalPlayer(session)
   const input = bindInput(canvas, scene.groundAt)
   const link = `${location.origin}${location.pathname}${location.search}#${code}`

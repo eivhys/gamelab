@@ -3,7 +3,9 @@ import { CFG } from '../game/config'
 import { ahead, angleTo, dist, turn } from '../game/geometry'
 import { fighting } from '../game/sim'
 import type { Attack, Game, GameEvent, HitPart, Item, Player, Vec, Weapon, Zone } from '../game/types'
-import { COLORS, ORANGE, bossModel, dispose, hunterModel, lootModel, scenery } from './models'
+import { COLORS, ORANGE, dispose, hunterModel, lootModel, scenery } from './models'
+import type { Sound } from '../audio'
+import { createBoss } from './boss'
 import { createEffects } from './effects'
 import { FOG, createRetroRenderer } from './retro'
 
@@ -56,7 +58,7 @@ function zoneModel(z: Zone): { group: THREE.Group; fill: THREE.Object3D } {
   return { group: g, fill }
 }
 
-export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
+export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, sound: (s: Sound) => void = () => {}) {
   const retro = createRetroRenderer(canvas, !reducedMotion)
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(FOG)
@@ -67,16 +69,6 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
   moon.position.set(-6, 10, 3)
   scene.add(moon)
 
-  const glitch = { value: 0 }
-  const boss = bossModel(glitch)
-  scene.add(boss)
-  const part = (name: string) => boss.getObjectByName(name)!
-  const glowing = (['tail', 'shell', 'horn'] as const).map((name) => {
-    const materials = new Set<THREE.MeshLambertMaterial>()
-    part(name).traverse((o) => o instanceof THREE.Mesh && materials.add(o.material))
-    return { name, materials: [...materials] }
-  })
-
   const hunters = new Map<string, Hunter>()
   const items = new Map<string, THREE.Group>()
   const debris: Debris[] = []
@@ -84,8 +76,14 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
   const effects = createEffects(scene, reducedMotion)
   let last = 0
   let shake = 0
-  let hitFlash = 0
-  let slamAt = -9
+  const rig = createBoss(scene, effects, {
+    reducedMotion,
+    sound,
+    shake: (n) => {
+      if (!reducedMotion) shake = Math.max(shake, n)
+    },
+  })
+  const { root: boss, part } = rig
   const look = new THREE.Vector3(0, 0, 0)
   let snapped = ''
 
@@ -155,43 +153,6 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
     }
   }
 
-  function updateBoss(g: Game, now: number, dt: number) {
-    const b = g.boss
-    boss.visible = g.phase === 'fight' || g.phase === 'rematch'
-    if (!boss.visible) return
-    const k = ease(dt)
-    const moved = Math.hypot(b.pos.x - boss.position.x, b.pos.z - boss.position.z)
-    boss.position.x += (b.pos.x - boss.position.x) * k
-    boss.position.z += (b.pos.z - boss.position.z) * k
-    boss.rotation.y += turn(b.angle, boss.rotation.y) * k
-
-    const rematch = g.phase === 'rematch'
-    const cursed = rematch && g.time >= b.resistOffUntil
-    glitch.value = cursed ? 1 : 0
-    part('extra').visible = cursed
-    part('weak').visible = b.weakHp > 0
-    part('weak').scale.setScalar(1 + Math.sin(now * 6) * 0.05)
-    for (const { name, materials } of glowing) {
-      part(name).visible = b.parts[name] > 0
-      for (const m of materials) m.emissiveIntensity = 0.2 + 0.12 * Math.sin(now * 3)
-    }
-
-    // Poses: rear up before a slam, lash the tail for a sweep, tremble before a charge.
-    const w = warnings.find((v) => v.attack.id === b.attack?.id)
-    const t = w ? Math.min(1, (now - w.start) / w.attack.windup) : 0
-    const kind = w?.attack.kind
-    const drop = Math.max(0, 1 - (now - slamAt) / 0.25)
-    boss.rotation.x = kind === 'slam' || kind === 'glitch' ? -0.32 * t : 0.12 * drop
-    boss.position.y = kind === 'slam' || kind === 'glitch' ? 0.35 * t : 0
-    part('tail').rotation.y = kind === 'sweep' ? Math.sin(t * 9) * 0.9 * t : Math.sin(now * 1.7) * 0.18
-    part('head').rotation.x = kind === 'charge' ? 0.25 * t : Math.sin(now * 2) * 0.03
-    if (kind === 'charge' && !reducedMotion) boss.position.x += Math.sin(now * 70) * 0.05 * t
-    const stride = moved > 0.004 ? now * 7 : 0
-    for (let i = 0; i < 4; i++) part(`leg${i}`).position.y = Math.max(0, Math.sin(stride + (i % 3 ? Math.PI : 0))) * 0.22 * (stride ? 1 : 0)
-    const flash = reducedMotion ? 0 : Math.max(0, 1 - (now - hitFlash) / 0.1)
-    boss.scale.setScalar(1 + flash * 0.03)
-  }
-
   function updateItems(list: Record<string, Item>, now: number) {
     for (const [id, m] of items) {
       if (list[id]?.pos) continue
@@ -220,9 +181,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
   function updateWarnings(now: number) {
     warnings = warnings.filter((w) => {
       const t = (now - w.start) / w.attack.windup
-      if (t >= 1 && w.attack.kind !== 'sweep') slamAt = Math.max(slamAt, w.start + w.attack.windup)
       if (t > 1 + 0.12 / w.attack.windup) {
-        if (!reducedMotion && w.attack.kind !== 'sweep') shake = 0.25
         dispose(w.group)
         return false
       }
@@ -279,8 +238,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
     else effects.slash(at, aim, color, 2, 1.2)
   }
 
-  function showHit(e: GameEvent & { e: 'hit' }, now: number) {
-    hitFlash = now
+  function showHit(e: GameEvent & { e: 'hit' }) {
     const at = impact(e.by)
     const loot = e.weapon === 'whip' || e.weapon === 'shield' || e.weapon === 'lance'
     effects.sparks(at, e.resisted ? 0x8088a0 : SWING[e.weapon], loot ? 18 : e.strong ? 12 : 6, loot || e.strong ? 7 : 4.5, e.strong || loot ? 0.17 : 0.12)
@@ -312,12 +270,14 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
       return
     }
     const f = focus ?? { x: 0, z: 0 }
-    const goal = new THREE.Vector3(f.x * 0.65 + g.boss.pos.x * 0.35, 0, f.z * 0.65 + g.boss.pos.z * 0.35)
+    // Players can't be hit during an entrance, so the boss gets the spotlight.
+    const w = rig.onStage(last) ? 0.75 : 0.35
+    const goal = new THREE.Vector3(f.x * (1 - w) + g.boss.pos.x * w, 0, f.z * (1 - w) + g.boss.pos.z * w)
     if (snapped !== 'fight') look.copy(goal)
     snapped = 'fight'
-    look.lerp(goal, 1 - Math.exp(-dt / 0.2))
+    look.lerp(goal, 1 - Math.exp(-dt / 0.25))
     shake = Math.max(0, shake - dt)
-    camera.position.set(look.x + Math.sin(last * 60) * shake * 0.5, 13, look.z + 11)
+    camera.position.set(look.x + Math.sin(last * 60) * shake * 0.5, 13 + Math.sin(last * 47) * shake * 0.4, look.z + 11)
     // Aim past the action, so the boss stays below its health bar.
     camera.lookAt(look.x, 0.6, look.z - 0.7)
   }
@@ -340,7 +300,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
       }
       updateWarnings(now)
       for (const p of Object.values(g.players)) updateHunter(p, g, p.id === myId ? me : null, now, dt)
-      updateBoss(g, now, dt)
+      rig.update(g, now, dt)
       updateItems(g.items, now)
       updateDebris(now, dt)
       effects.update(now, dt)
@@ -348,13 +308,14 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
       retro.render(scene, camera, now)
     },
     event(e: GameEvent, now: number) {
+      rig.onEvent(e, now)
       if (e.e === 'attack') {
         const z = zoneModel(e.attack.zone)
         scene.add(z.group)
         warnings.push({ attack: e.attack, start: now, ...z })
       } else if (e.e === 'break') breakOff(e.part)
       else if (e.e === 'swing') showSwing(e.by, e.weapon, now)
-      else if (e.e === 'hit') showHit(e, now)
+      else if (e.e === 'hit') showHit(e)
       else if (e.e === 'risk') {
         const s = spot(e.id)
         if (!s) return
@@ -369,7 +330,6 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean) {
           if (s && e.weapon === 'charm') effects.ring(s.at, HEAL, 0.3, 1.8, 0.6)
         }
       }
-      else if (e.e === 'phase') boss.position.set(0, 0, -4)
     },
     groundAt(clientX: number, clientY: number): Vec {
       const r = canvas.getBoundingClientRect()

@@ -1,0 +1,375 @@
+import * as THREE from 'three'
+import { CFG } from '../game/config'
+import { ahead, angleTo, dist, turn } from '../game/geometry'
+import type { Attack, Game, GameEvent, Phase, Vec } from '../game/types'
+import type { Sound } from '../audio'
+import type { Effects } from './effects'
+import { bossModel } from './models'
+
+const REST = { rear: 0, pitch: 0, roll: 0, yaw: 0, headX: 0, headY: 0, jaw: 0, crouch: 0, push: 0, tail: 0, tailLift: 0, paw: 0, reach: 0 }
+type Pose = typeof REST
+
+const PALE = 0xdfe4ff
+const CURSE = 0xd040ff
+const GHOST = 0x50f0ff
+const smooth = (t: number) => t * t * (3 - 2 * t)
+const clamp = (t: number) => Math.min(1, Math.max(0, t))
+/** Overshoots a little before settling. */
+const pop = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
+
+export type BossHooks = { reducedMotion: boolean; sound(s: Sound): void; shake(strength: number): void }
+
+/** Old Crustjaw's body language. It only reads the game state and never changes the rules. */
+export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion, sound, shake }: BossHooks) {
+  const fx = { glitch: { value: 0 }, flash: { value: 0 }, dissolve: { value: 0 } }
+  const root = bossModel(fx)
+  // Yaw first, so rolling over always happens around its own length.
+  root.rotation.order = 'YXZ'
+  root.visible = false
+  const light = new THREE.PointLight(CURSE, 0, 9, 1.4)
+  scene.add(root, light)
+
+  const parts = new Map<string, THREE.Object3D>()
+  root.traverse((o) => o.name && parts.set(o.name, o))
+  const part = (name: string) => parts.get(name)!
+  const materials = (name: string) => {
+    const all = new Set<THREE.MeshLambertMaterial>()
+    part(name).traverse((o) => o instanceof THREE.Mesh && all.add(o.material))
+    return [...all]
+  }
+  const glowing = (['tail', 'shell', 'horn'] as const).map((name) => ({ name, all: materials(name) }))
+  const eyes = materials('eyes')
+  const tail = Array.from({ length: 7 }, (_, i) => part(`tail${i}`))
+  const legs = [0, 1, 2, 3].map((i) => part(`leg${i}`))
+
+  const pose: Pose = { ...REST }
+  let phase: Phase = 'lobby'
+  let changed = 0
+  let done = new Set<string>()
+  let act: { attack: Attack; start: number; repeat: boolean } | null = null
+  let landed = { at: -9, kind: '' }
+  let roarAt = -9
+  let flinch = { at: -9, side: 1, power: 0 }
+  let staggerAt = -9
+  let stride = 0
+  let walking = 0
+  let steamAt = 0
+
+  /** Runs something a single time per phase or attack. */
+  const once = (key: string, f: () => void) => {
+    if (done.has(key)) return
+    done.add(key)
+    f()
+  }
+  const here = (): Vec => ({ x: root.position.x, z: root.position.z })
+  const mouth = () => part('snout').getWorldPosition(new THREE.Vector3())
+
+  function roar(now: number, loud = true) {
+    roarAt = now
+    sound(loud ? 'roar' : 'growl')
+    if (loud) shake(0.35)
+    const at = ahead(here(), root.rotation.y, 2.2)
+    for (let i = 0; i < (loud ? 4 : 2); i++) effects.ring(at, PALE, 0.4, loud ? 7 : 3, 0.6, 1.5, i * 0.12)
+  }
+
+  function strike(g: Game, now: number) {
+    const { attack, repeat } = act!
+    const { zone, kind } = attack
+    landed = { at: now, kind }
+    const cursed = kind === 'glitch' || repeat
+    if (zone.shape === 'circle') {
+      const front = ahead(here(), root.rotation.y, 1.6)
+      sound('slam')
+      shake(0.35)
+      effects.dust(front, 8, 1.8)
+      effects.ring(front, PALE, 0.4, 3, 0.4)
+      effects.crack(zone.at, zone.r)
+      effects.spikes(zone.at, zone.r, cursed ? (repeat ? GHOST : CURSE) : 0x7c80a4)
+      effects.dust(zone.at, 12, zone.r)
+      effects.rocks(zone.at, 14, cursed ? CURSE : 0x5a5f7c)
+      if (cursed) effects.sparks(new THREE.Vector3(zone.at.x, 0.6, zone.at.z), repeat ? GHOST : CURSE, 26, 8, 0.24)
+    } else if (zone.shape === 'lane') {
+      sound('slam')
+      shake(0.4)
+      const angle = angleTo(zone.from, zone.to)
+      const length = dist(zone.from, zone.to)
+      effects.streak(zone.from, angle, PALE, length)
+      for (let i = 0; i <= 8; i++) effects.dust(ahead(zone.from, angle, (length * i) / 8), 3, 1.1, i * 0.025)
+      effects.rocks(zone.to, 12, 0x5a5f7c, 0.18)
+      effects.ring(zone.to, PALE, 0.5, 3.4, 0.45, 0.1, 0.18)
+    } else {
+      sound('whoosh')
+      shake(0.12)
+      effects.slash(zone.at, zone.angle, 0xd8c8ff, zone.r, zone.half * 1.2, 0.32)
+      for (let i = -2; i <= 2; i++) effects.dust(ahead(zone.at, zone.angle + (i / 2) * zone.half, zone.r * 0.8), 2, 0.7, (i + 2) * 0.03)
+    }
+    if (g.boss.hp / g.boss.maxHp < 0.3 && kind !== 'sweep') roar(now, false)
+  }
+
+  /** Wind-up poses build with t from 0 to 1 and must peak as the attack lands. */
+  function windUp(to: Pose, now: number, t: number) {
+    const { attack, repeat } = act!
+    const { zone, kind } = attack
+    if (kind === 'slam' || kind === 'glitch') {
+      const up = t < 0.84 ? smooth(t / 0.84) : 1 - ((t - 0.84) / 0.16) ** 2
+      to.rear = -0.72 * up
+      to.reach = up
+      to.headX = 0.35 * up
+      to.jaw = 0.5 * up
+      to.tail = Math.sin(now * 5) * 0.06
+      if (zone.shape === 'circle' && t > 0.55) {
+        // The ground shows where the blow is headed.
+        once('tremor', () => {
+          const from = here()
+          for (let i = 1; i < 6; i++) effects.dust(ahead(from, angleTo(from, zone.at), (dist(from, zone.at) * i) / 6), 2, 0.4, i * 0.06)
+        })
+      }
+      if (kind === 'glitch' || repeat) once('curse', () => effects.sparks(mouth(), CURSE, 16, 5, 0.18))
+    } else if (kind === 'charge') {
+      to.crouch = 0.28 * smooth(t)
+      to.push = -0.7 * smooth(t)
+      to.headX = 0.5 * smooth(t)
+      to.tailLift = 0.12 * t
+      // Paws the ground like a bull.
+      to.paw = t < 0.85 ? Math.sin(t * 22) * 0.7 : 0
+      for (const [i, at] of [0.2, 0.48, 0.76].entries())
+        if (t > at) once(`paw${i}`, () => effects.dust(ahead(here(), root.rotation.y - 0.6, 1.4), 4, 0.6))
+    } else {
+      to.yaw = 0.75 * smooth(t)
+      to.tail = -0.24 * smooth(t)
+      to.crouch = 0.15 * t
+      to.headY = -0.5 * t
+      to.tailLift = -0.05 * t
+    }
+  }
+
+  function followThrough(to: Pose, s: number) {
+    if (landed.kind === 'slam' || landed.kind === 'glitch') {
+      if (s < 0.4) Object.assign(to, { rear: 0.1, crouch: 0.3 * (1 - s / 0.4), headX: 0.25, jaw: 0.2 })
+    } else if (landed.kind === 'charge') {
+      if (s < 0.25) Object.assign(to, { crouch: 0.2, push: 0.4, headX: 0.45, tailLift: 0.1 })
+      else if (s < 0.75) Object.assign(to, { headX: -0.35, jaw: 0.4, headY: Math.sin(s * 28) * 0.2 })
+    } else if (landed.kind === 'sweep' && s < 0.55) {
+      const spin = s < 0.16 ? s / 0.16 : 1 - (s - 0.16) / 0.39
+      to.yaw = -1.05 * spin
+      to.tail = 0.26 * spin
+      to.roll = 0.12 * spin
+    }
+  }
+
+  function applyPose(now: number, dt: number, to: Pose, quick: boolean) {
+    const k = 1 - Math.exp(-dt * (quick ? 34 : 13))
+    for (const key of Object.keys(pose) as (keyof Pose)[]) pose[key] += (to[key] - pose[key]) * k
+    const breath = Math.sin(now * 2.2)
+    const torso = part('torso')
+    torso.rotation.set(pose.rear + pose.pitch, pose.yaw, pose.roll)
+    torso.position.y = 0.9 - pose.crouch + breath * 0.025 + Math.abs(Math.sin(stride)) * 0.06 * walking
+    torso.position.z = -0.95 + pose.push
+    torso.rotation.z += Math.sin(stride) * 0.05 * walking
+    part('head').rotation.set(pose.headX + breath * 0.03 + Math.sin(stride * 2) * 0.04 * walking, pose.headY, Math.sin(now * 1.3) * 0.03)
+    part('jaw').rotation.x = pose.jaw + Math.max(0, breath) * 0.06
+    tail.forEach((o, i) => {
+      // Each segment lags the one before it, so the tail moves like a whip.
+      o.rotation.y = pose.tail + Math.sin(now * 2 - i * 0.55) * 0.07 + Math.sin(stride - i * 0.5) * 0.05 * walking
+      o.rotation.x = pose.tailLift + Math.sin(now * 1.4 - i * 0.4) * 0.03
+    })
+    legs.forEach((leg, i) => {
+      // Diagonal pairs step together.
+      const step = stride + (i === 1 || i === 2 ? Math.PI : 0)
+      const front = i < 2
+      leg.rotation.x = Math.sin(step) * 0.5 * walking + (front ? -0.95 * pose.reach : 0) + (i === 0 ? pose.paw : 0)
+      leg.position.y = leg.userData.y + Math.max(0, Math.cos(step)) * 0.24 * walking + (front ? 0 : -pose.crouch * 0.2)
+    })
+  }
+
+  /** The bow-out. Returns false once nothing is left to draw. */
+  function die(now: number, s: number, won: boolean): boolean {
+    once('last words', () => {
+      roar(now)
+      effects.sparks(mouth(), PALE, 20, 7, 0.2)
+    })
+    const fall = clamp((s - 0.45) / 0.45) ** 2
+    root.rotation.z = 1.35 * fall
+    root.position.y = 0.95 * fall
+    if (s > 0.9)
+      once('thud', () => {
+        sound('slam')
+        shake(0.4)
+        effects.dust(here(), 18, 2.6)
+        effects.rocks(here(), 10, 0x5a5f7c)
+      })
+    const gone = clamp((s - 1.1) / 0.8)
+    fx.glitch.value = Math.max(fx.glitch.value, gone)
+    fx.dissolve.value = gone
+    for (let i = 0; i < 5; i++)
+      if (gone > i / 5)
+        once(`fade${i}`, () => {
+          const at = new THREE.Vector3(root.position.x + (Math.random() - 0.5) * 3, 0.9, root.position.z + (Math.random() - 0.5) * 3)
+          effects.sparks(at, won ? [0xffe23c, GHOST, CURSE][i % 3] : [CURSE, GHOST][i % 2], won ? 26 : 14, won ? 9 : 5, 0.22)
+          if (won) effects.ring(here(), 0xffe23c, 0.5, 4 + i, 0.6)
+        })
+    return gone < 1
+  }
+
+  return {
+    root,
+    part,
+
+    /** Whether it's making an entrance or bowing out, and deserves the camera. */
+    onStage: (now: number) => phase !== 'lobby' && now - changed < 2,
+
+    update(g: Game, now: number, dt: number) {
+      const b = g.boss
+      if (g.phase !== phase) {
+        phase = g.phase
+        changed = now
+        act = null
+        done = new Set()
+        if (phase === 'fight' || phase === 'rematch') {
+          Object.assign(pose, REST)
+          landed.at = roarAt = staggerAt = flinch.at = -9
+          root.position.set(b.pos.x, 0, b.pos.z)
+          root.rotation.set(0, b.angle, 0)
+          root.visible = true
+        }
+      }
+      const s = now - changed
+      const alive = phase === 'fight' || phase === 'rematch'
+      const dead = phase === 'loot' || (phase === 'result' && g.won)
+      const cursed = b.resist !== null && g.time >= b.resistOffUntil
+      if (phase === 'lobby') root.visible = false
+      light.visible = true
+      light.intensity = 0
+      if (!root.visible) return
+
+      const to: Pose = { ...REST }
+      let quick = false
+      fx.flash.value = reducedMotion ? 0 : Math.max(0, 1 - (now - flinch.at) / 0.12) * 0.55
+      fx.glitch.value = cursed && phase !== 'loot' ? 1 : 0
+      fx.dissolve.value = 0
+      part('extra').visible = cursed && phase !== 'loot'
+      part('weak').visible = b.weakHp > 0
+      part('weak').scale.setScalar(1 + Math.sin(now * 6) * 0.08)
+      for (const { name, all } of glowing) {
+        part(name).visible = b.parts[name] > 0
+        for (const m of all) m.emissiveIntensity = 0.2 + 0.12 * Math.sin(now * 3)
+      }
+
+      if (alive) {
+        // Follow the host's position, with extra snap during a charge.
+        const rushing = landed.kind === 'charge' && now - landed.at < 0.4
+        const k = 1 - Math.exp(-dt / (rushing ? 0.05 : 0.08))
+        const dx = (b.pos.x - root.position.x) * k
+        const dz = (b.pos.z - root.position.z) * k
+        const turned = turn(b.angle, root.rotation.y) * k
+        root.position.x += dx
+        root.position.z += dz
+        root.rotation.y += turned
+        const speed = dt > 0 ? Math.hypot(dx, dz) / dt + Math.abs(turned / dt) * 0.7 : 0
+        walking += ((speed > 0.15 && !act && !rushing ? 1 : 0) - walking) * (1 - Math.exp(-dt * 9))
+        const before = Math.floor(stride / Math.PI)
+        stride += Math.min(speed, 4) * 2.7 * dt
+        if (walking > 0.5 && Math.floor(stride / Math.PI) !== before)
+          effects.dust(ahead(here(), root.rotation.y + (before % 2 ? 0.7 : -0.7), 1.5), 2, 0.4)
+      } else walking = 0
+
+      // Entrance: it bursts out of the ground, or reassembles itself as the curse.
+      if (alive && s < 2.3) {
+        const t = clamp(s / 0.9)
+        if (phase === 'fight') {
+          root.position.y = -3.4 * (1 - pop(t))
+          once('dig', () => {
+            effects.crack(here(), 3)
+            effects.dust(here(), 20, 2.6)
+            effects.rocks(here(), 22, 0x5a5f7c)
+            sound('slam')
+            shake(0.5)
+          })
+        } else {
+          root.position.y = 0
+          fx.dissolve.value = 1 - t
+          for (let i = 0; i < 4; i++)
+            if (t > i / 4) once(`form${i}`, () => effects.sparks(new THREE.Vector3(root.position.x, 0.6 + i * 0.6, root.position.z), i % 2 ? CURSE : GHOST, 18, 6, 0.22))
+        }
+        if (s > 0.95) once('hello', () => roar(now))
+      } else if (alive) root.position.y = 0
+
+      if (alive && act) {
+        const t = (now - act.start) / act.attack.windup
+        if (t >= 1) {
+          strike(g, now)
+          act = null
+        } else {
+          windUp(to, now, t)
+          quick = t > 0.84
+          const heat = smooth(t)
+          for (const m of eyes) m.emissiveIntensity = 0.9 + heat * 1.6
+          light.color.setHex(0xffe060)
+          light.intensity = 9 * heat
+        }
+      }
+      if (!act) for (const m of eyes) m.emissiveIntensity = 0.9
+      const after = now - landed.at
+      if (alive && !act && after < 0.75) {
+        followThrough(to, after)
+        quick = after < 0.3
+      }
+
+      const roaring = now - roarAt
+      if (roaring < 0.95 && !act) {
+        to.jaw = 0.85
+        to.headX = -0.5
+        to.rear = -0.16
+        to.headY = reducedMotion ? 0 : Math.sin(now * 32) * 0.09
+        to.tailLift = 0.1
+      }
+      const reel = now - staggerAt
+      if (reel < 0.8) {
+        const f = 1 - reel / 0.8
+        to.roll += Math.sin(reel * 17) * 0.28 * f
+        to.headY += Math.sin(reel * 23) * 0.6 * f
+        to.jaw = Math.max(to.jaw, 0.8 * f)
+        to.crouch += 0.2 * f
+      }
+      const hurt = 1 - (now - flinch.at) / 0.16
+      if (hurt > 0) to.roll += flinch.side * flinch.power * hurt
+
+      // Below 30% health it seethes.
+      if (alive && b.hp / b.maxHp < 0.3 && now > steamAt) {
+        steamAt = now + 0.35
+        effects.steam(mouth())
+      }
+      if (cursed && !act && alive) {
+        light.color.setHex(CURSE)
+        light.intensity = 8 + Math.sin(now * 3) * 3
+        // The curse tugs it sideways now and then.
+        if (!reducedMotion && Math.sin(now * 1.9) > 0.985) to.push += 0.35
+      }
+      if (phase === 'result' && !g.won) {
+        // It won. It lets you know.
+        once('gloat', () => roar(now))
+        if (s > 1.3) once('gloat again', () => roar(now, false))
+        to.reach = 0.25
+      }
+
+      applyPose(now, dt, to, quick)
+      light.position.set(root.position.x, 2.6, root.position.z)
+      if (dead && !die(now, s, phase === 'result')) root.visible = false
+    },
+
+    onEvent(e: GameEvent, now: number) {
+      if (e.e === 'attack') {
+        if (act) act = null
+        for (const key of ['tremor', 'curse', 'paw0', 'paw1', 'paw2']) done.delete(key)
+        act = { attack: e.attack, start: now, repeat: e.attack.windup === CFG.attacks.glitch.repeat }
+      } else if (e.e === 'hit') {
+        const heavy = e.weapon === 'whip' || e.weapon === 'shield' || e.weapon === 'lance'
+        flinch = { at: now, side: -flinch.side, power: heavy ? 0.3 : e.strong ? 0.16 : 0.07 }
+      } else if (e.e === 'break') {
+        staggerAt = now
+        roar(now, false)
+        effects.dust(here(), 8, 1.8)
+      }
+    },
+  }
+}

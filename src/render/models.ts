@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { ItemKind, Look, Starter } from '../game/types'
 import { STARTERS } from '../game/config'
-import { retro } from './retro'
+import { type RetroOptions, retro } from './retro'
 
 export const COLORS = [0x4a90e0, 0xe8c040, 0x58c070, 0xe05080]
 export const ORANGE = 0xff7a3c
@@ -149,9 +149,19 @@ export function hunterModel(look: Look, colorIndex: number, items: ItemKind[] = 
   return body
 }
 
-/** Old Crustjaw, facing +z. `glitch` drives the corruption in the rematch. */
-export function bossModel(glitch: { value: number } = { value: 0 }): THREE.Group {
-  const m = (c: number, glow?: number, glowPower?: number) => retro(c, { glow, glowPower, glitch })
+/** A group that rotates around `at`, while its parts keep whole-model coordinates. */
+const joint = (name: string, at: P, ...parts: THREE.Object3D[]) => {
+  const inner = group('', ...parts)
+  inner.position.set(-at[0], -at[1], -at[2])
+  const outer = group(name, inner)
+  outer.position.set(...at)
+  outer.userData.y = at[1]
+  return outer
+}
+
+/** Old Crustjaw, facing +z, with named joints for src/render/boss.ts to animate. */
+export function bossModel(fx: Pick<RetroOptions, 'glitch' | 'flash' | 'dissolve'>): THREE.Group {
+  const m = (c: number, glow?: number, glowPower?: number) => retro(c, { glow, glowPower, ...fx })
   const skin = m(0x5e7f5a)
   const claw = m(BONE)
   const dark = m(0x2a1426)
@@ -159,7 +169,7 @@ export function bossModel(glitch: { value: number } = { value: 0 }): THREE.Group
   const part = (c: number) => m(c, ORANGE, 0.1)
 
   const leg = (name: string, s: number, z: number) =>
-    group(name, limb([s * 0.85, 1.1, z * 0.8], [s * 1.25, 0.25, z * 1.05], 0.42, 0.3, skin), ball([s * 1.28, 0.2, z * 1.05 + 0.12], [0.38, 0.21, 0.46], skin), ...[-0.22, 0, 0.22].map((t) => limb([s * 1.28 + t, 0.14, z * 1.05 + 0.45], [s * 1.28 + t * 1.2, 0.05, z * 1.05 + 0.78], 0.09, 0.01, claw, 4)))
+    joint(name, [s * 0.85, 1.1, z * 0.8], limb([s * 0.85, 1.1, z * 0.8], [s * 1.25, 0.25, z * 1.05], 0.42, 0.3, skin), ball([s * 1.28, 0.2, z * 1.05 + 0.12], [0.38, 0.21, 0.46], skin), ...[-0.22, 0, 0.22].map((t) => limb([s * 1.28 + t, 0.14, z * 1.05 + 0.45], [s * 1.28 + t * 1.2, 0.05, z * 1.05 + 0.78], 0.09, 0.01, claw, 4)))
 
   const plate = part(0x6d5a86)
   const spike = part(BONE)
@@ -171,39 +181,53 @@ export function bossModel(glitch: { value: number } = { value: 0 }): THREE.Group
   }))
 
   const tailSkin = part(0x5e7f5a)
+  const mace = part(0x6d5a86)
+  const maceSpike = part(BONE)
+  // Nested segments, so each bend carries through to the tip.
   const tail = group('tail')
+  tail.position.set(0, 1.05, -1.35)
+  let end: THREE.Object3D = tail
   let from: P = [0, 0, 0]
   for (let i = 0; i < 7; i++) {
     const to: P = [Math.sin(i * 0.32) * 0.5, i * i * 0.045 - 0.05, -0.4 - i * 0.36]
-    tail.add(limb(from, to, 0.52 - i * 0.05, 0.47 - i * 0.05, tailSkin))
+    const step: P = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
+    const segment = group(`tail${i}`, limb([0, 0, 0], step, 0.52 - i * 0.05, 0.47 - i * 0.05, tailSkin), ball(step, 0.45 - i * 0.05, tailSkin, 6))
+    end.add(segment)
+    const next = group('')
+    next.position.set(...step)
+    segment.add(next)
+    end = next
     from = to
   }
-  const mace = part(0x6d5a86)
-  const maceSpike = part(BONE)
-  tail.add(ball(from, 0.45, mace))
-  for (const d of [[1, 0.2, 0], [-1, 0.2, 0], [0, 1, 0], [0, 0.2, -1]] as P[])
-    tail.add(limb([from[0] + d[0] * 0.35, from[1] + d[1] * 0.35, from[2] + d[2] * 0.35], [from[0] + d[0] * 0.95, from[1] + d[1] * 0.95, from[2] + d[2] * 0.95], 0.16, 0.01, maceSpike, 4))
-  tail.position.set(0, 1.05, -1.35)
+  end.add(ball([0, 0, 0], 0.45, mace), ...([[1, 0.2, 0], [-1, 0.2, 0], [0, 1, 0], [0, 0.2, -1]] as P[]).map((d) => limb([d[0] * 0.35, d[1] * 0.35, d[2] * 0.35], [d[0] * 0.95, d[1] * 0.95, d[2] * 0.95], 0.16, 0.01, maceSpike, 4)))
 
   const eye = m(0xffd23c, 0xffb020, 0.9)
-  const head = group('head', ball([0, 1.45, 1.85], [0.72, 0.58, 0.78], skin), ball([0, 1.05, 2.05], [0.6, 0.22, 0.7], skin), ball([0, 1.17, 2.12], [0.55, 0.16, 0.7], dark))
+  const snout = group('snout')
+  snout.position.set(0, 1.35, 2.7)
+  const upper: THREE.Object3D[] = []
+  const lower: THREE.Object3D[] = []
   for (let i = -3; i < 4; i++) {
     const x = Math.sin(i * 0.36) * 0.55
     const z = 2.12 + Math.cos(i * 0.36) * 0.62
-    head.add(limb([x, 1.34, z], [x, 1.08, z + 0.02], 0.08, 0.01, claw, 4))
+    upper.push(limb([x, 1.34, z], [x, 1.08, z + 0.02], 0.08, 0.01, claw, 4))
+    if (i % 2) lower.push(limb([x * 0.92, 1.08, z - 0.05], [x * 0.92, 1.32, z - 0.03], 0.07, 0.01, claw, 4))
   }
-  for (const s of [-1, 1]) head.add(ball([s * 0.4, 1.78, 2.3], [0.19, 0.2, 0.16], eye, 5))
+  const eyes = group('eyes', ...[-1, 1].map((s) => ball([s * 0.4, 1.78, 2.3], [0.19, 0.2, 0.16], eye, 5)))
+  const jaw = joint('jaw', [0, 1.15, 1.5], ball([0, 1.05, 2.05], [0.6, 0.2, 0.7], skin), ball([0, 1.16, 2.08], [0.5, 0.12, 0.6], dark), ...lower)
   const hornMat = part(BONE)
   const horn = group('horn', ...[-1, 1].flatMap((s) => [limb([s * 0.45, 1.85, 1.7], [s * 1.05, 2.2, 1.75], 0.22, 0.17, hornMat), limb([s * 1.05, 2.16, 1.74], [s * 1.2, 2.85, 2.2], 0.17, 0.01, hornMat)]))
 
   const weak = group('weak', ball([-1.3, 1.5, 0], [0.4, 0.45, 0.45], m(ORANGE, ORANGE, 1.2), 6))
   // The duplicated limb: a leg that shouldn't be there.
   const extra = leg('extra', 1, 0.05)
-  extra.position.set(0.35, 0.9, 0)
+  extra.position.add(new THREE.Vector3(0.35, 0.9, 0))
   extra.rotation.z = 0.7
   weak.visible = extra.visible = false
 
-  return group('boss', group('base', ball([0, 1.2, 0], [1.2, 0.85, 1.55], skin, 9), ball([0, 0.95, 0.35], [1, 0.7, 1.35], m(0x98a070), 8), head), leg('leg0', -1, 1), leg('leg1', 1, 1), leg('leg2', -1, -0.95), leg('leg3', 1, -0.95), shell, tail, horn, weak, extra)
+  const head = joint('head', [0, 1.4, 1.2], ball([0, 1.45, 1.85], [0.72, 0.58, 0.78], skin), ball([0, 1.25, 2.05], [0.55, 0.16, 0.7], dark), eyes, snout, ...upper, jaw, horn)
+  // Everything except the hind legs hangs from the hips, so it can rear up.
+  const torso = joint('torso', [0, 0.9, -0.95], ball([0, 1.2, 0], [1.2, 0.85, 1.55], skin, 9), ball([0, 0.95, 0.35], [1, 0.7, 1.35], m(0x98a070), 8), head, leg('leg0', -1, 1), leg('leg1', 1, 1), shell, tail, weak, extra)
+  return group('boss', torso, leg('leg2', -1, -0.95), leg('leg3', 1, -0.95))
 }
 
 export function scenery(arena: number): THREE.Group {

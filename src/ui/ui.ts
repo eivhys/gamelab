@@ -84,6 +84,8 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
   let look = firstLook
   let screen: Screen | undefined
   let shown = ''
+  let phase = ''
+  let since = 0
 
   function lobby(v: View): Screen {
     const change = (next: Partial<Look>) => {
@@ -292,6 +294,15 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       root.append(el)
     },
     show(v: View) {
+      if (v.game.phase !== phase) {
+        phase = v.game.phase
+        since = v.now
+      }
+      // Let the boss finish its death or victory scene before covering it.
+      if (shown && shown !== phase && (phase === 'loot' || phase === 'result') && v.now - since < 2) {
+        updateTags(v)
+        return
+      }
       if (shown !== v.game.phase) {
         shown = v.game.phase
         screen = { lobby, fight: hud, loot: split, rematch: hud, result }[v.game.phase](v)

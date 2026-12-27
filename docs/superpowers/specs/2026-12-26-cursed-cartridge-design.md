@@ -134,6 +134,7 @@ Boss health scales with player count. Each part has its own health, and breaking
 ## Look and sound
 
 - Every ability has an effect that all players can see: swing trails, sparks, damage numbers, the whip's crack, a dome and shockwave for the shield, a streak for the lance, and green rings for healing. Reduced motion tones them down.
+- The boss acts out everything: an entrance and roar, a distinct wind-up and strike for each attack, flinches, staggers when a part breaks, and a death or victory scene of about 2 seconds before the next screen. Every wind-up peaks exactly as the attack lands.
 - Yellow marks the boss's target. Red and orange keep their single meanings.
 
 - Foggy marsh at night: murky purple, blue, and green, lit mostly by the players.

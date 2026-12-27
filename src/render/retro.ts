@@ -7,7 +7,7 @@ const LINES = 270
 const grid = { value: new THREE.Vector2(240, 135) }
 const time = { value: 0 }
 
-export type RetroOptions = { glow?: number; glowPower?: number; glitch?: { value: number }; slice?: boolean }
+export type RetroOptions = { glow?: number; glowPower?: number; glitch?: { value: number }; flash?: { value: number }; dissolve?: { value: number }; slice?: boolean }
 
 /** A flat-shaded material with wobbling vertices and optional curse effects. */
 export function retro(color: THREE.ColorRepresentation, o: RetroOptions = {}): THREE.MeshLambertMaterial {
@@ -19,7 +19,7 @@ export function retro(color: THREE.ColorRepresentation, o: RetroOptions = {}): T
   })
   const glitch = o.glitch ?? { value: 0 }
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uGrid: grid, uTime: time, uGlitch: glitch, uSlice: { value: o.slice ? 1 : 0 } })
+    Object.assign(s.uniforms, { uGrid: grid, uTime: time, uGlitch: glitch, uFlash: o.flash ?? { value: 0 }, uDissolve: o.dissolve ?? { value: 0 }, uSlice: { value: o.slice ? 1 : 0 } })
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nuniform vec2 uGrid; uniform float uSlice; varying vec3 vSpot;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;')
@@ -31,10 +31,13 @@ export function retro(color: THREE.ColorRepresentation, o: RetroOptions = {}): T
         gl_Position.xy = floor(gl_Position.xy / gl_Position.w * uGrid + 0.5) / uGrid * gl_Position.w;`,
       )
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uGlitch, uTime; varying vec3 vSpot;')
+      .replace('#include <common>', '#include <common>\nuniform float uGlitch, uTime, uFlash, uDissolve; varying vec3 vSpot;')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), uFlash);')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        float crumb = fract(sin(dot(floor(vSpot * 6.0), vec3(41.3, 17.9, 63.1))) * 24634.6);
+        if (crumb < uDissolve) discard;
         float cell = fract(sin(dot(floor(vSpot * 5.0), vec3(12.9, 78.2, 37.7)) + floor(uTime * 3.0)) * 43758.5);
         if (cell < uGlitch * 0.3) diffuseColor.rgb = cell < uGlitch * 0.1 ? vec3(0.9, 0.05, 0.8) : diffuseColor.brg * 1.6;`,
       )

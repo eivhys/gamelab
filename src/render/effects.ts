@@ -5,7 +5,11 @@ type Effect = { object: THREE.Object3D; born: number; life: number; update(t: nu
 
 const glow = (color: number, opacity: number) =>
   new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+const solid = (color: number, opacity = 1) => new THREE.MeshLambertMaterial({ color, flatShading: true, transparent: true, opacity, depthWrite: opacity === 1 })
 const chip = new THREE.BoxGeometry(1, 1, 1)
+const puff = new THREE.IcosahedronGeometry(1, 0)
+const thorn = new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0)
+const shared = new Set<THREE.BufferGeometry>([chip, puff, thorn])
 const fadeOut = (t: number) => (1 - t) ** 1.5
 
 /** Short-lived flashes, trails, and sparks. None of them affect the rules. */
@@ -21,7 +25,7 @@ export function createEffects(scene: THREE.Scene, reducedMotion: boolean) {
     o.removeFromParent()
     o.traverse((c) => {
       if (!(c instanceof THREE.Mesh)) return
-      if (c.geometry !== chip) c.geometry.dispose()
+      if (!shared.has(c.geometry)) c.geometry.dispose()
       c.material.dispose()
     })
   }
@@ -68,6 +72,124 @@ export function createEffects(scene: THREE.Scene, reducedMotion: boolean) {
         m.scale.setScalar(reducedMotion ? to : from + (to - from) * (1 - (1 - t) ** 3))
         material.opacity = 0.9 * fadeOut(t)
       }, delay)
+    },
+
+    /** Clouds kicked up from the ground. */
+    dust(at: Vec, count: number, spread: number, delay = 0) {
+      const group = new THREE.Group()
+      const material = solid(0x8c92ac, 0.55)
+      const puffs = Array.from({ length: reducedMotion ? Math.ceil(count / 2) : count }, (_, i) => {
+        const m = new THREE.Mesh(puff, material)
+        const a = (i / count) * Math.PI * 2 + Math.random()
+        const r = spread * (0.35 + Math.random() * 0.65)
+        m.position.set(Math.sin(a) * r * 0.5, 0.15, Math.cos(a) * r * 0.5)
+        group.add(m)
+        return { m, x: Math.sin(a) * r, z: Math.cos(a) * r, size: 0.22 + Math.random() * 0.3 }
+      })
+      group.position.set(at.x, 0, at.z)
+      add(group, 0.75, (t, dt) => {
+        for (const { m, x, z, size } of puffs) {
+          m.position.x += x * dt * (1 - t)
+          m.position.z += z * dt * (1 - t)
+          m.position.y += dt * 0.7
+          m.scale.setScalar(size * (0.5 + Math.sqrt(t) * 1.2))
+          m.rotation.y += dt * 2
+        }
+        material.opacity = 0.55 * fadeOut(t)
+      }, delay)
+    },
+
+    /** Heavy chunks thrown into the air. */
+    rocks(at: Vec, count: number, color: number, delay = 0) {
+      const group = new THREE.Group()
+      const material = solid(color)
+      const chunks = Array.from({ length: reducedMotion ? Math.ceil(count / 3) : count }, () => {
+        const m = new THREE.Mesh(puff, material)
+        m.scale.setScalar(0.1 + Math.random() * 0.2)
+        const a = Math.random() * Math.PI * 2
+        const out = 1.5 + Math.random() * 3.5
+        group.add(m)
+        return { m, v: new THREE.Vector3(Math.sin(a) * out, 5 + Math.random() * 5, Math.cos(a) * out) }
+      })
+      group.position.set(at.x, 0.1, at.z)
+      add(group, 1, (t, dt) => {
+        for (const { m, v } of chunks) {
+          v.y -= 18 * dt
+          m.position.addScaledVector(v, dt)
+          if (m.position.y < 0) {
+            m.position.y = 0
+            v.set(v.x * 0.4, Math.abs(v.y) * 0.3, v.z * 0.4)
+          }
+          m.rotation.x += dt * 7
+        }
+        material.opacity = Math.min(1, (1 - t) * 3)
+      }, delay)
+    },
+
+    /** Dark fractures that stay on the ground for a moment. */
+    crack(at: Vec, r: number) {
+      const group = new THREE.Group()
+      const material = new THREE.MeshBasicMaterial({ color: 0x120e22, transparent: true, opacity: 0.85, depthWrite: false })
+      const arms = 8
+      for (let i = 0; i < arms; i++) {
+        let a = (i / arms) * Math.PI * 2 + Math.random() * 0.5
+        let p = { x: 0, z: 0 }
+        for (let j = 0; j < 3; j++) {
+          const length = (r / 3) * (0.7 + Math.random() * 0.4)
+          const m = new THREE.Mesh(chip, material)
+          m.scale.set(0.2 - j * 0.055, 0.01, length)
+          m.position.set(p.x + (Math.sin(a) * length) / 2, 0.03, p.z + (Math.cos(a) * length) / 2)
+          m.rotation.y = a
+          group.add(m)
+          p = { x: p.x + Math.sin(a) * length, z: p.z + Math.cos(a) * length }
+          a += (Math.random() - 0.5) * 1.1
+        }
+      }
+      group.position.set(at.x, 0, at.z)
+      add(group, 2.4, (t) => {
+        material.opacity = 0.85 * Math.min(1, (1 - t) * 2)
+      })
+    },
+
+    /** Stone thorns that burst up through the ground and sink back. */
+    spikes(at: Vec, r: number, color: number) {
+      const group = new THREE.Group()
+      const material = solid(color)
+      const thorns = Array.from({ length: 11 }, (_, i) => {
+        const m = new THREE.Mesh(thorn, material)
+        const a = i * 2.4
+        const d = r * 0.85 * Math.sqrt(i / 11)
+        m.position.set(Math.sin(a) * d, 0, Math.cos(a) * d)
+        // Lean outward, away from the center.
+        m.rotation.set(Math.cos(a) * 0.4 * (d / r), 0, -Math.sin(a) * 0.4 * (d / r))
+        group.add(m)
+        return { m, height: 1.9 - d * 0.4 + Math.random() * 0.4, late: (d / r) * 0.12 }
+      })
+      group.position.set(at.x, -0.05, at.z)
+      add(group, 0.7, (t) => {
+        for (const { m, height, late } of thorns) {
+          const u = Math.max(0, t - late)
+          const up = u < 0.12 ? u / 0.12 : u < 0.45 ? 1 : Math.max(0, 1 - (u - 0.45) / 0.4)
+          m.scale.set(0.27 * Math.min(1, up * 2) + 0.001, height * up + 0.001, 0.27 * Math.min(1, up * 2) + 0.001)
+        }
+      })
+    },
+
+    /** Angry breath. */
+    steam(at: THREE.Vector3) {
+      const group = new THREE.Group()
+      const material = solid(0xe8ecff, 0.5)
+      for (const side of [-1, 1]) {
+        const m = new THREE.Mesh(puff, material)
+        m.position.x = side * 0.25
+        group.add(m)
+      }
+      group.position.copy(at)
+      add(group, 0.6, (t, dt) => {
+        group.position.y += dt * 1.6
+        for (const m of group.children) m.scale.setScalar(0.1 + t * 0.32)
+        material.opacity = 0.5 * fadeOut(t)
+      })
     },
 
     /** Chips that burst out and fall. */
@@ -155,3 +277,4 @@ export function createEffects(scene: THREE.Scene, reducedMotion: boolean) {
     },
   }
 }
+export type Effects = ReturnType<typeof createEffects>

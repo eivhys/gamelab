@@ -1,8 +1,12 @@
-export type Sound = 'swing' | 'heavy' | 'heal' | 'risk' | 'warn' | 'hit' | 'break' | 'fall' | 'revive'
+export type Sound = 'roar' | 'growl' | 'slam' | 'whoosh' | 'swing' | 'heavy' | 'heal' | 'risk' | 'warn' | 'hit' | 'break' | 'fall' | 'revive'
 
 /** [wave, start Hz, end Hz, seconds, volume], played one after another. */
 type Note = [OscillatorType, number, number, number, number]
 const SOUNDS: Record<Sound, Note[]> = {
+  roar: [['sawtooth', 70, 160, 0.18, 0.14], ['sawtooth', 160, 95, 0.35, 0.16], ['sawtooth', 95, 38, 0.45, 0.14]],
+  growl: [['sawtooth', 110, 60, 0.3, 0.09]],
+  slam: [['square', 95, 28, 0.32, 0.17]],
+  whoosh: [['triangle', 160, 520, 0.12, 0.09], ['triangle', 520, 120, 0.16, 0.08]],
   swing: [['triangle', 420, 140, 0.08, 0.04]],
   heavy: [['square', 140, 45, 0.16, 0.1]],
   risk: [['square', 700, 1400, 0.09, 0.05], ['square', 1050, 2100, 0.09, 0.04]],
