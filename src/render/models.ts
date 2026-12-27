@@ -90,24 +90,28 @@ function weaponModel(kind: Starter, m: (c: number, glow?: number) => Mat): THREE
   const wood = m(0x7a5238)
   switch (kind) {
     case 'longsword': {
-      const steel = m(0xc4d0e0, 0x2c3850)
-      const iron = m(0x5a6072)
-      // Four-sided cones, flattened into blades.
-      const flat = (mesh: THREE.Mesh) => {
-        mesh.scale.x = 0.35
-        return mesh
-      }
+      // A slim, single-edged blade that curves away from its cutting edge.
+      const steel = m(0xd4deea, 0x2c3850)
+      const spine = m(0x4a5068)
+      const curve = (y: number, edge = 0): P => [0, y, edge - 0.17 * Math.max(0, y) ** 2]
+      const blade = [0.1, 0.36, 0.62, 0.88, 1.14].flatMap((y) => {
+        const cut = limb(curve(y), curve(y + 0.27), 0.075, 0.075, steel, 4)
+        const back = limb(curve(y, -0.055), curve(y + 0.27, -0.055), 0.03, 0.03, spine, 4)
+        cut.scale.x = 0.35
+        return [cut, back]
+      })
+      const point = limb(curve(1.4), curve(1.6, 0.03), 0.075, 0.005, steel, 4)
+      point.scale.x = 0.35
       const sword = group(
         '',
-        ball([0, -0.3, 0], 0.06, iron, 5),
-        limb([0, -0.27, 0], [0, 0.1, 0], 0.035, 0.035, wood),
-        limb([0, 0.12, -0.23], [0, 0.12, 0.23], 0.045, 0.045, iron, 5),
-        flat(limb([0, 0.12, 0], [0, 1.15, 0], 0.13, 0.11, steel, 4)),
-        flat(limb([0, 1.15, 0], [0, 1.4, 0], 0.11, 0.01, steel, 4)),
+        limb([0, -0.36, 0.01], [0, 0.07, 0], 0.036, 0.036, m(DARK)),
+        ...[-0.29, -0.19, -0.09, 0.01].map((y) => limb([0, y, 0], [0, y + 0.035, 0], 0.044, 0.044, m(BONE))),
+        limb([0, 0.07, 0], [0, 0.1, 0], 0.125, 0.125, m(0xb08a3c), 8),
+        ...blade,
+        point,
       )
       // Held ready, with its broad side to the fight camera.
-      sword.rotation.set(-0.25, 0.5, 0)
-      sword.scale.setScalar(1.15)
+      sword.rotation.set(-0.1, 0.5, 0)
       return [sword]
     }
     case 'hammer':

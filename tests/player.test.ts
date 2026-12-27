@@ -240,3 +240,14 @@ test('a risk reward shortens item cooldowns but not swings', () => {
   run(5)
   expect(p.recharge(2, now())).toBe(false)
 })
+
+test('swings and lance dashes hit the tail from beside it', () => {
+  give(g, 'a', 'lance')
+  const { p, run } = player()
+  p.pos = { x: 2, z: -4 }
+  run(0.1, { attack: true, aim: { x: 0, z: -4 } })
+  expect(sent).toEqual([{ t: 'hit', weapon: 'longsword', part: 'tail' }])
+  p.pos = { x: 6, z: -4.2 }
+  run(0.35, { q: true, aim: { x: 0, z: -4.2 } })
+  expect(sent[1]).toEqual({ t: 'hit', weapon: 'lance', part: 'tail' })
+})

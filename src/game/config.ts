@@ -41,6 +41,8 @@ export const CFG = {
   risk: { window: 0.35, dodge: 2, greed: 1 },
   lanceDash: { distance: 6, time: 0.3 },
   bossBody: 1.6,
+  /** The tail's hitbox: a line behind the boss, from its body to the tip, and how thick it is. */
+  tail: { from: 1.3, to: 4.2, r: 0.5 },
   charmHeal: 60,
   blockRadius: 2.5,
   attacks: {

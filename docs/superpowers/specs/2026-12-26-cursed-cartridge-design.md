@@ -91,11 +91,12 @@ Weapons look medieval, in the spirit of Monster Hunter: steel, iron, wood, and b
 
 | Starting weapon | Role | Behavior |
 |---|---|---|
-| Longsword | Cut damage | Fast, alternating cuts. Double damage to the tail |
+| Longsword | Cut damage | Fast, alternating cuts. Slim and curved, like a katana. Double damage to the tail |
 | Hammer | Blunt damage | Slow and heavy. Double damage to the horn and shell |
 | Flail | Tank | Lower damage, four times the attention |
 | Lantern | Healer and buffer | Weak hits heal everyone nearby, including its holder, and give teammates 15% more damage for 4 seconds |
 
+- The tail can be hit along its whole length, until it breaks off.
 - Double damage applies to the part's health, not the boss's health. Loot follows the same rule: slash breaks tails, blunt breaks horns and shells.
 - The boss chases whoever has drawn the most attention. Damage adds attention, and it fades over time. Before anyone hits it, it chases the closest player. A marker shows its target.
 - At zero health you become a corrupted statue. A teammate revives you by standing next to you for 3 seconds.

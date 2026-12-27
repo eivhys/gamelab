@@ -1,6 +1,6 @@
 import { stepBoss } from './boss'
 import { CFG, DROP, STARTERS, TYPE_OF, WEAK_TO } from './config'
-import { ahead, angleTo, clampToArena, dist, inZone } from './geometry'
+import { ahead, angleTo, clampToArena, dist, inZone, tailInReach } from './geometry'
 import { addItem, openSplit, settleLoot } from './loot'
 import type { Boss, DamageType, Game, GameEvent, HitPart, ItemKind, Look, Player, Rng, Vec, Weapon } from './types'
 
@@ -135,7 +135,8 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): 
   // Items of the same kind recharge separately, so use any that's ready.
   const tool = isLoot(weapon) ? p.items.find((i) => g.items[i]?.kind === weapon && ready(i)) : ready(weapon) ? weapon : undefined
   if (!tool) return []
-  if (dist(p.pos, b.pos) > w.reach + CFG.lagReach) return []
+  const reach = w.reach + CFG.lagReach
+  if (dist(p.pos, b.pos) > reach && !(claimed === 'tail' && tailInReach(b, p.pos, reach))) return []
   p.cooldowns[tool] = g.time + w.cooldown
 
   const loot = isLoot(weapon) ? TYPE_OF[weapon] : null

@@ -77,7 +77,7 @@ async function play() {
       scene.event(e, now)
       if (e.e === 'hit') {
         const kind = e.resisted ? 'resisted' : e.strong ? 'strong' : ''
-        ui.pop(String(Math.round(e.amount * (e.strong ? CFG.partBonus : 1))), scene.impactOnScreen(e.by), kind)
+        ui.pop(String(Math.round(e.amount * (e.strong ? CFG.partBonus : 1))), scene.impactOnScreen(e.by, e.part), kind)
       }
       if (e.e === 'heal') {
         const amount = e.weapon === 'charm' ? CFG.charmHeal : CFG.lantern.heal

@@ -1,5 +1,5 @@
 import { CFG, STARTERS } from './game/config'
-import { ahead, angleTo, clampToArena, dist, inZone, partAt, turn } from './game/geometry'
+import { ahead, angleTo, clampToArena, dist, inZone, struck } from './game/geometry'
 import { fighting } from './game/sim'
 import type { Attack, Phase, Vec, Weapon } from './game/types'
 import type { Session } from './net/session'
@@ -70,7 +70,12 @@ export function createLocalPlayer(session: Session) {
 
       const boss = g.boss
       const pressed = (k: 'dodge' | 'q' | 'e') => input[k] && !before?.[k]
-      const strike = (weapon: Weapon) => session.send({ t: 'hit', weapon, part: partAt(boss, me.pos, g.phase === 'rematch') })
+      /** Hits whatever is in reach. Returns whether anything was. */
+      const strike = (weapon: Weapon, reach: number, spread: number) => {
+        const part = struck(boss, me.pos, me.aim, reach, spread, g.phase === 'rematch')
+        if (part) session.send({ t: 'hit', weapon, part })
+        return !!part
+      }
       const announce = (weapon: Weapon, key: string) => {
         ready[key] = now + CFG.weapons[weapon].cooldown
         me.swungAt = now
@@ -79,8 +84,7 @@ export function createLocalPlayer(session: Session) {
       }
       const swing = (weapon: keyof typeof SPREAD, key: string = weapon) => {
         announce(weapon, key)
-        const inReach = dist(me.pos, boss.pos) <= CFG.weapons[weapon].reach
-        if (inReach && Math.abs(turn(angleTo(me.pos, boss.pos), me.aim)) <= SPREAD[weapon]) strike(weapon)
+        strike(weapon, CFG.weapons[weapon].reach, SPREAD[weapon])
       }
 
       if (dash && now >= dash.until - 1e-9) dash = null
@@ -125,10 +129,8 @@ export function createLocalPlayer(session: Session) {
 
       if (dash) {
         me.pos = ahead(me.pos, dash.angle, dash.speed * dt)
-        if (dash.lance && !dash.hit && dist(me.pos, boss.pos) <= CFG.weapons.hammer.reach) {
-          dash.hit = true
-          strike('lance')
-        }
+        // The dash stabs anything it passes, in any direction.
+        if (dash.lance && !dash.hit) dash.hit = strike('lance', CFG.weapons.hammer.reach, Math.PI)
       } else {
         const length = Math.hypot(input.x, input.z)
         const speed = CFG.walk * (me.blocking ? 0.5 : 1) * dt

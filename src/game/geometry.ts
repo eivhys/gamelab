@@ -1,3 +1,4 @@
+import { CFG } from './config'
 import type { Boss, HitPart, Vec, Zone } from './types'
 
 export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -31,4 +32,24 @@ export function partAt(boss: Boss, from: Vec, rematch: boolean): HitPart {
   if (rematch && boss.weakHp > 0 && a < -Math.PI / 4 && a > (-3 * Math.PI) / 4) return 'weak'
   const part = Math.abs(a) <= Math.PI / 4 ? 'horn' : Math.abs(a) >= (3 * Math.PI) / 4 ? 'tail' : 'shell'
   return boss.parts[part] > 0 ? part : 'body'
+}
+
+/** The point on the tail closest to `from`. */
+export function tailPoint(boss: Pick<Boss, 'pos' | 'angle'>, from: Vec): Vec {
+  const back = boss.angle + Math.PI
+  const along = (from.x - boss.pos.x) * Math.sin(back) + (from.z - boss.pos.z) * Math.cos(back)
+  return ahead(boss.pos, back, Math.min(CFG.tail.to, Math.max(CFG.tail.from, along)))
+}
+
+/** Whether a weapon reaches the tail. Reach is measured to the boss's center, so trade its body for the tail's thickness. */
+export const tailInReach = (boss: Boss, from: Vec, reach: number) =>
+  boss.parts.tail > 0 && dist(from, tailPoint(boss, from)) <= reach - CFG.bossBody + CFG.tail.r
+
+/** What a swing hits: the body or the tail, whichever is closer to the aim, or null for a miss. */
+export function struck(boss: Boss, from: Vec, aim: number, reach: number, spread: number, rematch: boolean): HitPart | null {
+  const off = (at: Vec) => Math.abs(turn(angleTo(from, at), aim))
+  const body = dist(from, boss.pos) <= reach ? off(boss.pos) : Infinity
+  const tail = tailInReach(boss, from, reach) ? off(tailPoint(boss, from)) : Infinity
+  if (Math.min(body, tail) > spread) return null
+  return tail < body ? 'tail' : partAt(boss, from, rematch)
 }

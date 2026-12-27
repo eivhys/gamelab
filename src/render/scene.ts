@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { CFG, STARTERS } from '../game/config'
-import { ahead, angleTo, dist, turn } from '../game/geometry'
+import { ahead, angleTo, dist, tailPoint, turn } from '../game/geometry'
 import { fighting } from '../game/sim'
 import type { Attack, Game, GameEvent, HitPart, Item, Player, Vec, Weapon, Zone } from '../game/types'
 import { COLORS, ORANGE, dispose, hunterModel, lootModel, scenery } from './models'
@@ -220,9 +220,13 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   }
 
   /** Where a hunter's hit lands: on the boss's near side. */
-  function impact(id: string): THREE.Vector3 {
+  function impact(id: string, part?: HitPart): THREE.Vector3 {
     const from = spot(id)?.at ?? { x: 0, z: 0 }
     const b = { x: boss.position.x, z: boss.position.z }
+    if (part === 'tail') {
+      const t = tailPoint({ pos: b, angle: boss.rotation.y }, from)
+      return new THREE.Vector3(t.x, 1.7, t.z)
+    }
     const p = ahead(b, angleTo(b, from), Math.min(1.7, dist(b, from)))
     return new THREE.Vector3(p.x, 1.4, p.z)
   }
@@ -246,7 +250,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   }
 
   function showHit(e: GameEvent & { e: 'hit' }) {
-    const at = impact(e.by)
+    const at = impact(e.by, e.part)
     const loot = e.weapon === 'whip' || e.weapon === 'shield' || e.weapon === 'lance'
     effects.sparks(at, e.resisted ? 0x8088a0 : SWING[e.weapon], loot ? 18 : e.strong ? 12 : 6, loot || e.strong ? 7 : 4.5, e.strong || loot ? 0.17 : 0.12)
     if (loot || e.weapon === 'hammer') {
@@ -352,8 +356,8 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     },
     /** Your own swing, from where you are on your screen. */
     mySwing: (id: string, weapon: Weapon, from: { at: Vec; aim: number }, now: number) => showSwing(id, weapon, now, from),
-    impactOnScreen(id: string): { x: number; y: number } | null {
-      const p = impact(id)
+    impactOnScreen(id: string, part?: HitPart): { x: number; y: number } | null {
+      const p = impact(id, part)
       return this.toScreen(p, 2)
     },
     /** Where to place a player's name tag, in page pixels. */
