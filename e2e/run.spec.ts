@@ -1,6 +1,6 @@
 import { type BrowserContext, type Page, expect, test } from 'playwright/test'
 
-const HATS = ['Wizard hat', 'Bucket', 'Traffic cone', 'Crown']
+const HATS = ['Knight helm', 'Samurai helm', 'Crustjaw helm', 'Ranger hood']
 
 async function openRoom(context: BrowserContext, players: number, query: string) {
   const errors: string[] = []
@@ -41,7 +41,7 @@ test('four tabs finish a run', async ({ context }) => {
   const { pages, link, errors } = await openRoom(context, 4, 'local&lag=150&fast')
   for (const [i, page] of pages.entries()) {
     await page.getByLabel('Name', { exact: true }).fill(`Hunter ${i}`)
-    while ((await page.locator('output').first().textContent()) !== HATS[i]) await page.getByLabel('Next hat').click()
+    while ((await page.locator('output').first().textContent()) !== HATS[i]) await page.getByLabel('Next head').click()
   }
   for (const page of pages) for (let i = 0; i < 4; i++) await expect(page.locator('.tags')).toContainText(`Hunter ${i}`)
   await expect(pages[0].getByText('4 of 4 hunters here')).toBeVisible()
