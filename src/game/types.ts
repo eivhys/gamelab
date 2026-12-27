@@ -4,7 +4,7 @@ export type DamageType = 'slash' | 'blunt' | 'pierce'
 export type Part = 'tail' | 'shell' | 'horn'
 export type HitPart = Part | 'weak' | 'body'
 export type ItemKind = 'whip' | 'shield' | 'lance' | 'charm'
-export type Starter = 'cleaver' | 'hammer' | 'pan' | 'lantern'
+export type Starter = 'greatsword' | 'hammer' | 'flail' | 'lantern'
 export type Weapon = Starter | 'whip' | 'shield' | 'lance'
 export type Look = { name: string; hat: number; outfit: number; weapon: number }
 export type Rng = () => number

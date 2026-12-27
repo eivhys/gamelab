@@ -48,8 +48,8 @@ test('hitting from inside a red zone recharges loot by the weapon swing time', (
   const lance = give(g, 'a', 'lance')
   hitBoss(g, 'a', 'lance', 'horn')
   warn(g)
-  expect(hitBoss(g, 'a', 'cleaver', 'horn')).toContainEqual({ e: 'risk', id: 'a', kind: 'greed', cut: 0.5 })
-  expect(g.players.a.cooldowns[lance]).toBe(5.5)
+  expect(hitBoss(g, 'a', 'greatsword', 'horn')).toContainEqual({ e: 'risk', id: 'a', kind: 'greed', cut: 1.2 })
+  expect(g.players.a.cooldowns[lance]).toBeCloseTo(4.8)
 })
 
 test('hitting from outside the zone, or with loot, recharges nothing', () => {
@@ -60,7 +60,7 @@ test('hitting from outside the zone, or with loot, recharges nothing', () => {
   warn(g)
   hitBoss(g, 'a', 'whip', 'horn')
   g.players.a.pos = { x: 0, z: -3 }
-  hitBoss(g, 'a', 'cleaver', 'tail')
+  hitBoss(g, 'a', 'greatsword', 'tail')
   expect(g.players.a.cooldowns[lance]).toBe(6)
 })
 
@@ -75,7 +75,7 @@ test('risk without loot is not announced, and swings never get faster', () => {
   const g = fight('a')
   give(g, 'a', 'charm')
   warn(g)
-  expect(hitBoss(g, 'a', 'cleaver', 'horn').some((e) => e.e === 'risk')).toBe(false)
+  expect(hitBoss(g, 'a', 'greatsword', 'horn').some((e) => e.e === 'risk')).toBe(false)
   expect(closeCall(g, 'a', 7)).toEqual([])
-  expect(g.players.a.cooldowns.cleaver).toBe(0.5)
+  expect(g.players.a.cooldowns.greatsword).toBe(1.2)
 })

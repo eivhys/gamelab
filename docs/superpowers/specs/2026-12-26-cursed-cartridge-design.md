@@ -87,11 +87,13 @@ Who decides what:
 
 - Everyone has the same health and speed, and picks a starting weapon in the lobby. WASD moves, the mouse aims, left-click attacks, Space dodges, and Q and E use loot abilities.
 
+Weapons look medieval, in the spirit of Monster Hunter: oversized steel, iron, wood, and bone.
+
 | Starting weapon | Role | Behavior |
 |---|---|---|
-| Cleaver | Cut damage | Fast. Double damage to the tail |
+| Greatsword | Cut damage | The slowest and hardest hitter, with the longest reach. Double damage to the tail |
 | Hammer | Blunt damage | Slow and heavy. Double damage to the horn and shell |
-| Frying pan | Tank | Lower damage, four times the attention |
+| Flail | Tank | Lower damage, four times the attention |
 | Lantern | Healer and buffer | Weak hits heal everyone nearby, including its holder, and give teammates 15% more damage for 4 seconds |
 
 - Double damage applies to the part's health, not the boss's health. Loot follows the same rule: slash breaks tails, blunt breaks horns and shells.

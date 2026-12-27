@@ -89,12 +89,42 @@ function clothes(kind: number, m: (c: number) => Mat, color: number): THREE.Obje
 function weaponModel(kind: Starter, m: (c: number, glow?: number) => Mat): THREE.Object3D[] {
   const wood = m(0x7a5238)
   switch (kind) {
-    case 'cleaver':
-      return [limb([0, -0.08, 0], [0, 0.2, 0], 0.05, 0.05, wood), box([0, 0.5, 0.1], [0.06, 0.6, 0.34], m(0xc4d0dc)), box([0, 0.5, 0.28], [0.03, 0.6, 0.06], m(0xffffff))]
+    case 'greatsword': {
+      const steel = m(0xc4d0e0, 0x2c3850)
+      const iron = m(0x5a6072)
+      // Four-sided cones, flattened into blades.
+      const flat = (mesh: THREE.Mesh) => {
+        mesh.scale.x = 0.35
+        return mesh
+      }
+      const sword = group(
+        '',
+        ball([0, -0.34, 0], 0.08, iron, 5),
+        limb([0, -0.3, 0], [0, 0.14, 0], 0.045, 0.045, wood),
+        limb([0, 0.17, -0.34], [0, 0.17, 0.34], 0.06, 0.06, iron, 5),
+        flat(limb([0, 0.17, 0], [0, 1.4, 0], 0.2, 0.26, steel, 4)),
+        flat(limb([0, 1.4, 0], [0, 1.8, 0], 0.26, 0.01, steel, 4)),
+        box([0, 0.72, 0], [0.12, 1, 0.09], iron),
+      )
+      // Rests against the shoulder.
+      sword.rotation.set(-0.35, 0.5, 0)
+      sword.scale.setScalar(1.25)
+      return [sword]
+    }
     case 'hammer':
       return [limb([0, -0.2, 0], [0, 0.75, 0], 0.05, 0.05, wood), limb([0, 0.75, -0.3], [0, 0.75, 0.32], 0.22, 0.22, m(0x7c8696), 7), limb([0, 0.75, 0.22], [0, 0.75, 0.36], 0.25, 0.25, m(0xa9b4c2), 7)]
-    case 'pan':
-      return [limb([0, -0.1, 0], [0, 0.35, 0], 0.045, 0.045, m(DARK)), limb([0, 0.62, -0.04], [0, 0.62, 0.05], 0.3, 0.33, m(0x4c5262), 9), limb([0, 0.62, 0.05], [0, 0.62, 0.06], 0.26, 0.26, m(0x8a92a4), 9)]
+    case 'flail': {
+      const iron = m(0x6c7488)
+      const at: P = [0, 0.3, 0.5]
+      const spikes: P[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]
+      return [
+        limb([0, -0.25, 0], [0, 0.62, 0], 0.05, 0.05, wood),
+        limb([0, 0.55, 0], [0, 0.68, 0], 0.075, 0.075, iron),
+        ...([[0.68, 0.1], [0.64, 0.23], [0.55, 0.36]] as const).map(([y, z]) => ball([0, y, z], [0.035, 0.06, 0.075], iron, 5)),
+        ball(at, 0.2, iron),
+        ...spikes.map(([x, y, z]) => limb([x * 0.15, at[1] + y * 0.15, at[2] + z * 0.15], [x * 0.36, at[1] + y * 0.36, at[2] + z * 0.36], 0.075, 0.01, m(BONE), 4)),
+      ]
+    }
     case 'lantern':
       return [limb([0, -0.3, 0], [0, 0.75, 0], 0.04, 0.04, wood), limb([0, 0.73, 0], [0, 0.73, 0.32], 0.03, 0.03, wood), box([0, 0.48, 0.32], [0.2, 0.26, 0.2], m(0xfff0a0, 0xc09030)), limb([0, 0.62, 0.32], [0, 0.72, 0.32], 0.17, 0.03, m(DARK), 4), box([0, 0.33, 0.32], [0.24, 0.05, 0.24], m(DARK))]
   }

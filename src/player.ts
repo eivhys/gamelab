@@ -7,7 +7,7 @@ import type { Session } from './net/session'
 export type Input = { x: number; z: number; aim: Vec; attack: boolean; dodge: boolean; q: boolean; e: boolean }
 
 /** Half-angle in front of the player that each weapon covers. */
-const SPREAD = { cleaver: 1.2, hammer: 1.2, pan: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8 }
+const SPREAD = { greatsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8 }
 
 /** Your own hunter: moves instantly on your screen and decides whether attacks hit you. */
 export function createLocalPlayer(session: Session) {
@@ -125,7 +125,7 @@ export function createLocalPlayer(session: Session) {
 
       if (dash) {
         me.pos = ahead(me.pos, dash.angle, dash.speed * dt)
-        if (dash.lance && !dash.hit && dist(me.pos, boss.pos) <= CFG.weapons.cleaver.reach) {
+        if (dash.lance && !dash.hit && dist(me.pos, boss.pos) <= CFG.weapons.hammer.reach) {
           dash.hit = true
           strike('lance')
         }

@@ -22,9 +22,9 @@ Pick a starting weapon in the lobby:
 
 | Weapon | Good for |
 |---|---|
-| Cleaver | Breaking the tail |
+| Greatsword | Breaking the tail |
 | Hammer | Breaking the horn and shell |
-| Frying pan | Keeping the boss's attention on you |
+| Flail | Keeping the boss's attention on you |
 | Lantern | Healing everyone nearby and strengthening teammates |
 
 A yellow marker shows who the boss is after.
