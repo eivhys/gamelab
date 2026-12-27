@@ -51,6 +51,15 @@ export function dispose(o: THREE.Object3D): void {
   })
 }
 
+const sides = (f: (s: number) => THREE.Object3D[]) => [-1, 1].flatMap(f)
+const STEEL = 0xa9b6c6
+const BRASS = 0xb08a3c
+const LACQUER = 0x33304a
+const PLATE = 0x7a6496
+const HIDE = 0x5e7f5a
+const LEATHER = 0x6a4a38
+const FUR = 0x6e5a4c
+
 function hat(kind: number, m: (c: number, glow?: number) => Mat, color: number): THREE.Object3D[] {
   switch (kind) {
     case 1: // Wizard hat
@@ -66,12 +75,75 @@ function hat(kind: number, m: (c: number, glow?: number) => Mat, color: number):
         const a = (i / 5) * Math.PI * 2
         return limb([Math.sin(a) * 0.24, 1.15, Math.cos(a) * 0.24], [Math.sin(a) * 0.29, 1.36, Math.cos(a) * 0.29], 0.075, 0.01, m(0xe8c040, 0x503800), 4)
       })]
+    case 6: { // Knight helm
+      const steel = m(STEEL)
+      const plume = m(color)
+      return [
+        limb([0, 0.7, 0], [0, 1.08, 0], 0.27, 0.275, steel, 8),
+        limb([0, 1.08, 0], [0, 1.22, 0], 0.275, 0.12, steel, 8),
+        box([0, 0.93, 0.25], [0.34, 0.05, 0.06], m(DARK)),
+        box([0, 0.9, 0.262], [0.045, 0.36, 0.05], m(BRASS)),
+        ...[[1.26, 0.08, 0.1], [1.34, -0.08, 0.14], [1.26, -0.25, 0.14], [1.08, -0.36, 0.11]].map(([y, z, r]) => ball([0, y, z], [r * 0.6, r, r], plume, 6)),
+      ]
+    }
+    case 7: { // Samurai helm
+      const plate = m(LACQUER)
+      const brass = m(0xd8b04c, 0x302000)
+      return [
+        ball([0, 1.04, -0.03], [0.29, 0.22, 0.3], plate, 8),
+        limb([0, 0.86, -0.1], [0, 1.02, -0.05], 0.44, 0.3, m(color), 9),
+        limb([0, 0.82, -0.12], [0, 0.88, -0.1], 0.47, 0.44, plate, 9),
+        ball([0, 1.1, 0.25], 0.06, brass, 6),
+        ...sides((s) => [limb([s * 0.03, 1.1, 0.26], [s * 0.24, 1.28, 0.27], 0.05, 0.045, brass, 4), limb([s * 0.24, 1.28, 0.27], [s * 0.27, 1.58, 0.25], 0.045, 0.005, brass, 4)]),
+        // The scowling half mask.
+        box([0, 0.78, 0.2], [0.22, 0.1, 0.08], plate),
+      ]
+    }
+    case 8: { // Crustjaw helm
+      const plate = m(PLATE)
+      const bone = m(BONE)
+      return [
+        ball([0, 1.04, -0.03], [0.31, 0.25, 0.32], plate, 8),
+        ball([0, 1.0, 0.2], [0.25, 0.09, 0.16], m(HIDE), 7),
+        ...[-0.15, -0.05, 0.05, 0.15].map((x) => limb([x, 0.97, 0.31 - Math.abs(x) * 0.3], [x, 0.83, 0.33 - Math.abs(x) * 0.3], 0.035, 0.005, bone, 4)),
+        ...sides((s) => [limb([s * 0.22, 1.1, 0.02], [s * 0.5, 1.2, 0.06], 0.09, 0.07, bone, 5), limb([s * 0.5, 1.19, 0.06], [s * 0.56, 1.56, 0.2], 0.07, 0.005, bone, 5)]),
+        ...[0.1, -0.12, -0.3].map((z, i) => limb([0, 1.26 - i * i * 0.05, z], [0, 1.45 - i * i * 0.09, z - 0.08 - i * 0.05], 0.06, 0.005, bone, 4)),
+        ball([0, 0.86, -0.22], [0.24, 0.16, 0.12], m(color)),
+      ]
+    }
+    case 9: { // Bone helm
+      const bone = m(BONE)
+      const dark = m(DARK)
+      return [
+        ball([0, 1.06, 0], [0.28, 0.22, 0.29], bone, 8),
+        limb([0, 1.06, 0.12], [0, 0.98, 0.46], 0.17, 0.09, bone, 5),
+        ...sides((s) => [
+          ball([s * 0.15, 1.09, 0.23], [0.07, 0.065, 0.05], dark, 5),
+          ball([s * 0.04, 0.99, 0.53], [0.025, 0.025, 0.03], dark, 4),
+          limb([s * 0.1, 0.96, 0.32], [s * 0.1, 0.8, 0.35], 0.035, 0.005, bone, 4),
+          limb([s * 0.18, 1.2, -0.05], [s * 0.36, 1.48, -0.16], 0.05, 0.04, m(FUR), 5),
+          limb([s * 0.36, 1.48, -0.16], [s * 0.32, 1.78, -0.08], 0.04, 0.005, m(FUR), 5),
+          limb([s * 0.36, 1.48, -0.16], [s * 0.58, 1.62, -0.12], 0.035, 0.005, m(FUR), 5),
+        ]),
+        ball([0, 0.88, -0.16], [0.28, 0.2, 0.18], m(color)),
+      ]
+    }
+    case 10: { // Ranger hood
+      const cloth = m(color)
+      return [
+        ball([0, 0.98, -0.05], [0.31, 0.29, 0.29], cloth, 8),
+        limb([0, 1.12, -0.1], [0, 1.2, -0.48], 0.2, 0.02, cloth, 6),
+        limb([0, 1.16, 0.02], [0, 1.05, 0.3], 0.18, 0.1, cloth, 5),
+        box([0, 0.77, 0.19], [0.26, 0.13, 0.09], m(DARK)),
+        limb([0.24, 1.08, -0.05], [0.4, 1.42, -0.3], 0.03, 0.05, m(BONE), 4),
+      ]
+    }
     default:
       return [ball([0, 1.13, -0.12], [0.1, 0.1, 0.16], m(color))]
   }
 }
 
-function clothes(kind: number, m: (c: number) => Mat, color: number): THREE.Object3D[] {
+function clothes(kind: number, m: (c: number, glow?: number) => Mat, color: number): THREE.Object3D[] {
   const legs = (c: number) => [-1, 1].map((s) => limb([s * 0.12, 0.04, 0], [s * 0.11, 0.34, 0], 0.1, 0.1, m(c)))
   switch (kind) {
     case 1: // Robe
@@ -80,6 +152,101 @@ function clothes(kind: number, m: (c: number) => Mat, color: number): THREE.Obje
       return [...legs(color), limb([0, 0.3, 0], [0, 0.52, 0], 0.26, 0.25, m(color), 8), limb([0, 0.5, 0], [0, 0.7, 0], 0.24, 0.16, m(0xd8d0b8), 8), ...[-1, 1].map((s) => limb([s * 0.13, 0.48, 0.23], [s * 0.1, 0.71, 0.12], 0.045, 0.04, m(color), 4))]
     case 3: // Barrel
       return [...legs(DARK), limb([0, 0.22, 0], [0, 0.45, 0], 0.28, 0.35, m(color), 9), limb([0, 0.45, 0], [0, 0.7, 0], 0.35, 0.28, m(color), 9), ...[0.27, 0.6].map((y) => limb([0, y, 0], [0, y + 0.06, 0], 0.345, 0.345, m(0x4a3a3a), 9))]
+    case 4: { // Knight armor
+      const steel = m(STEEL)
+      const cloth = m(color)
+      const brass = m(BRASS)
+      const cape = limb([0, 0.08, -0.36], [0, 0.68, -0.2], 0.36, 0.2, cloth, 4)
+      cape.scale.z = 0.18
+      return [
+        ...sides((s) => [limb([s * 0.13, 0.03, 0.01], [s * 0.12, 0.34, 0], 0.115, 0.105, steel), ball([s * 0.13, 0.05, 0.08], [0.1, 0.06, 0.15], steel, 5)]),
+        limb([0, 0.28, 0], [0, 0.48, 0], 0.31, 0.24, steel, 8),
+        ball([0, 0.57, 0], [0.28, 0.2, 0.24], steel, 8),
+        box([0, 0.3, 0.24], [0.26, 0.36, 0.07], cloth),
+        box([0, 0.57, 0.22], [0.09, 0.2, 0.06], cloth),
+        limb([0, 0.43, 0], [0, 0.48, 0], 0.28, 0.27, brass, 8),
+        ...sides((s) => [ball([s * 0.33, 0.67, 0], [0.18, 0.14, 0.18], steel, 7), ball([s * 0.35, 0.6, 0], [0.19, 0.05, 0.19], brass, 7), limb([s * 0.32, 0.54, 0.1], [s * 0.39, 0.47, 0.19], 0.085, 0.095, steel)]),
+        cape,
+      ]
+    }
+    case 5: { // Samurai armor
+      const cloth = m(color)
+      const plate = m(LACQUER)
+      const brass = m(0xd8b04c, 0x302000)
+      return [
+        // Wide trousers, then layered plates.
+        ...sides((s) => [limb([s * 0.16, 0.04, 0], [s * 0.12, 0.36, 0], 0.17, 0.13, cloth), ball([s * 0.16, 0.04, 0.07], [0.09, 0.05, 0.14], plate, 5)]),
+        ...[0, 1, 2].map((i) => limb([0, 0.24 + i * 0.07, 0], [0, 0.31 + i * 0.07, 0], 0.39 - i * 0.05, 0.35 - i * 0.05, i % 2 ? cloth : plate, 8)),
+        limb([0, 0.45, 0], [0, 0.7, 0], 0.27, 0.23, plate, 8),
+        ...[0.51, 0.6].map((y) => limb([0, y, 0], [0, y + 0.03, 0], 0.275, 0.27, cloth, 8)),
+        ball([0, 0.56, 0.26], [0.06, 0.06, 0.03], brass, 6),
+        ...sides((s) => [0, 1, 2].map((i) => {
+          const board = box([s * (0.34 + i * 0.045), 0.7 - i * 0.09, 0.02], [0.08, 0.1, 0.34], i % 2 ? cloth : plate)
+          board.rotation.z = s * 0.5
+          return board
+        })),
+        ...sides((s) => [limb([s * 0.33, 0.53, 0.12], [s * 0.38, 0.48, 0.18], 0.085, 0.09, plate)]),
+      ]
+    }
+    case 6: { // Crustjaw armor
+      const hide = m(HIDE)
+      const plate = m(PLATE)
+      const bone = m(BONE)
+      const cloth = m(color)
+      return [
+        ...sides((s) => [limb([s * 0.13, 0.04, 0], [s * 0.12, 0.34, 0], 0.13, 0.11, hide), ...[-0.05, 0.05].map((x) => limb([s * 0.13 + x, 0.05, 0.1], [s * 0.13 + x, 0.03, 0.24], 0.035, 0.005, bone, 4))]),
+        limb([0, 0.26, 0], [0, 0.7, 0], 0.3, 0.2, hide, 7),
+        ball([0, 0.56, 0.06], [0.26, 0.17, 0.22], plate, 7),
+        ball([0, 0.52, -0.16], [0.3, 0.26, 0.2], plate, 7),
+        ...[0.64, 0.46].map((y) => limb([0, y, -0.3], [0, y + 0.1, -0.52], 0.08, 0.005, bone, 5)),
+        box([0, 0.27, 0.27], [0.22, 0.26, 0.05], cloth),
+        limb([0, 0.37, 0], [0, 0.44, 0], 0.3, 0.285, cloth, 8),
+        ...sides((s) => [
+          ball([s * 0.35, 0.68, 0], [0.21, 0.16, 0.21], plate, 7),
+          limb([s * 0.4, 0.76, 0], [s * 0.6, 1.0, -0.02], 0.08, 0.005, bone, 5),
+          limb([s * 0.44, 0.68, 0.08], [s * 0.66, 0.76, 0.12], 0.06, 0.005, bone, 5),
+          limb([s * 0.32, 0.54, 0.1], [s * 0.38, 0.48, 0.18], 0.09, 0.095, hide),
+        ]),
+      ]
+    }
+    case 7: { // Bone armor
+      const cloth = m(color)
+      const bone = m(BONE)
+      const fur = m(FUR)
+      return [
+        ...sides((s) => [limb([s * 0.13, 0.04, 0], [s * 0.12, 0.34, 0], 0.11, 0.1, m(LEATHER)), limb([s * 0.13, 0.05, 0], [s * 0.13, 0.17, 0], 0.15, 0.14, fur, 7), ball([s * 0.13, 0.25, 0.09], [0.07, 0.07, 0.05], bone, 5)]),
+        limb([0, 0.24, 0], [0, 0.7, 0], 0.31, 0.19, cloth, 7),
+        box([0, 0.55, 0.235], [0.045, 0.24, 0.04], bone),
+        ...sides((s) => [0.62, 0.54, 0.46].map((y, i) => limb([s * 0.02, y, 0.245 + i * 0.012], [s * 0.21, y - 0.03, 0.14 + i * 0.015], 0.024, 0.016, bone, 4))),
+        // A ruff of fur around the shoulders.
+        ...Array.from({ length: 9 }, (_, i) => {
+          const a = (i / 9) * Math.PI * 2 + Math.PI / 9
+          return ball([Math.sin(a) * 0.27, 0.7, Math.cos(a) * 0.2 - 0.03], [0.13, 0.1, 0.13], fur, 5)
+        }),
+        limb([0, 0.33, 0], [0, 0.38, 0], 0.3, 0.29, m(LEATHER), 8),
+        ball([0, 0.35, 0.28], [0.08, 0.08, 0.05], bone, 6),
+        ...sides((s) => [limb([s * 0.36, 0.76, -0.02], [s * 0.56, 0.92, -0.04], 0.06, 0.005, bone, 5)]),
+      ]
+    }
+    case 8: { // Ranger gear
+      const cloth = m(color)
+      const leather = m(LEATHER)
+      const strap = limb([-0.19, 0.68, 0.14], [0.22, 0.38, 0.26], 0.035, 0.035, leather, 4)
+      return [
+        ...sides((s) => [limb([s * 0.13, 0.03, 0], [s * 0.12, 0.3, 0], 0.115, 0.1, leather)]),
+        limb([0, 0.14, -0.02], [0, 0.44, 0], 0.38, 0.24, cloth, 7),
+        limb([0, 0.42, 0], [0, 0.7, 0], 0.25, 0.18, leather, 7),
+        limb([0, 0.4, 0], [0, 0.46, 0], 0.265, 0.26, m(DARK), 7),
+        box([0, 0.43, 0.25], [0.08, 0.08, 0.04], m(BRASS)),
+        strap,
+        // A short cape over the shoulders.
+        limb([0, 0.54, -0.04], [0, 0.76, -0.02], 0.4, 0.17, cloth, 8),
+        // A quiver, which leaves room for loot on the back.
+        limb([0.12, 0.42, -0.34], [0.26, 0.82, -0.32], 0.08, 0.09, leather, 6),
+        ...[-0.04, 0.02, 0.06].map((x, i) => limb([0.26 + x, 0.8, -0.32 + i * 0.03], [0.31 + x, 1.0, -0.32 + i * 0.03], 0.012, 0.035, m(BONE), 4)),
+        ...sides((s) => [limb([s * 0.31, 0.55, 0.09], [s * 0.38, 0.48, 0.18], 0.08, 0.085, leather)]),
+      ]
+    }
     default: // Tunic
       return [...legs(DARK), limb([0, 0.24, 0], [0, 0.7, 0], 0.3, 0.16, m(color), 7), limb([0, 0.38, 0], [0, 0.45, 0], 0.27, 0.26, m(DARK), 7)]
   }

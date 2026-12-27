@@ -75,7 +75,7 @@ Who decides what:
 
 ### Character customization
 
-- Pick a name, one of 6 hats (including none), and one of 4 outfits. Starting set: no hat, wizard hat, bucket, traffic cone, chef's hat, and crown; tunic, robe, overalls, and barrel.
+- Pick a name, one of 11 head pieces (including none), and one of 9 body pieces. Five are Monster Hunter-style armor sets that can be mixed: Knight, Samurai, Crustjaw (made from the boss), Bone, and Ranger. The rest are silly: no hat, wizard hat, bucket, traffic cone, chef's hat, and crown; tunic, robe, overalls, and barrel.
 - Everything is available from the start and is cosmetic only. Hats and outfits never change size, speed, or hit areas.
 - The outfit's main color is always the player's color, which the host assigns so that no two match.
 - Looks lock when the run starts, and can change again in the lobby after "Play again."

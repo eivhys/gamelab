@@ -2,10 +2,10 @@ import { CFG } from '../game/config'
 import type { Game, GameEvent, HitPart, Look, Phase, Vec, Weapon } from '../game/types'
 
 export const VERSION = 4
-export const HATS = ['None', 'Wizard hat', 'Bucket', 'Traffic cone', "Chef's hat", 'Crown']
+export const HATS = ['None', 'Wizard hat', 'Bucket', 'Traffic cone', "Chef's hat", 'Crown', 'Knight helm', 'Samurai helm', 'Crustjaw helm', 'Bone helm', 'Ranger hood']
 /** In the same order as STARTERS. */
 export const WEAPONS = ['Longsword', 'Hammer', 'Flail', 'Lantern']
-export const OUTFITS = ['Tunic', 'Robe', 'Overalls', 'Barrel']
+export const OUTFITS = ['Tunic', 'Robe', 'Overalls', 'Barrel', 'Knight armor', 'Samurai armor', 'Crustjaw armor', 'Bone armor', 'Ranger gear']
 
 export type GuestMsg =
   | { t: 'hello'; v: number; look: Look }

@@ -87,6 +87,12 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   const look = new THREE.Vector3(0, 0, 0)
   let snapped = ''
 
+  /** A hunter's place in the lobby, counted from the middle. */
+  function lineup(g: Game, p: Player) {
+    const all = Object.values(g.players)
+    return all.filter((o) => o.color < p.color).length - (all.length - 1) / 2
+  }
+
   function updateHunter(p: Player, g: Game, me: Me | null, now: number, dt: number) {
     const kinds = p.items.flatMap((i) => (g.items[i] ? [g.items[i].kind] : []))
     const key = JSON.stringify([p.look.hat, p.look.outfit, p.look.weapon, p.color, kinds, p.statue])
@@ -113,7 +119,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     }
     const m = h.model
     const lobby = g.phase === 'lobby'
-    const x = lobby ? (p.color - 1.5) * 1.3 : (me?.pos.x ?? p.pos.x)
+    const x = lobby ? lineup(g, p) * 1.6 : (me?.pos.x ?? p.pos.x)
     const z = me?.pos.z ?? p.pos.z
     const k = me || lobby ? 1 : ease(dt)
     const moved = Math.hypot(x - m.position.x, z - m.position.z)
@@ -274,12 +280,12 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
 
   function updateCamera(g: Game, focus: Vec | undefined, dt: number) {
     if (g.phase === 'lobby') {
-      // Fit all four hunters into the space to the right of the panels (see .lobby in style.css).
+      // Fit everyone who's here into the space to the right of the panels (see .lobby in style.css).
       const { clientWidth: w, clientHeight: h } = canvas
       const covered = w > 900 ? 440 : 0
       const view = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
       const z = focus?.z ?? 8
-      const away = Math.max(4.8, (4.8 * h) / (view * Math.max(1, w - covered)))
+      const away = Math.max(5, ((Object.keys(g.players).length * 1.6 + 0.2) * h) / (view * Math.max(1, w - covered)))
       const x = (-covered / 2) * ((view * away) / h)
       camera.position.set(x, 0.9 + away * 0.25, z + away)
       camera.lookAt(x, 0.9, z)

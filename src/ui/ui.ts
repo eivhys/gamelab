@@ -130,7 +130,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     return {
       el: h('main', { class: 'lobby' },
         h('h1', {}, 'Cursed Cartridge'),
-        h('section', { class: 'panel' }, h('h2', {}, 'Your hunter'), h('label', { class: 'row' }, h('span', {}, 'Name'), name), picker('Hat', hat, HATS, 'hat'), picker('Clothes', outfit, OUTFITS, 'outfit'), picker('Weapon', weapon, WEAPONS, 'weapon'), about),
+        h('section', { class: 'panel' }, h('h2', {}, 'Your hunter'), h('label', { class: 'row' }, h('span', {}, 'Name'), name), picker('Head', hat, HATS, 'hat'), picker('Body', outfit, OUTFITS, 'outfit'), picker('Weapon', weapon, WEAPONS, 'weapon'), about),
         h('section', { class: 'panel' }, h('h2', {}, 'Invite friends'), h('div', { class: 'row' }, link, copy), count, go),
       ),
       update(now) {

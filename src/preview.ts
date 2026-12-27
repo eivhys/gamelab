@@ -3,11 +3,14 @@ import { addItem } from './game/loot'
 import { addPlayer, newGame, startRun } from './game/sim'
 import { createScene } from './render/scene'
 
-/** Shows the art without a network: ?preview=lobby, lobby2, fight, effects, or rematch. */
+/** Shows the art without a network: ?preview=lobby, lobby2, lobby3, lobby4, fight, armor, effects, or rematch. */
 export function preview(canvas: HTMLCanvasElement, which: string) {
   const g = newGame()
   const looks = [[1, 0], [2, 1], [3, 2], [5, 3]]
   if (which === 'lobby2') looks.splice(0, 4, [0, 0], [4, 1], [5, 2], [1, 3])
+  if (which === 'lobby3') looks.splice(0, 4, [6, 4], [7, 5], [8, 6], [9, 7])
+  if (which === 'lobby4') looks.splice(0, 4, [10, 8], [7, 4], [9, 6], [6, 5])
+  if (which === 'armor') looks.splice(0, 4, [6, 4], [8, 6], [10, 8], [7, 5])
   looks.forEach(([hat, outfit], i) => addPlayer(g, `p${i}`, { name: `P${i}`, hat, outfit, weapon: i }))
   const scene = createScene(canvas, matchMedia('(prefers-reduced-motion: reduce)').matches)
   const now = () => performance.now() / 1000
@@ -22,7 +25,7 @@ export function preview(canvas: HTMLCanvasElement, which: string) {
     b.items = [addItem(g, 'lance', null), addItem(g, 'charm', null)]
     a.aim = 2.2
     d.aim = -1.9
-    c.statue = true
+    c.statue = which !== 'armor'
     c.reviveProgress = 1
     addItem(g, 'lance', { x: 5, z: 4 })
     g.boss.pos = { x: 0, z: -1.5 }
@@ -52,7 +55,7 @@ export function preview(canvas: HTMLCanvasElement, which: string) {
       setInterval(cast, 700)
     }
     const show = () => {
-      if (which === 'effects') return
+      if (which === 'effects' || which === 'armor') return
       const start = now()
       scene.event({ e: 'attack', attack: { id: 1, kind: 'slam', windup: 4, damage: 1, zone: { shape: 'circle', at: { x: 2.8, z: 1.5 }, r: 2.5 } } }, start)
       scene.event({ e: 'attack', attack: { id: 2, kind: 'sweep', windup: 4, damage: 1, zone: { shape: 'arc', at: g.boss.pos, angle: g.boss.angle + Math.PI, half: Math.PI / 3, r: 5 } } }, start)
