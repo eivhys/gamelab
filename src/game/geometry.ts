@@ -31,7 +31,8 @@ export function partAt(boss: Boss, from: Vec, rematch: boolean): HitPart {
   const a = turn(angleTo(boss.pos, from), boss.angle)
   if (rematch && boss.weakHp > 0 && a < -Math.PI / 4 && a > (-3 * Math.PI) / 4) return 'weak'
   const part = Math.abs(a) <= Math.PI / 4 ? 'horn' : Math.abs(a) >= (3 * Math.PI) / 4 ? 'tail' : 'shell'
-  return boss.parts[part] > 0 ? part : 'body'
+  // A severed tail is gone. A broken horn or shell still leaves a spot to hit.
+  return part === 'tail' && boss.parts.tail <= 0 ? 'body' : part
 }
 
 /** The point on the tail closest to `from`. */

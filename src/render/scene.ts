@@ -18,6 +18,7 @@ type Debris = { model: THREE.Object3D; v: THREE.Vector3; spin: number; until: nu
 const RED = 0xff2a1c
 const HEAL = 0x7dffb0
 const RISK = 0x7fe8ff
+const FLESH = 0xff70c4
 const WARM = 0xffd890
 /** Effect colors avoid red and orange, which mean "move" and "break this part". */
 const SWING: Record<Weapon, number> = {
@@ -258,7 +259,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   function showHit(e: GameEvent & { e: 'hit' }) {
     const at = impact(e.by, e.part)
     const loot = e.weapon === 'whip' || e.weapon === 'shield' || e.weapon === 'lance'
-    effects.sparks(at, e.resisted ? 0x8088a0 : SWING[e.weapon], loot ? 18 : e.strong ? 12 : 6, loot || e.strong ? 7 : 4.5, e.strong || loot ? 0.17 : 0.12)
+    effects.sparks(at, e.resisted || e.wound === 'tough' ? 0x8088a0 : e.wound ? FLESH : SWING[e.weapon], loot ? 18 : e.strong ? 12 : 6, loot || e.strong ? 7 : 4.5, e.strong || loot ? 0.17 : 0.12)
     if (loot || e.weapon === 'hammer') {
       effects.ring({ x: at.x, z: at.z }, SWING[e.weapon], 0.3, loot ? 2.2 : 1.3, 0.35, 1.2)
       if (!reducedMotion) shake = Math.max(shake, loot ? 0.18 : 0.08)
@@ -336,6 +337,16 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
         const z = zoneModel(e.attack.zone)
         scene.add(z.group)
         warnings.push({ attack: e.attack, start: now, ...z })
+      } else if (e.e === 'topple') {
+        warnings.forEach((w) => dispose(w.group))
+        warnings = []
+      } else if (e.e === 'wound') {
+        const at = impact(e.by, e.part)
+        const burst = e.state === 'burst'
+        effects.sparks(at, FLESH, burst ? 46 : 22, burst ? 11 : 7, burst ? 0.26 : 0.18)
+        effects.ring({ x: at.x, z: at.z }, FLESH, 0.3, burst ? 4.2 : 2, burst ? 0.55 : 0.4, 1.3)
+        if (burst) effects.ring({ x: at.x, z: at.z }, 0xffffff, 0.3, 2.8, 0.4, 1.5, 0.07)
+        if (!reducedMotion) shake = Math.max(shake, burst ? 0.4 : 0.15)
       } else if (e.e === 'break') breakOff(e.part)
       else if (e.e === 'swing') showSwing(e.by, e.weapon, now)
       else if (e.e === 'hit') showHit(e)

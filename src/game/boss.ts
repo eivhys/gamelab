@@ -2,8 +2,6 @@ import { CFG } from './config'
 import { ahead, angleTo, dist, inZone, turn } from './geometry'
 import type { Attack, AttackKind, Game, GameEvent, Player, Rng, Zone } from './types'
 
-const TURN_SPEED = 2.2
-
 function chooseTarget(g: Game): Player | undefined {
   const b = g.boss
   const up = Object.values(g.players).filter((p) => !p.statue)
@@ -45,6 +43,7 @@ function begin(g: Game, kind: AttackKind, zone: Zone, windup: number): GameEvent
 
 export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
   const b = g.boss
+  if (g.time < b.toppledUntil) return []
   const done = b.attack
   if (done) {
     if (g.time < b.attackEnds) return []
@@ -63,7 +62,7 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
     return [begin(g, kind, zone, CFG.attacks[kind].windup)]
   }
   const t = turn(angleTo(b.pos, target.pos), b.angle)
-  b.angle = turn(b.angle + Math.sign(t) * Math.min(Math.abs(t), TURN_SPEED * dt), 0)
+  b.angle = turn(b.angle + Math.sign(t) * Math.min(Math.abs(t), CFG.bossTurn * dt), 0)
   if (dist(b.pos, target.pos) > CFG.bossStop) b.pos = ahead(b.pos, angleTo(b.pos, target.pos), CFG.bossWalk * dt)
   return []
 }

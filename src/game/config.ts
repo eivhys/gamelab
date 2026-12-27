@@ -16,8 +16,23 @@ export const CFG = {
   bossHp: [1800, 3400, 5000, 6600],
   partHp: [300, 500, 700, 850],
   weakHp: 150,
+  wound: {
+    // Damage to tear one, indexed by player count - 1.
+    tear: [120, 220, 320, 400],
+    open: 12,
+    bonus: 1.6,
+    /** Loot closes the wound for this much more damage, and topples the boss. */
+    burst: 2.5,
+    tough: 12,
+    toughness: 0.7,
+    topple: 3,
+    /** Seconds after getting up before it can fall again. */
+    steady: 8,
+  },
   rematchHp: 1.5,
   bossWalk: 2,
+  /** Radians per second. Slow enough that you can run around it. */
+  bossTurn: 1.1,
   bossStop: 2.6,
   weapons: {
     longsword: { damage: 10, cooldown: 0.5, reach: 3.6, threat: 1 },

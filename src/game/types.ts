@@ -52,6 +52,12 @@ export type Boss = {
   hp: number
   maxHp: number
   parts: Record<Part, number>
+  /** Focused damage tears a spot open. It's open until one time, then tough until another. */
+  wounds: Record<Part, { tear: number; openUntil: number; toughUntil: number }>
+  /** Damage it takes to tear a wound. */
+  tearAt: number
+  toppledUntil: number
+  toppleReadyAt: number
   weakHp: number
   weakBackAt: number
   resist: DamageType | null
@@ -83,7 +89,10 @@ export type GameEvent =
   | { e: 'break'; part: HitPart }
   | { e: 'swing'; by: string; weapon: Weapon }
   /** `strong` means the weapon's type suits the part, which takes double damage. */
-  | { e: 'hit'; by: string; weapon: Weapon; part: HitPart; amount: number; resisted: boolean; strong: boolean }
+  | { e: 'hit'; by: string; weapon: Weapon; part: HitPart; amount: number; resisted: boolean; strong: boolean; wound: 'open' | 'tough' | 'burst' | null }
+  | { e: 'wound'; by: string; part: Part; state: 'open' | 'burst' }
+  /** The boss falls over, which calls off its attack. */
+  | { e: 'topple' }
   | { e: 'heal'; by: string; weapon: 'lantern' | 'charm'; ids: string[] }
   /** A risk that took `cut` seconds off this player's item cooldowns. */
   | { e: 'risk'; id: string; kind: 'dodge' | 'greed'; cut: number }

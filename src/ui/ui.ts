@@ -147,7 +147,8 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     const parts = (['tail', 'shell', 'horn'] as const).map((key) => {
       const b = bar('part')
       const label = h('span', {}, PART_NAMES[key])
-      return { key, b, label, el: h('li', {}, label, b.el) }
+      const tear = bar('tear')
+      return { key, b, tear, label, el: h('li', {}, label, b.el, tear.el) }
     })
     const team = h('ul', { class: 'team' })
     const rows = new Map<string, { el: HTMLElement; name: HTMLElement; note: HTMLElement; b: ReturnType<typeof bar> }>()
@@ -164,6 +165,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       notice, team, h('div', { class: 'bottom' }, help, h('div', { class: 'slots' }, ...slots.map((s) => s.el))))
     let began = -1
     let armed = -1
+    let wounded: { part: Part; at: number } | null = null
     return {
       el,
       update({ game: g, myId, me, now }) {
@@ -177,7 +179,16 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
         const max = full[CFG.bossHp.findIndex((p) => Math.abs(p * (g.phase === 'rematch' ? CFG.rematchHp : 1) - b.maxHp) < 1)] ?? 1
         for (const p of parts) {
           p.b.set(b.parts[p.key] / max)
-          text(p.label, b.parts[p.key] > 0 ? PART_NAMES[p.key] : `${PART_NAMES[p.key]} broken`)
+          const spot = b.wounds[p.key]
+          const gone = p.key === 'tail' && b.parts.tail <= 0
+          const open = !gone && g.time < spot.openUntil
+          const tough = !gone && !open && g.time < spot.toughUntil
+          text(p.label, `${PART_NAMES[p.key]}${gone ? ' cut off' : open ? ' wounded' : tough ? ' tough' : b.parts[p.key] > 0 ? '' : ' broken'}`)
+          // Fills up until the spot tears open, then counts down until it closes.
+          p.tear.set(gone || tough ? 0 : open ? (spot.openUntil - g.time) / CFG.wound.open : spot.tear / b.tearAt)
+          p.el.classList.toggle('open', open)
+          p.el.classList.toggle('tough', tough)
+          if (open && !wounded) wounded = { part: p.key, at: now }
         }
         for (const [id, r] of rows) if (!g.players[id]) r.el.remove(), rows.delete(id)
         for (const p of Object.values(g.players)) {
@@ -211,7 +222,11 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
         if (early) help.hidden = true
         text(notice, self?.statue
           ? self.autoRevive ? "You're a statue. The curse lets go of you once." : "You're a statue. A teammate can stand next to you to revive you."
-          : early ? `It learned from you. It resists ${b.resist}. Hit the orange growth on its side to break that.` : '')
+          : early ? `It learned from you. It resists ${b.resist}. Hit the orange growth on its side to break that.`
+          : g.time < b.toppledUntil ? "It's down! Hit it with everything!"
+          : wounded && now - wounded.at < 7 ? `${PART_NAMES[wounded.part]} wounded! Hits there do 60% more damage. Use loot on it (Q or E) to knock the boss over.` : '')
+        // One message at a time.
+        if (notice.textContent) help.hidden = true
       },
     }
   }

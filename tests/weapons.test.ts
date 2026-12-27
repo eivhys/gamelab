@@ -120,5 +120,5 @@ test('lantern never heals past full health or strengthens itself', () => {
 
 test('hits say who struck, with what, and whether it was the right tool', () => {
   const g = armed(HAMMER)
-  expect(hitBoss(g, 'a', 'hammer', 'horn')[0]).toEqual({ e: 'hit', by: 'a', weapon: 'hammer', part: 'horn', amount: 20, resisted: false, strong: true })
+  expect(hitBoss(g, 'a', 'hammer', 'horn')[0]).toEqual({ e: 'hit', by: 'a', weapon: 'hammer', part: 'horn', amount: 20, resisted: false, strong: true, wound: null })
 })

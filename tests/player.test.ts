@@ -251,3 +251,12 @@ test('swings and lance dashes hit the tail from beside it', () => {
   run(0.35, { q: true, aim: { x: 0, z: -4.2 } })
   expect(sent[1]).toEqual({ t: 'hit', weapon: 'lance', part: 'tail' })
 })
+
+test('a topple calls off attacks that have not landed yet', () => {
+  const { p, run, now } = player()
+  p.onAttack(slamAt(0, 8), now())
+  run(1)
+  p.onTopple()
+  run(1)
+  expect(sent).toEqual([])
+})

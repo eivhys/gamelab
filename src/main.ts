@@ -76,7 +76,7 @@ async function play() {
       if (e.e === 'swing' && e.by === session.myId) continue
       scene.event(e, now)
       if (e.e === 'hit') {
-        const kind = e.resisted ? 'resisted' : e.strong ? 'strong' : ''
+        const kind = e.wound === 'burst' ? 'burst' : e.resisted || e.wound === 'tough' ? 'resisted' : e.wound ? 'wound' : e.strong ? 'strong' : ''
         ui.pop(String(Math.round(e.amount * (e.strong ? CFG.partBonus : 1))), scene.impactOnScreen(e.by, e.part), kind)
       }
       if (e.e === 'heal') {
@@ -91,6 +91,11 @@ async function play() {
       const sound = e.e === 'hit' && e.strong ? 'heavy' : sounds[e.e]
       if (sound) audio.play(sound)
       if (e.e === 'attack') me.onAttack(e.attack, now)
+      if (e.e === 'topple') me.onTopple()
+      if (e.e === 'wound') {
+        audio.play(e.state === 'burst' ? 'burst' : 'tear')
+        if (e.state === 'open') ui.pop('Wound!', scene.impactOnScreen(e.by, e.part), 'burst')
+      }
     }
   })
 

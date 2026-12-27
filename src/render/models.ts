@@ -384,6 +384,16 @@ export function bossModel(fx: Pick<RetroOptions, 'glitch' | 'flash' | 'dissolve'
   const mace = part(0x6d5a86)
   const maceSpike = part(BONE)
   // Nested segments, so each bend carries through to the tip.
+  // Torn-open wounds: three claw marks on each spot, hidden until they're torn.
+  const flesh = m(0xff8fd0, 0xff50b0, 1.1)
+  const gash = (name: string, ...marks: [P, P][]) => {
+    const g = group(name, ...marks.map(([at, size]) => ball(at, size, flesh, 5)))
+    g.visible = false
+    return g
+  }
+  const shellGash = gash('gash-shell', ...[-1, 1].flatMap((s) => [[0.5, 2.66], [0.8, 2.54], [1.08, 2.36]].map(([x, y]): [P, P] => [[s * x, y, -0.2 + x * 0.2], [0.1, 0.1, 0.62]])))
+  const hornGash = gash('gash-horn', ...[-0.28, 0, 0.28].map((x): [P, P] => [[x, 2.0 - Math.abs(x) * 0.25, 1.85 + Math.abs(x) * 0.4], [0.085, 0.1, 0.46]]))
+
   const tail = group('tail')
   tail.position.set(0, 1.05, -1.35)
   let end: THREE.Object3D = tail
@@ -392,6 +402,7 @@ export function bossModel(fx: Pick<RetroOptions, 'glitch' | 'flash' | 'dissolve'
     const to: P = [Math.sin(i * 0.32) * 0.5, i * i * 0.045 - 0.05, -0.4 - i * 0.36]
     const step: P = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
     const segment = group(`tail${i}`, limb([0, 0, 0], step, 0.52 - i * 0.05, 0.47 - i * 0.05, tailSkin), ball(step, 0.45 - i * 0.05, tailSkin, 6))
+    if (i > 0 && i < 5) segment.add(gash(`gash-tail${i}`, [[0, step[1] / 2 + 0.44 - i * 0.045, step[2] / 2], [0.3 - i * 0.03, 0.12, 0.09]]))
     end.add(segment)
     const next = group('')
     next.position.set(...step)
@@ -424,9 +435,9 @@ export function bossModel(fx: Pick<RetroOptions, 'glitch' | 'flash' | 'dissolve'
   extra.rotation.z = 0.7
   weak.visible = extra.visible = false
 
-  const head = joint('head', [0, 1.4, 1.2], ball([0, 1.45, 1.85], [0.72, 0.58, 0.78], skin), ball([0, 1.25, 2.05], [0.55, 0.16, 0.7], dark), eyes, snout, ...upper, jaw, horn)
+  const head = joint('head', [0, 1.4, 1.2], ball([0, 1.45, 1.85], [0.72, 0.58, 0.78], skin), ball([0, 1.25, 2.05], [0.55, 0.16, 0.7], dark), eyes, snout, ...upper, jaw, horn, hornGash)
   // Everything except the hind legs hangs from the hips, so it can rear up.
-  const torso = joint('torso', [0, 0.9, -0.95], ball([0, 1.2, 0], [1.2, 0.85, 1.55], skin, 9), ball([0, 0.95, 0.35], [1, 0.7, 1.35], m(0x98a070), 8), head, leg('leg0', -1, 1), leg('leg1', 1, 1), shell, tail, weak, extra)
+  const torso = joint('torso', [0, 0.9, -0.95], ball([0, 1.2, 0], [1.2, 0.85, 1.55], skin, 9), ball([0, 0.95, 0.35], [1, 0.7, 1.35], m(0x98a070), 8), head, leg('leg0', -1, 1), leg('leg1', 1, 1), shell, shellGash, tail, weak, extra)
   return group('boss', torso, leg('leg2', -1, -0.95), leg('leg3', 1, -0.95))
 }
 

@@ -43,7 +43,7 @@ export function preview(canvas: HTMLCanvasElement, which: string) {
       g.boss.target = 'p2'
       const cast = () => {
         const t = now()
-        const hit = { part: 'horn', amount: 20, resisted: false } as const
+        const hit = { part: 'horn', amount: 20, resisted: false, wound: null } as const
         scene.event({ e: 'swing', by: 'p0', weapon: 'whip' }, t)
         scene.event({ e: 'swing', by: 'p1', weapon: 'hammer' }, t)
         scene.event({ e: 'swing', by: 'p2', weapon: 'shield' }, t)

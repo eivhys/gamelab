@@ -44,6 +44,11 @@ export function createLocalPlayer(session: Session) {
       pending.push({ attack, lands: now + attack.windup, inside: -9 })
     },
 
+    /** The boss fell over, so nothing it started will land. */
+    onTopple() {
+      pending = []
+    },
+
     update(dt: number, now: number, input: Input) {
       const g = session.game()
       const self = g.players[session.myId]

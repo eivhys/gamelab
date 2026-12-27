@@ -34,11 +34,12 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
   const part = (name: string) => parts.get(name)!
   const materials = (name: string) => {
     const all = new Set<THREE.MeshLambertMaterial>()
-    part(name).traverse((o) => o instanceof THREE.Mesh && all.add(o.material))
+    part(name).traverse((o) => o instanceof THREE.Mesh && !o.parent!.name.startsWith('gash') && all.add(o.material))
     return [...all]
   }
   const glowing = (['tail', 'shell', 'horn'] as const).map((name) => ({ name, all: materials(name) }))
   const eyes = materials('eyes')
+  const gashes = (['tail', 'shell', 'horn'] as const).map((name) => ({ name, all: [...parts].filter(([n]) => n.startsWith(`gash-${name}`)).map(([, o]) => o) }))
   const tail = Array.from({ length: 7 }, (_, i) => part(`tail${i}`))
   const legs = [0, 1, 2, 3].map((i) => part(`leg${i}`))
 
@@ -51,6 +52,8 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
   let roarAt = -9
   let flinch = { at: -9, side: 1, power: 0 }
   let staggerAt = -9
+  let toppledAt = -9
+  let dizzyAt = 0
   let stride = 0
   let walking = 0
   let steamAt = 0
@@ -227,7 +230,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         done = new Set()
         if (phase === 'fight' || phase === 'rematch') {
           Object.assign(pose, REST)
-          landed.at = roarAt = staggerAt = flinch.at = -9
+          landed.at = roarAt = staggerAt = toppledAt = flinch.at = -9
           root.position.set(b.pos.x, 0, b.pos.z)
           root.rotation.set(0, b.angle, 0)
           root.visible = true
@@ -254,6 +257,13 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         part(name).visible = b.parts[name] > 0
         for (const m of all) m.emissiveIntensity = 0.2 + 0.12 * Math.sin(now * 3)
       }
+
+      for (const { name, all } of gashes)
+        for (const o of all) {
+          o.visible = alive && g.time < b.wounds[name].openUntil
+          // Under a broken shell, the wound sits closer to the body.
+          o.scale.setScalar((name === 'shell' && b.parts.shell <= 0 ? 0.8 : 1) * (reducedMotion ? 1 : 1 + Math.sin(now * 9) * 0.03))
+        }
 
       if (alive) {
         // Follow the host's position, with extra snap during a charge.
@@ -293,6 +303,34 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         }
         if (s > 0.95) once('hello', () => roar(now))
       } else if (alive) root.position.y = 0
+
+      // Knocked over: it crashes onto its side, kicks, and rolls back up.
+      const down = now - toppledAt
+      const length = CFG.wound.topple
+      if (alive && s > 2.3) {
+        const lie = down < length ? Math.min(1, (down / 0.35) ** 2, Math.max(0, (length - down) / 0.45)) : 0
+        root.rotation.z = 1.2 * smooth(lie)
+        root.position.y = 0.9 * smooth(lie)
+        if (lie > 0) {
+          to.jaw = 0.6
+          to.reach = 0.5 + Math.sin(now * 11) * 0.5
+          to.paw = Math.sin(now * 13) * 0.6
+          to.headY = Math.sin(now * 5) * 0.35
+          to.tail = Math.sin(now * 6) * 0.1
+          if (down > 0.33)
+            once('crash', () => {
+              sound('slam')
+              shake(0.45)
+              effects.dust(here(), 18, 2.8)
+              effects.rocks(here(), 12, 0x5a5f7c)
+              effects.ring(here(), PALE, 0.5, 4.5, 0.5)
+            })
+          if (now > dizzyAt) {
+            dizzyAt = now + 0.45
+            effects.sparks(mouth().setY(2.6), 0xfff0a0, 5, 2.5, 0.13)
+          }
+        }
+      }
 
       if (alive && act) {
         const t = (now - act.start) / act.attack.windup
@@ -365,6 +403,12 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       } else if (e.e === 'hit') {
         const heavy = e.weapon === 'whip' || e.weapon === 'shield' || e.weapon === 'lance'
         flinch = { at: now, side: -flinch.side, power: heavy ? 0.3 : e.strong ? 0.16 : 0.07 }
+      } else if (e.e === 'topple') {
+        act = null
+        landed.at = -9
+        toppledAt = now
+        done.delete('crash')
+        roar(now, false)
       } else if (e.e === 'break') {
         staggerAt = now
         roar(now, false)

@@ -96,6 +96,13 @@ Weapons look medieval, in the spirit of Monster Hunter: steel, iron, wood, and b
 | Flail | Tank | Lower damage, four times the attention |
 | Lantern | Healer and buffer | Weak hits heal everyone nearby, including its holder, and give teammates 15% more damage for 4 seconds |
 
+- **Wounds:** the head, shell, and tail each tear open after enough damage to that spot (120 solo). The damage type that suits the part tears it twice as fast.
+  - Open for 12 seconds: hits there deal 60% more damage.
+  - A loot hit bursts the wound: 2.5 times the damage, the wound closes, and the boss topples.
+  - Closed: the spot is tough for 12 seconds. Hits there deal 30% less and can't tear it.
+  - A broken horn or shell can still be wounded. A severed tail can't.
+- **Topples:** bursting a wound or breaking a part knocks the boss down for 3 seconds and calls off its attack. It can't fall again until 8 seconds after it gets up.
+- The boss turns slowly enough that one player can run around to its side.
 - The tail can be hit along its whole length, until it breaks off.
 - Double damage applies to the part's health, not the boss's health. Loot follows the same rule: slash breaks tails, blunt breaks horns and shells.
 - The boss chases whoever has drawn the most attention. Damage adds attention, and it fades over time. Before anyone hits it, it chases the closest player. A marker shows its target.

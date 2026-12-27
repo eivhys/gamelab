@@ -9,6 +9,8 @@ const TYPES: DamageType[] = ['blunt', 'slash', 'pierce']
 export const fighting = (g: Game) => g.phase === 'fight' || g.phase === 'rematch'
 export const standing = (g: Game) => Object.values(g.players).filter((p) => !p.statue)
 
+const unhurt = () => ({ tear: 0, openUntil: 0, toughUntil: 0 })
+
 function newBoss(players: number, rematch: boolean, resist: DamageType | null): Boss {
   const boost = rematch ? CFG.rematchHp : 1
   const hp = CFG.bossHp[players - 1] * boost
@@ -19,6 +21,10 @@ function newBoss(players: number, rematch: boolean, resist: DamageType | null): 
     hp,
     maxHp: hp,
     parts: { tail: part, shell: part, horn: part },
+    wounds: { tail: unhurt(), shell: unhurt(), horn: unhurt() },
+    tearAt: CFG.wound.tear[players - 1],
+    toppledUntil: 0,
+    toppleReadyAt: 0,
     weakHp: rematch ? CFG.weakHp : 0,
     weakBackAt: 0,
     resist,
@@ -126,6 +132,18 @@ function shine(g: Game, holder: Player): GameEvent {
   return { e: 'heal', by: holder.id, weapon: 'lantern', ids: near.map((p) => p.id) }
 }
 
+/** Knocks the boss over, unless it only just got up. */
+function topple(g: Game): GameEvent[] {
+  const b = g.boss
+  if (g.time < b.toppleReadyAt) return []
+  b.recent = b.recent.filter((a) => a.id !== b.attack?.id)
+  b.attack = null
+  b.toppledUntil = g.time + CFG.wound.topple
+  b.toppleReadyAt = b.toppledUntil + CFG.wound.steady
+  b.nextAttackAt = b.toppledUntil + 1
+  return [{ e: 'topple' }]
+}
+
 export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): GameEvent[] {
   const p = g.players[id]
   const b = g.boss
@@ -143,7 +161,11 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): 
   const type = loot ?? (weapon === 'longsword' ? 'slash' : weapon === 'hammer' ? 'blunt' : null)
   // The boss only learns to resist loot, so a starting weapon always works.
   const resisted = loot !== null && loot === b.resist && g.time >= b.resistOffUntil
-  const amount = Math.min(b.hp, w.damage * (resisted ? CFG.resist : 1) * (g.time < p.buffUntil ? CFG.lantern.buff : 1))
+  const zone = claimed === 'weak' || claimed === 'body' || (claimed === 'tail' && b.parts.tail <= 0) ? null : claimed
+  const spot = zone && b.wounds[zone]
+  const wound = !spot ? null : g.time < spot.openUntil ? (loot ? 'burst' : 'open') : g.time < spot.toughUntil ? 'tough' : null
+  const depth = wound === 'burst' ? CFG.wound.burst : wound === 'open' ? CFG.wound.bonus : wound === 'tough' ? CFG.wound.toughness : 1
+  const amount = Math.min(b.hp, w.damage * (resisted ? CFG.resist : 1) * (g.time < p.buffUntil ? CFG.lantern.buff : 1) * depth)
   b.hp -= amount
   p.stats.damage += amount
   p.threat += amount * w.threat
@@ -154,7 +176,7 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): 
   }
 
   const events: GameEvent[] = []
-  let part: HitPart = 'body'
+  let part: HitPart = zone ?? 'body'
   let strong = false
   if (claimed === 'weak' && b.weakHp > 0) {
     part = 'weak'
@@ -164,21 +186,33 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): 
       b.weakBackAt = b.resistOffUntil + CFG.weakReturn
       events.push({ e: 'break', part })
     }
-  } else if (claimed !== 'weak' && claimed !== 'body' && b.parts[claimed] > 0) {
-    part = claimed
-    strong = type === WEAK_TO[claimed]
-    b.parts[claimed] = Math.max(0, b.parts[claimed] - amount * (strong ? CFG.partBonus : 1))
-    if (b.parts[claimed] === 0) {
-      g.firstBroken ??= claimed
-      const side = claimed === 'horn' ? 0 : claimed === 'tail' ? Math.PI : angleTo(b.pos, p.pos) - b.angle
+  } else if (zone && b.parts[zone] > 0) {
+    strong = type === WEAK_TO[zone]
+    b.parts[zone] = Math.max(0, b.parts[zone] - amount * (strong ? CFG.partBonus : 1))
+    if (b.parts[zone] === 0) {
+      g.firstBroken ??= zone
+      const side = zone === 'horn' ? 0 : zone === 'tail' ? Math.PI : angleTo(b.pos, p.pos) - b.angle
       // Charges end at the arena edge, so keep the drop where players can walk.
-      addItem(g, DROP[claimed], clampToArena(ahead(b.pos, b.angle + side, 3), CFG.arena - 1))
-      events.push({ e: 'break', part })
+      addItem(g, DROP[zone], clampToArena(ahead(b.pos, b.angle + side, 3), CFG.arena - 1))
+      events.push({ e: 'break', part }, ...topple(g))
+    }
+  }
+  if (zone && spot) {
+    if (wound === 'burst') {
+      Object.assign(spot, { openUntil: g.time, toughUntil: g.time + CFG.wound.tough })
+      events.push({ e: 'wound', by: id, part: zone, state: 'burst' }, ...topple(g))
+    } else if (!wound) {
+      spot.tear += amount * (type === WEAK_TO[zone] ? CFG.partBonus : 1)
+      if (spot.tear >= b.tearAt) {
+        const openUntil = g.time + CFG.wound.open
+        Object.assign(spot, { tear: 0, openUntil, toughUntil: openUntil + CFG.wound.tough })
+        events.push({ e: 'wound', by: id, part: zone, state: 'open' })
+      }
     }
   }
   if (weapon === 'lantern') events.push(shine(g, p))
   if (!loot && b.attack && inZone(p.pos, b.attack.zone)) events.push(...reward(g, p, 'greed', w.cooldown * CFG.risk.greed))
-  return [{ e: 'hit', by: id, weapon, part, amount, resisted, strong }, ...events]
+  return [{ e: 'hit', by: id, weapon, part, amount, resisted, strong, wound }, ...events]
 }
 
 export function pickUp(g: Game, id: string, itemId: string): boolean {
