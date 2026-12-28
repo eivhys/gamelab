@@ -1,4 +1,4 @@
-import { CFG } from './config'
+import { CFG, MONSTERS } from './config'
 import type { Boss, Game, HitPart, Mob, Vec, Zone } from './types'
 
 export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -37,24 +37,51 @@ export function partAt(boss: Boss, from: Vec): HitPart {
   return part === 'tail' && boss.parts.tail <= 0 ? 'body' : part
 }
 
-/** The point on the tail closest to `from`. */
-export function tailPoint(boss: Pick<Boss, 'pos' | 'angle'>, from: Vec): Vec {
+type Body = Pick<Boss, 'kind' | 'pos' | 'angle'>
+/** The side a toppled boss falls toward. */
+const fallen = (boss: Body, side: number) => ahead(boss.pos, boss.angle - Math.PI / 2, side)
+
+/** The point on the tail closest to `from`. `down` means the boss lies on its side. */
+export function tailPoint(boss: Body, from: Vec, down = false): Vec {
+  const base = down ? fallen(boss, MONSTERS[boss.kind].lying.tail) : boss.pos
   const back = boss.angle + Math.PI
-  const along = (from.x - boss.pos.x) * Math.sin(back) + (from.z - boss.pos.z) * Math.cos(back)
-  return ahead(boss.pos, back, Math.min(CFG.tail.to, Math.max(CFG.tail.from, along)))
+  const along = (from.x - base.x) * Math.sin(back) + (from.z - base.z) * Math.cos(back)
+  return ahead(base, back, Math.min(CFG.tail.to, Math.max(CFG.tail.from, along)))
+}
+
+/** How far along a fallen body, from its feet (0) to its head (1), the point closest to `from` is. A standing boss is all feet. */
+function along(boss: Body, from: Vec, down: boolean): { at: Vec; t: number } {
+  if (!down) return { at: boss.pos, t: 0 }
+  const [side, forward] = MONSTERS[boss.kind].lying.head
+  const head = ahead(fallen(boss, side), boss.angle, forward)
+  const [x, z] = [head.x - boss.pos.x, head.z - boss.pos.z]
+  const t = Math.min(1, Math.max(0, ((from.x - boss.pos.x) * x + (from.z - boss.pos.z) * z) / (x * x + z * z)))
+  return { at: { x: boss.pos.x + x * t, z: boss.pos.z + z * t }, t }
+}
+/** The point on the body closest to `from`. */
+export const bodyPoint = (boss: Body, from: Vec, down = false): Vec => along(boss, from, down).at
+
+/** Whether a weapon reaches the body. Reach is measured to the boss's center, and its head is thinner than its body. */
+export function bodyInReach(boss: Body, from: Vec, reach: number, down = false): boolean {
+  const { at, t } = along(boss, from, down)
+  return dist(from, at) <= reach - t * (CFG.bossBody - CFG.headR)
 }
 
 /** Whether a weapon reaches the tail. Reach is measured to the boss's center, so trade its body for the tail's thickness. */
-export const tailInReach = (boss: Boss, from: Vec, reach: number) =>
-  boss.parts.tail > 0 && dist(from, tailPoint(boss, from)) <= reach - CFG.bossBody + CFG.tail.r
+export const tailInReach = (boss: Boss, from: Vec, reach: number, down = false) =>
+  boss.parts.tail > 0 && dist(from, tailPoint(boss, from, down)) <= reach - CFG.bossBody + CFG.tail.r
 
 /** What a swing hits: the body or the tail, whichever is closer to the aim, or null for a miss. */
-export function struck(boss: Boss, from: Vec, aim: number, reach: number, spread: number): HitPart | null {
+export function struck(boss: Boss, from: Vec, aim: number, reach: number, spread: number, down = false): HitPart | null {
   const off = (at: Vec) => Math.abs(turn(angleTo(from, at), aim))
-  const body = dist(from, boss.pos) <= reach ? off(boss.pos) : Infinity
-  const tail = tailInReach(boss, from, reach) ? off(tailPoint(boss, from)) : Infinity
+  const { at, t } = along(boss, from, down)
+  const body = bodyInReach(boss, from, reach, down) ? off(at) : Infinity
+  const tail = tailInReach(boss, from, reach, down) ? off(tailPoint(boss, from, down)) : Infinity
   if (Math.min(body, tail) > spread) return null
-  return tail < body ? 'tail' : partAt(boss, from)
+  if (tail < body) return 'tail'
+  if (t < 0.6) return partAt(boss, from)
+  // Up by the head, its back is on the far side of its face.
+  return Math.abs(turn(angleTo(boss.pos, from), boss.angle)) > Math.PI / 2 ? 'shell' : 'horn'
 }
 
 /** Reach is measured to the boss's center, so trade its body for a crustling's. */
@@ -68,8 +95,9 @@ export const mobsInReach = (g: Game, from: Vec, aim: number, reach: number, spre
     .map((m) => m.id)
 
 /** Where a touch player aims: the body, the tail, or a crustling, whichever is closest. */
-export function autoAim(boss: Boss, from: Vec, mobs: Mob[] = []): Vec {
-  const tail = tailPoint(boss, from)
-  const spots = [{ at: boss.pos, r: CFG.bossBody }, ...(boss.parts.tail > 0 ? [{ at: tail, r: CFG.tail.r }] : []), ...mobs.map((m) => ({ at: m.pos, r: CFG.swarm.r }))]
+export function autoAim(boss: Boss, from: Vec, mobs: Mob[] = [], down = false): Vec {
+  const tail = tailPoint(boss, from, down)
+  const { at, t } = along(boss, from, down)
+  const spots = [{ at, r: CFG.bossBody - t * (CFG.bossBody - CFG.headR) }, ...(boss.parts.tail > 0 ? [{ at: tail, r: CFG.tail.r }] : []), ...mobs.map((m) => ({ at: m.pos, r: CFG.swarm.r }))]
   return spots.reduce((best, s) => (dist(from, s.at) - s.r < dist(from, best.at) - best.r ? s : best)).at
 }

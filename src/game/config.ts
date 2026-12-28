@@ -64,6 +64,8 @@ export const CFG = {
   risk: { window: 0.35, dodge: 2, greed: 1 },
   lanceDash: { distance: 6, time: 0.3 },
   bossBody: 1.6,
+  /** How thick a fallen boss is at its head. */
+  headR: 1.1,
   /** The tail's hitbox: a line behind the boss, from its body to the tip, and how thick it is. */
   tail: { from: 1.3, to: 4.2, r: 0.5 },
   charmHeal: 60,
@@ -153,8 +155,13 @@ export const DROPS: Record<MonsterKind, Record<Part, LootKind>> = {
   tollkeeper: { tail: 'chain', shell: 'grave', horn: 'bell' },
 }
 
+/** How far a toppled boss rolls onto its side, in radians. Its head lands to its right. */
+export const FALL = 1.2
+
 export type Monster = {
   name: string
+  /** Where it lies after a fall: its head (sideways, forward) and how far its tail shifts sideways. */
+  lying: { head: [number, number]; tail: number }
   /** Multiplies CFG.bossHp and CFG.partHp. */
   hp: number
   damage: number
@@ -178,9 +185,9 @@ export type Monster = {
 }
 
 export const MONSTERS: Record<MonsterKind, Monster> = {
-  crustjaw: { name: 'Old Crustjaw', hp: 1, damage: 1, walk: 2, turn: 1.1, gap: 1.6, moves: [['slam', 0.6], ['charge', 0.4]], roars: [0.66, 0.33] },
+  crustjaw: { name: 'Old Crustjaw', lying: { head: [2, 1.9], tail: 1.8 }, hp: 1, damage: 1, walk: 2, turn: 1.1, gap: 1.6, moves: [['slam', 0.6], ['charge', 0.4]], roars: [0.66, 0.33] },
   cursed: {
-    name: 'Cursed Crustjaw', hp: 1.5, damage: 1, walk: 3, turn: 1.5, gap: 0.8,
+    name: 'Cursed Crustjaw', lying: { head: [2, 1.9], tail: 1.8 }, hp: 1.5, damage: 1, walk: 3, turn: 1.5, gap: 0.8,
     moves: [['slam', 0.35], ['charge', 0.3], ['glitch', 0.35]],
     roars: [0.6, 0.3],
     rage: { at: 0.5, gap: 0.45, windup: 0.85 },
@@ -188,7 +195,7 @@ export const MONSTERS: Record<MonsterKind, Monster> = {
     swarm: { name: 'crustling', at: [0.75, 0.5, 0.25], hp: CFG.swarm.hp },
   },
   mourngale: {
-    name: 'Mourngale', hp: 2.8, damage: 1.2, walk: 3.8, turn: 1.8, gap: 0.8,
+    name: 'Mourngale', lying: { head: [3.6, 2], tail: 1.8 }, hp: 2.8, damage: 1.2, walk: 3.8, turn: 1.8, gap: 0.8,
     moves: [['dive', 0.3], ['volley', 0.2], ['shriek', 0.2], ['hail', 0.3]],
     temper: true,
     roars: [0.65, 0.3],
@@ -196,7 +203,7 @@ export const MONSTERS: Record<MonsterKind, Monster> = {
     chain: { dive: [2, 3] },
   },
   tollkeeper: {
-    name: 'The Tollkeeper', hp: 3.8, damage: 1.3, walk: 1.7, turn: 1, gap: 0.9,
+    name: 'The Tollkeeper', lying: { head: [4.1, 0.9], tail: 0.7 }, hp: 3.8, damage: 1.3, walk: 1.7, turn: 1, gap: 0.9,
     moves: [['grasp', 0.3], ['toll', 0.3], ['slam', 0.1], ['hail', 0.3]],
     temper: true,
     roars: [0.65, 0.4],

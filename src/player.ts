@@ -105,17 +105,18 @@ export function createLocalPlayer(session: Session) {
       }
 
       const boss = g.boss
+      const down = g.time < boss.toppledUntil
       const pressed = (k: 'dodge' | 'q' | 'e') => input[k] && !before?.[k]
       /** Hits whatever is in reach. */
       const strike = (weapon: Weapon, spread: number, item?: string) => {
         const reach = reachOf(weapon, g.items[item ?? '']?.cursed)
-        const part = struck(boss, me.pos, me.aim, reach, spread)
+        const part = struck(boss, me.pos, me.aim, reach, spread, down)
         const mobs = mobsInReach(g, me.pos, me.aim, reach, spread).slice(0, CFG.weapons[weapon].crowd)
         if (part || mobs.length) session.send({ t: 'hit', weapon, part, ...(mobs.length && { mobs }), ...(item && { item }) })
       }
       /** The dash stabs the boss on contact, in any direction, and every crustling along the way. */
       const lance = (d: NonNullable<typeof dash>, ending: boolean) => {
-        const part = struck(boss, me.pos, me.aim, CFG.weapons.hammer.reach, Math.PI)
+        const part = struck(boss, me.pos, me.aim, CFG.weapons.hammer.reach, Math.PI, down)
         if (!part && !ending) return
         const lane = { shape: 'lane', from: d.from, to: ahead(d.from, d.angle, CFG.lanceDash.distance), w: 2.4 } as const
         const mobs = Object.values(g.mobs).filter((m) => g.time >= m.emergesAt && inZone(m.pos, lane)).map((m) => m.id)
@@ -137,7 +138,7 @@ export function createLocalPlayer(session: Session) {
         if (dash.lance && !dash.hit) lance(dash, true)
         dash = null
       }
-      if (!dash && !stun) me.aim = angleTo(me.pos, input.aim ?? autoAim(boss, me.pos, Object.values(g.mobs).filter((m) => g.time >= m.emergesAt)))
+      if (!dash && !stun) me.aim = angleTo(me.pos, input.aim ?? autoAim(boss, me.pos, Object.values(g.mobs).filter((m) => g.time >= m.emergesAt), down))
 
       const starter = STARTERS[self.look.weapon]
       const heldShields = (['q', 'e'] as const).flatMap((k, slot) => (input[k] && g.items[self.items[slot]]?.kind === 'shield' ? [self.items[slot]] : []))

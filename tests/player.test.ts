@@ -414,3 +414,11 @@ test('a feather fan reaches the boss from across the arena', () => {
   player().run(0.05, { q: true })
   expect(sent).toMatchObject([{ t: 'hit', weapon: 'fan', part: 'horn', item }])
 })
+
+test('swinging at a fallen boss hits its head where it lies', () => {
+  g.boss.kind = 'tollkeeper'
+  g.boss.toppledUntil = g.time + 3
+  g.players.a.pos = { x: -4.1, z: 2.8 }
+  player().run(0.05, { attack: true, aim: { x: -4.1, z: 0.9 } })
+  expect(sent).toMatchObject([{ t: 'hit', weapon: 'longsword', part: 'horn' }])
+})

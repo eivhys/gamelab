@@ -1,6 +1,6 @@
 import { stepBoss } from './boss'
 import { CFG, DROPS, MONSTERS, RUN, STARTERS, STUNS, TYPE_OF, WEAK_TO } from './config'
-import { ahead, angleTo, clampToArena, dist, inZone, mobReach, tailInReach } from './geometry'
+import { ahead, angleTo, bodyInReach, clampToArena, dist, inZone, mobReach, tailInReach } from './geometry'
 import { spawnSwarm, stepMobs } from './mobs'
 import { addItem, openSplit, settleLoot, slotFor } from './loot'
 import type { Attack, Boss, DamageType, Game, GameEvent, HitPart, Item, ItemKind, Look, Player, Rng, Vec, Weapon } from './types'
@@ -207,7 +207,9 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart | 
   if (!tool) return []
   const loot = held(g, p, tool)
   const reach = reachOf(weapon, loot?.cursed) + CFG.lagReach
-  const inReach = dist(p.pos, b.pos) <= reach || (claimed === 'tail' && tailInReach(b, p.pos, reach))
+  // Swings made just before the boss got up can arrive late.
+  const lying = g.time < b.toppledUntil + CFG.lagTime
+  const inReach = [false, lying].some((down) => bodyInReach(b, p.pos, reach, down) || (claimed === 'tail' && tailInReach(b, p.pos, reach, down)))
   const prey = [...new Set(mobIds)]
     .flatMap((i) => (Object.hasOwn(g.mobs, i) ? [g.mobs[i]] : []))
     .filter((m) => g.time >= m.emergesAt && dist(p.pos, m.pos) <= mobReach(reach))

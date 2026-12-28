@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { CFG, MONSTERS, TYPE_OF } from '../game/config'
+import { CFG, FALL, MONSTERS, TYPE_OF } from '../game/config'
 import { ahead, angleTo, dist, turn } from '../game/geometry'
 import type { Attack, AttackKind, Game, GameEvent, MonsterKind, Phase, Vec, Zone } from '../game/types'
 import type { Sound } from '../audio'
@@ -433,7 +433,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       const length = CFG.wound.topple
       if (alive && s > 2.3) {
         const lie = down < length ? Math.min(1, (down / 0.35) ** 2, Math.max(0, (length - down) / 0.45)) : 0
-        root.rotation.z = 1.2 * smooth(lie)
+        root.rotation.z = FALL * smooth(lie)
         root.position.y = 0.9 * smooth(lie)
         if (lie > 0) {
           to.jaw = 0.6

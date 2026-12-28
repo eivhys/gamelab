@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { CFG, STARTERS, TYPE_OF } from '../game/config'
-import { ahead, angleTo, dist, tailPoint, turn } from '../game/geometry'
+import { ahead, angleTo, bodyPoint, dist, tailPoint, turn } from '../game/geometry'
 import { fighting, reachOf } from '../game/sim'
 import type { Attack, Game, GameEvent, HitPart, Item, MonsterKind, Player, Vec, Weapon, Zone } from '../game/types'
 import { COLORS, ORANGE, crustlingModel, dispose, hunterModel, lootModel, scenery } from './models'
@@ -130,6 +130,9 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   const rigs = { crustjaw, cursed: crustjaw, mourngale: createBoss(scene, effects, hooks, 'mourngale'), tollkeeper: createBoss(scene, effects, hooks, 'tollkeeper') }
   let rig = crustjaw
   let boss = rig.root
+  let kind: MonsterKind = 'crustjaw'
+  /** Whether the boss lies on its side. */
+  let down = false
   function meet(kind: MonsterKind) {
     if (rig === rigs[kind]) return
     rig.leave()
@@ -344,9 +347,11 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   /** Where a hunter's hit lands: on the boss's near side. */
   function impact(id: string, part?: HitPart): THREE.Vector3 {
     const from = spot(id)?.at ?? { x: 0, z: 0 }
-    const b = { x: boss.position.x, z: boss.position.z }
+    const pos = { x: boss.position.x, z: boss.position.z }
+    const body = { kind, pos, angle: boss.rotation.y }
+    const b = bodyPoint(body, from, down)
     if (part === 'tail') {
-      const t = tailPoint({ pos: b, angle: boss.rotation.y }, from)
+      const t = tailPoint(body, from, down)
       return new THREE.Vector3(t.x, 1.7, t.z)
     }
     const p = ahead(b, angleTo(b, from), Math.min(1.7, dist(b, from)))
@@ -461,6 +466,8 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
         warnings = []
       }
       meet(g.boss.kind)
+      kind = g.boss.kind
+      down = g.time < g.boss.toppledUntil
       updateWarnings(now)
       for (const p of Object.values(g.players)) updateHunter(p, g, p.id === myId ? me : null, now, dt)
       rig.update(g, now, dt)
