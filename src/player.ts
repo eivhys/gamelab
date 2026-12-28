@@ -14,7 +14,7 @@ export type Input = { x: number; z: number; aim: Vec | null; attack: boolean; do
 const STICK = 46
 
 /** Half-angle in front of the player that each weapon covers. */
-const SPREAD = { longsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8, fan: 0.6, cage: Math.PI, chain: 0.6, grave: 1.2, bell: Math.PI, bow: 0.3, hooves: Math.PI }
+const SPREAD = { longsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8, fan: Math.PI, cage: Math.PI, chain: 0.6, grave: 1.2, bell: Math.PI, bow: 0.3, hooves: Math.PI }
 
 /** Your own hunter: moves instantly on your screen and decides whether attacks hit you. */
 export function createLocalPlayer(session: Session) {

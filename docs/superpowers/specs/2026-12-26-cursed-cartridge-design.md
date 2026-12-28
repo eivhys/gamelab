@@ -167,7 +167,7 @@ Boss health scales with player count. Each part has its own health, and breaking
 - **Hail:** Mourngale drops quills every 0.3 seconds. One always aims at where a hunter stands right then, and two land at random. The Tollkeeper drops six rows of graves that sweep the arena, each with a gap. Dodging hail isn't a close call, because there's so much of it.
 - **Rage:** breaking a part off either of them topples it, and then it goes wild (`frenzy` in `CFG`): almost no rest, faster wind-ups, and faster walking. Bursting a wound calms it, unless that same hit broke the part. Any topple stops the hail.
 - Hail drops and rage time grow with team size, because a lone hunter faces all of it.
-- **Mourngale's loot:** feather fan (ranged line), soul cage (hits all around and heals the team for 20), gale beak (a dash that nothing can hurt you during).
+- **Mourngale's loot:** feather fan (feathers in every direction, with the longest reach of the loot that hits all around), soul cage (hits all around and heals the team for 20), gale beak (a dash that nothing can hurt you during).
 - **The Tollkeeper's loot:** grave chain (tears wounds three times as fast), gravestone (double damage to any part), funeral bell (takes 1.5 seconds off all other loot nearby). It only helps in the last fight, so it drops as soon as a part breaks.
 
 ### Stuns

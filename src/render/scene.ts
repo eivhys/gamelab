@@ -440,7 +440,10 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     }
     if (weapon === 'whip') effects.whip(at, aim, color, reachOf('whip', cursed))
     else if (weapon === 'chain') effects.whip(at, aim, color, CFG.weapons.chain.reach)
-    else if (weapon === 'fan') for (const i of [-2, -1, 0, 1, 2]) effects.streak(at, aim + i * 0.12, color, CFG.weapons.fan.reach - 1.5)
+    else if (weapon === 'fan') {
+      for (let i = 0; i < 12; i++) effects.streak(at, aim + (i / 12) * Math.PI * 2, color, CFG.weapons.fan.reach - 1.5)
+      effects.ring(at, color, 0.5, CFG.weapons.fan.reach - 1.5, 0.4)
+    }
     else if (weapon === 'grave') {
       effects.slash(at, aim, color, 3, 1.4, 0.36)
       effects.crack(ahead(at, aim, 2.2), 1.8)

@@ -474,3 +474,13 @@ test('the cloak only needs a swing', () => {
   expect(sent).toEqual([])
   expect(swings).toEqual([{ t: 'swing', weapon: 'cloak', item: cloak }])
 })
+
+test('the feather fan hits all around you, even behind your back', () => {
+  const fan = give(g, 'a', 'fan')
+  g.players.a.pos = { x: 0, z: 6 }
+  g.mobs = { m1: { id: 'm1', pos: { x: 0, z: 9 }, angle: 0, hp: 30, emergesAt: 0, readyAt: 0, bite: null } }
+  // Aims sideways, with the boss on one side and a crustling on the other.
+  player().run(0.05, { q: true, aim: { x: 9, z: 6 } })
+  expect(sent).toMatchObject([{ t: 'hit', weapon: 'fan', mobs: ['m1'], item: fan }])
+  expect(sent[0].part).not.toBeNull()
+})

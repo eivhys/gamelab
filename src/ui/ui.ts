@@ -40,7 +40,7 @@ const ITEMS: Record<ItemKind, { name: string; text: string }> = {
   whip: { name: 'Tail whip', text: 'Slash. A wide sweep that clears a whole crowd and makes the boss come after you. Good against tails.' },
   shield: { name: 'Shell shield', text: 'Blunt. Hold to block for everyone behind you, release to bash everything in front of you. Good against horns and shells.' },
   lance: { name: 'Horn lance', text: 'Pierce. A long dash that stabs everything in the way.' },
-  fan: { name: 'Feather fan', text: 'Slash. Throws razor feathers that hit everything in a line, from almost anywhere. Good against tails.' },
+  fan: { name: 'Feather fan', text: 'Slash. Throws razor feathers in every direction that hit everything around you, from almost anywhere. Good against tails.' },
   cage: { name: 'Soul cage', text: 'Blunt. Lets the souls out: they hit everything around you and heal every hunter nearby for 20.' },
   beak: { name: 'Gale beak', text: 'Pierce. A stabbing dash that nothing can hurt you during.' },
   hooves: { name: 'Stag hooves', text: 'Slash. Leap over anything and stomp everything where you land. Good against hind legs and tails.' },
