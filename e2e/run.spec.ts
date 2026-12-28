@@ -122,3 +122,26 @@ for (const [name, viewport] of [['sideways', { width: 740, height: 340 }], ['upr
     expect(errors).toEqual([])
     await context.close()
   })
+
+test('a phone never gets stuck zoomed in', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 740, height: 340 }, hasTouch: true, isMobile: true })
+  const { pages: [page] } = await openRoom(context, 1, 'local')
+  const fingers = await context.newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number; id: number }[]) => fingers.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const spread = async (x: number, y: number) => {
+    const at = (d: number) => [{ x: x - d, y, id: 1 }, { x: x + d, y, id: 2 }]
+    await touch('touchStart', at(20))
+    for (let d = 30; d <= 100; d += 10) await touch('touchMove', at(d))
+    await touch('touchEnd', [])
+    await page.waitForTimeout(300)
+    expect(await page.evaluate(() => visualViewport!.scale)).toBe(1)
+  }
+  await spread(170, 170)
+  await page.getByRole('button', { name: 'Start hunt' }).tap()
+  await expect(page.locator('.attack')).toBeVisible()
+  await spread(300, 170)
+  // iPhones ignore the page's zoom limit, so the fight has to cancel their gestures itself.
+  const cancelled = await page.evaluate(() => ['canvas', '.attack'].map((s) => !document.querySelector(s)!.dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true }))).concat(!document.dispatchEvent(new Event('gesturestart', { bubbles: true, cancelable: true }))))
+  expect(cancelled).toEqual([true, true, true])
+  await context.close()
+})

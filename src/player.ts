@@ -306,6 +306,13 @@ export function bindInput(el: HTMLElement, groundAt: (x: number, y: number) => V
   }
   on(window, 'pointerup', lift)
   on(window, 'pointercancel', lift)
+  // iPhones zoom on quick double taps and pinches, whatever the page asks for.
+  const still = { signal: stop.signal, passive: false }
+  addEventListener('touchstart', (e) => {
+    const typing = document.activeElement instanceof HTMLInputElement
+    if (!typing && e.target instanceof Element && (e.target === el || e.target.closest('[data-hold]'))) e.preventDefault()
+  }, still)
+  document.addEventListener('gesturestart', (e) => e.preventDefault(), still)
   // A long press would open a menu in the middle of a fight.
   on(window, 'contextmenu', (e) => {
     if (touch && !(e.target instanceof HTMLInputElement)) e.preventDefault()

@@ -103,7 +103,8 @@ th, td { text-align: left; font-weight: 400; padding: 4px 12px 4px 0; }
 th { color: var(--dim); }
 
 /* Touch controls. */
-html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+/* Zooming in would trap players, because the fight uses every touch. Panels still scroll. */
+html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
 canvas { touch-action: none; }
 .pad { display: none; }
 .stick { position: fixed; width: 116px; height: 116px; translate: -50% -50%; border: 2px solid #dff0d066; border-radius: 50%; background: #1f1b4066; pointer-events: none; display: grid; place-items: center; }
