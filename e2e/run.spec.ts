@@ -66,7 +66,10 @@ test('four tabs finish a run', async ({ context }) => {
   await pages[0].evaluate(() => setInterval(() => {
     for (const p of Object.values((window as any).cursed.session.game().players) as any[]) p.hp = 100
   }, 100))
-  for (const next of ['Mourngale', 'The Tollkeeper']) {
+  // The two monsters in the middle are drawn at random.
+  const names = { cursed: 'Cursed Crustjaw', mourngale: 'Mourngale', stag: 'Hollow Stag', tollkeeper: 'The Tollkeeper' }
+  const run: (keyof typeof names)[] = await pages[3].evaluate(() => (window as any).cursed.session.game().run)
+  for (const next of run.slice(2).map((kind) => names[kind])) {
     for (const page of pages) await expect(page.getByText(`Next up: ${next}`)).toBeVisible({ timeout: 25_000 })
     for (const page of pages) {
       await page.locator('.upgrades button').first().click()

@@ -1,5 +1,5 @@
 import './style.css'
-import { CFG, MONSTERS, RUN, STARTERS } from '../game/config'
+import { CFG, MONSTERS, STARTERS } from '../game/config'
 import { unshielded } from '../game/sim'
 import type { Game, Item, ItemKind, Look, MonsterKind, Part, Player, Starter, UpgradeKind } from '../game/types'
 import { maxHp } from '../game/upgrades'
@@ -43,11 +43,14 @@ const ITEMS: Record<ItemKind, { name: string; text: string }> = {
   fan: { name: 'Feather fan', text: 'Slash. Throws razor feathers that hit everything in a line, from almost anywhere. Good against tails.' },
   cage: { name: 'Soul cage', text: 'Blunt. Lets the souls out: they hit everything around you and heal every hunter nearby for 20.' },
   beak: { name: 'Gale beak', text: 'Pierce. A stabbing dash that nothing can hurt you during.' },
+  hooves: { name: 'Stag hooves', text: 'Slash. Leap over anything and stomp everything where you land. Good against hind legs and tails.' },
+  cloak: { name: 'Ember cloak', text: 'Blunt. For 3 seconds, you leave ghost fire behind you. It burns monsters and spares hunters.' },
+  bow: { name: 'Antler bow', text: 'Pierce. Hold to draw, release to shoot. A full draw hits three times as hard, but you walk slowly.' },
   chain: { name: 'Grave chain', text: 'Slash. A long lash that tears wounds open three times as fast.' },
   grave: { name: 'Gravestone', text: 'Blunt. One huge, slow blow that does double damage to any part.' },
   bell: { name: 'Funeral bell', text: 'Pierce. Rings out in all directions. Takes 1.5 seconds off the cooldown of all other loot nearby, including your teammates\'.' },
   charm: { name: 'Healing charm', text: 'Restores 60 health. Works once.' },
-  heart: { name: "Crustjaw's heart", text: 'Beats for you once. When you would turn to stone, you get back up with 50 health instead.' },
+  heart: { name: 'Beating heart', text: 'Beats for you once. When you would turn to stone, you get back up with 50 health instead.' },
 }
 const PERKS: Partial<Record<ItemKind, string>> = {
   whip: 'Slash. Reaches farther, hits 40% harder, and drags whatever survives to your feet. The boss still comes after you.',
@@ -76,10 +79,12 @@ const PART_NAMES: Record<MonsterKind, Record<Part, string>> = {
   crustjaw: CRUSTJAW,
   cursed: CRUSTJAW,
   mourngale: { tail: 'Plume', shell: 'Ribs', horn: 'Beak' },
+  stag: { tail: 'Hind legs', shell: 'Hide', horn: 'Antlers' },
   tollkeeper: { tail: 'Chain', shell: 'Graves', horn: 'Bell' },
 }
 const TIPS: Partial<Record<MonsterKind, string>> = {
   mourngale: 'Run in close when it shrieks. Keep running when quills rain down.',
+  stag: 'Stand in front of a tree, then dodge the stampede. Stay out of the fire.',
   tollkeeper: 'Step into the ring that just rang. Find the gap in each row of falling graves.',
 }
 
@@ -262,7 +267,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
           const kind = item?.kind
           const wait = kind && kind !== 'charm' && kind !== 'heart' ? me.cooldown(self!.items[i], now) : 0
           text(s.label, item ? about(item).name : 'Empty')
-          text(s.wait, wait > 0 ? `${Math.ceil(wait)} s` : item?.charge ? `+${Math.round(item.charge * CFG.cursedLoot.bash * 100)}%` : '')
+          text(s.wait, kind === 'bow' && me.draw > 0 ? (me.draw === 1 ? 'Full' : `${Math.floor(me.draw * 100)}%`) : wait > 0 ? `${Math.ceil(wait)} s` : item?.charge ? `+${Math.round(item.charge * CFG.cursedLoot.bash * 100)}%` : '')
           s.el.classList.toggle('cursed', !!item?.cursed)
           s.el.classList.toggle('off', !kind || wait > 0)
         })
@@ -304,7 +309,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       el: h('main', { class: 'split panel' }, h('h1', {}, 'Split the loot'), h('p', {}, 'Claim up to two items. If several of you claim the same one, luck decides. Time left: ', time, '. Next up: ', next), list, h('h2', {}, 'Pick an upgrade'), upgrades, have, h('div', { class: 'row foot' }, ready, waiting)),
       update({ game: g, myId }) {
         text(time, `${Math.max(0, Math.ceil((g.phaseEnds ?? g.time) - g.time))} s`)
-        text(next, MONSTERS[RUN[g.stage + 1] ?? g.boss.kind].name)
+        text(next, MONSTERS[g.run[g.stage + 1] ?? g.boss.kind].name)
         const self = g.players[myId]
         for (const u of self?.offers ?? []) {
           let b = picks.get(u)

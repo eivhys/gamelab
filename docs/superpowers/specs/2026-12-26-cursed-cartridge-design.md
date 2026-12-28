@@ -70,7 +70,7 @@ Who decides what:
 1. **Lobby.** Name and dress your character, share the link, see everyone's outfits live. The host starts.
 2. **Fight one**, about 3 minutes.
 3. **Loot split**, 45 seconds. Ends early when everyone is ready.
-4. **Cursed Crustjaw**, then a split, **Mourngale**, a split, and **the Tollkeeper**.
+4. **Two different monsters** drawn at random from Cursed Crustjaw, Mourngale, and the Hollow Stag, each followed by a split, then **the Tollkeeper**.
 5. **Result.** Win or loss, a few silly stats, and "Play again" with the same group.
 
 ### Character customization
@@ -141,11 +141,11 @@ Boss health scales with player count. Each part has its own health, and breaking
 
 ### Cursed loot and upgrades
 
-- The cursed Crustjaw's parts drop cursed loot: 40% more damage and a perk. With full hands, picking up better loot replaces the weakest worse loot, which stays on the ground. The order is plain, cursed, Mourngale's, the Tollkeeper's.
+- The cursed Crustjaw's parts drop cursed loot: 40% more damage and a perk. With full hands, picking up better loot replaces the weakest worse loot, which stays on the ground. The order is plain, then anything from the three middle monsters, then the Tollkeeper's.
   - Tail whip: reaches 6.5 instead of 5, and drags in small monsters that survive it.
   - Shell shield: each blocked hit adds 50% to the next bash, up to three times.
   - Horn lance: a kill or an open wound halves its cooldown.
-- Beating the cursed Crustjaw adds its heart to the split. It revives its holder once, on the spot, with 50 health.
+- Beating the second monster, whichever it is, adds a beating heart to the split. It revives its holder once, on the spot, with 50 health.
 - In every split, each player picks one of three random upgrades out of eight. They stack and last for the run. Without a pick, luck decides. The numbers are in `CFG.upgrades`.
 
 ### Later monsters
@@ -153,6 +153,13 @@ Boss health scales with player count. Each part has its own health, and breaking
 - All monsters share the same rules for parts, wounds, topples, and the weak point. They differ in body, stats, and moves, which are listed in `MONSTERS`.
 - **Mourngale** (plume, ribs, beak): dives at the hunter farthest from teammates and chains dives, fires 3 lanes of feathers (5 below half health), and shrieks in a ring that is safe up close.
 - **The Tollkeeper** (chain, graves, bell): hands under every hunter 3 or 4 times in a row, three rings that spread outward, slams, and mourners with 100 health.
+- Health and damage depend on the fight (`STAGES`), not the monster, so any order gets harder as it goes.
+- **Hollow Stag** (hind legs, hide, antlers):
+  - Five trees stand in the arena, and nobody can walk through them. They're in the shared game state, and new ones grow once all are broken.
+  - The stampede runs to the arena's edge and leaves fire for 5 seconds. A tree in its way breaks, puts the fire out, and knocks the stag down for 4 seconds, even if it only just got up. In a rage it stampedes twice, and a tree stops only the first one.
+  - It also tosses its antlers in front, throws branches that leave small fires, and leaps at the hunter farthest from it. It circles its prey instead of standing still.
+  - The host decides who burns, from the positions it knows. Fire burns twice a second, however many flames overlap.
+  - Loot: antler bow (hold to draw; a snap shot does 30% of the damage), ember cloak (3 seconds of fire that burns monsters only), stag hooves (a leap that stomps where it lands).
 - Each monster resists the loot damage type used most in the fight before it.
 
 ### Hail, rage, and later loot
@@ -166,7 +173,7 @@ Boss health scales with player count. Each part has its own health, and breaking
 ### Stuns
 
 - **Roar:** at two health points per monster (`roars` in `MONSTERS`), it does no damage but makes everyone in 7 units cower for 1 second. The shriek does this too, on top of its damage. The monster waits for the stun to end before it starts another attack.
-- **Knockdown:** sweeps, charges, and dives throw a hunter 3 units back for 1 second. Nothing hurts them until 1 second after they get up. A sweep without a tail only does damage.
+- **Knockdown:** sweeps, charges, stampedes, antler tosses, and dives throw a hunter 3 units back for 1 second. Nothing hurts them until 1 second after they get up. A sweep without a tail only does damage.
 - After any stun, a hunter can't be stunned again for 5 seconds.
 - Any swing close to a cowering teammate, in any direction, ends their stun. The direction doesn't matter, because touch players can't aim at teammates.
 - The host decides who is stunned. Each player's own computer stops their hunter from moving.

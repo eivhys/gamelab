@@ -123,6 +123,14 @@ async function play() {
         if (e.id === session.myId) me.onRescue()
       }
       if (e.e === 'swing' && e.weapon === 'bell') audio.play('toll')
+      if (e.e === 'burn') {
+        audio.play('burn')
+        ui.pop(`-${e.amount}`, scene.screenPos(e.id), 'resisted')
+      }
+      if (e.e === 'topple' && e.tree) {
+        audio.play('break')
+        ui.pop('Crash!', scene.toScreen(e.tree, 2.5), 'burst')
+      }
       if (e.e === 'enrage') ui.pop('Enraged!', scene.toScreen(session.game().boss.pos, 3), 'burst')
       if (e.e === 'calm') {
         audio.play('risk')

@@ -1,9 +1,11 @@
-import { CFG, DROPS, RUN } from './game/config'
+import { CFG, DROPS } from './game/config'
 import { addItem } from './game/loot'
+import { plant } from './game/terrain'
 import { addPlayer, newGame, startRun } from './game/sim'
+import type { MonsterKind } from './game/types'
 import { createScene } from './render/scene'
 
-/** Shows the art without a network: ?preview=lobby, lobby2, lobby3, lobby4, fight, armor, effects, cursed, mourngale, or tollkeeper. */
+/** Shows the art without a network: ?preview=lobby, lobby2, lobby3, lobby4, fight, armor, effects, cursed, mourngale, stag, or tollkeeper. */
 export function preview(canvas: HTMLCanvasElement, which: string) {
   const g = newGame()
   const params = new URLSearchParams(location.search)
@@ -16,7 +18,7 @@ export function preview(canvas: HTMLCanvasElement, which: string) {
   const scene = createScene(canvas, matchMedia('(prefers-reduced-motion: reduce)').matches)
   const now = () => performance.now() / 1000
   if (!which.startsWith('lobby')) {
-    startRun(g)
+    startRun(g, () => 0)
     const [a, b, c, d] = Object.values(g.players)
     a.pos = { x: -3.6, z: 1.5 }
     b.pos = { x: -1.2, z: 3 }
@@ -31,17 +33,20 @@ export function preview(canvas: HTMLCanvasElement, which: string) {
     addItem(g, 'lance', { x: 5, z: 4 })
     g.boss.pos = { x: 0, z: -1.5 }
     g.boss.angle = 0.45
-    const later = RUN.findIndex((kind) => kind === which)
-    if (later > 0) {
-      g.stage = later
-      g.boss.kind = RUN[later]
+    if (which !== 'crustjaw' && Object.hasOwn(DROPS, which)) {
+      const kind = which as MonsterKind
+      g.boss.kind = kind
       const parts = { whip: 'tail', shield: 'shell', lance: 'horn' } as const
       for (const i of Object.values(g.items)) {
         if (i.kind !== 'whip' && i.kind !== 'shield' && i.kind !== 'lance') continue
-        if (later > 1) i.kind = DROPS[RUN[later]][parts[i.kind]]
-        else i.cursed = true
+        if (kind === 'cursed') i.cursed = true
+        else i.kind = DROPS[kind][parts[i.kind]]
       }
       if (params.has('broken')) g.boss.parts = { tail: 0, shell: 0, horn: 0 }
+    }
+    if (which === 'stag') {
+      g.trees = plant(0)
+      g.fires = [0, 1, 2, 3, 4].map((id) => ({ id, pos: { x: 5 + id * 1.2, z: -3 + id }, r: CFG.fire.r, from: 0, until: Infinity, ...(id > 2 && { by: 'p1' }) }))
     }
     if (which === 'cursed') {
       g.boss.weakHp = CFG.weakHp

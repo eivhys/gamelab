@@ -1,5 +1,6 @@
-import { CFG, MONSTERS, STUNS } from './config'
-import { ahead, angleTo, dist, inZone, turn } from './geometry'
+import { CFG, MONSTERS, STAGES, STUNS } from './config'
+import { ahead, angleTo, clampToArena, dist, inZone, turn } from './geometry'
+import { clearOfTrees, plant, treeAhead, treesUp } from './terrain'
 import type { Attack, AttackKind, Game, GameEvent, Player, Rng, Vec, Zone } from './types'
 
 function chooseTarget(g: Game): Player | undefined {
@@ -11,6 +12,42 @@ function chooseTarget(g: Game): Player | undefined {
   const current = up.find((p) => p.id === b.target)
   // Two similar hitters would otherwise make the boss spin back and forth.
   return current && current.threat > 0 && top.threat < current.threat * CFG.threatLead ? current : top
+}
+
+/** Knocks the boss over, unless it only just got up. Running into a tree always does. */
+export function topple(g: Game, tree?: Vec): GameEvent[] {
+  const b = g.boss
+  if (!tree && g.time < b.toppleReadyAt) return []
+  b.recent = b.recent.filter((a) => a.id !== b.attack?.id && a.kind !== 'hail')
+  b.hail = null
+  b.attack = null
+  // A tree only interrupts a stampede.
+  if (!tree) b.chain = 0
+  g.fires = g.fires.filter((f) => f.by || f.from <= g.time)
+  b.toppledUntil = g.time + (tree ? CFG.tree.fall : CFG.wound.topple)
+  b.toppleReadyAt = b.toppledUntil + CFG.wound.steady
+  b.nextAttackAt = b.toppledUntil + 1
+  return [{ e: 'topple', ...(tree && { tree }) }]
+}
+
+function light(g: Game, pos: Vec, from: number, time: number): void {
+  g.fires.push({ id: g.nextId++, pos, r: CFG.fire.r, from, until: from + time })
+}
+
+/** The end of a stampede: a burning trail, or a broken tree and a long fall. */
+function crash(g: Game, from: Vec, to: Vec): GameEvent[] {
+  const angle = angleTo(from, to)
+  const hit = treeAhead(g, from, angle, CFG.attacks.stampede.w)
+  if (!hit) {
+    g.boss.pos = { ...to }
+    for (let d = CFG.fire.gap; d <= dist(from, to); d += CFG.fire.gap) light(g, ahead(from, angle, d), g.time, CFG.fire.trail)
+    return []
+  }
+  g.boss.pos = ahead(to, angle, -(CFG.bossBody + CFG.tree.r))
+  hit.tree.growsAt = null
+  const at = { ...hit.tree.pos }
+  if (g.trees.every((t) => t.growsAt === null)) g.trees = plant(g.time + CFG.tree.regrow, angle)
+  return topple(g, at)
 }
 
 /** The hunter farthest from any teammate, unless someone is taunting. */
@@ -29,6 +66,15 @@ function aimAt(g: Game, kind: Move, target: Player, raging: boolean, left: numbe
   const a = CFG.attacks
   const at = { ...b.pos }
   switch (kind) {
+    case 'stampede': {
+      b.angle = angleTo(b.pos, target.pos)
+      let length = treeAhead(g, at, b.angle, a.stampede.w)?.along ?? CFG.arena * 2
+      while (length > 0.5 && Math.hypot(...Object.values(ahead(at, b.angle, length))) > CFG.arena) length -= 0.25
+      return { shape: 'lane', from: at, to: ahead(at, b.angle, length), w: a.stampede.w }
+    }
+    case 'toss':
+      b.angle = angleTo(b.pos, target.pos)
+      return { shape: 'arc', at, angle: b.angle, half: a.toss.half, r: a.toss.r }
     case 'charge': {
       b.angle = angleTo(b.pos, target.pos)
       let length = a.charge.length
@@ -38,7 +84,8 @@ function aimAt(g: Game, kind: Move, target: Player, raging: boolean, left: numbe
     case 'sweep':
       return { shape: 'arc', at, angle: b.angle + Math.PI, half: a.sweep.half, r: a.sweep.r }
     case 'dive': {
-      const prey = chooseLoner(g, target)
+      const far = Object.values(g.players).filter((p) => !p.statue).sort((x, y) => dist(y.pos, b.pos) - dist(x.pos, b.pos))[0]
+      const prey = b.kind !== 'stag' ? chooseLoner(g, target) : g.time < b.targetUntil ? target : far
       b.angle = angleTo(b.pos, prey.pos)
       return { shape: 'circle', at: { ...prey.pos }, r: a.dive.r }
     }
@@ -74,7 +121,7 @@ function chooseMove(g: Game, rng: Rng): Move | 'hail' {
 }
 
 function begin(g: Game, kind: AttackKind, zone: Zone, windup: number, echo = false): GameEvent {
-  const damage = Math.round(CFG.attacks[kind].damage * MONSTERS[g.boss.kind].damage)
+  const damage = Math.round(CFG.attacks[kind].damage * STAGES[g.stage].damage)
   const attack: Attack = { id: g.nextId++, kind, zone, windup, damage, ...(echo && { echo }) }
   g.boss.attack = attack
   g.boss.attackEnds = g.time + windup
@@ -109,7 +156,9 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
   const rage = wild ? CFG.frenzy : monster.rage && b.hp < b.maxHp * monster.rage.at ? monster.rage : null
   if (b.hail) {
     if (g.time < b.hail.nextAt) return []
-    const event = begin(g, 'hail', hailZone(g, rng), CFG.attacks.hail.windup)
+    const zone = hailZone(g, rng)
+    const event = begin(g, 'hail', zone, CFG.attacks.hail.windup)
+    if (b.kind === 'stag' && zone.shape === 'many') for (const z of zone.zones) if (z.shape === 'circle') light(g, z.at, g.time + CFG.attacks.hail.windup, CFG.fire.ember)
     b.hail.nextAt = g.time + (b.kind === 'tollkeeper' ? CFG.attacks.hail.rowStep : CFG.attacks.hail.step) * (rage?.windup ?? 1)
     if (--b.hail.left <= 0) b.hail = null
     return [event]
@@ -119,11 +168,15 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
     if (g.time < b.attackEnds) return []
     b.attack = null
     if (done.kind === 'charge' && done.zone.shape === 'lane') b.pos = { ...done.zone.to }
-    if (done.kind === 'dive' && done.zone.shape === 'circle') b.pos = { ...done.zone.at }
+    if (done.kind === 'dive' && done.zone.shape === 'circle') b.pos = clearOfTrees(g, { ...done.zone.at }, CFG.bossBody)
+    if (done.kind === 'stampede' && done.zone.shape === 'lane') {
+      const fell = crash(g, done.zone.from, done.zone.to)
+      if (fell.length) return fell
+    }
     // The curse replays the slam in the same place.
     if (done.kind === 'glitch') return [begin(g, 'slam', done.zone, CFG.attacks.glitch.repeat, true)]
     const next = b.chain > 0 && chooseTarget(g)
-    if (next && (done.kind === 'charge' || done.kind === 'dive' || done.kind === 'grasp' || done.kind === 'toll')) {
+    if (next && (done.kind === 'charge' || done.kind === 'stampede' || done.kind === 'dive' || done.kind === 'grasp' || done.kind === 'toll')) {
       b.chain--
       b.target = next.id
       return [begin(g, done.kind, aimAt(g, done.kind, next, !!rage, b.chain), CFG.attacks[done.kind].repeat, true)]
@@ -136,6 +189,11 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
   if (!target) return []
   b.target = target.id
   if (g.time >= b.nextAttackAt) {
+    if (b.chain > 0 && monster.chain?.stampede) {
+      // A tree stopped the first stampede, but not the next.
+      b.chain--
+      return [begin(g, 'stampede', aimAt(g, 'stampede', target, !!rage, 0), CFG.attacks.stampede.windup * (rage?.windup ?? 1), true)]
+    }
     const passed = monster.roars.filter((at) => b.hp <= b.maxHp * at).length
     const kind = passed > b.roars ? 'roar' : chooseMove(g, rng)
     b.roars = passed
@@ -150,6 +208,16 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
   }
   const t = turn(angleTo(b.pos, target.pos), b.angle)
   b.angle = turn(b.angle + Math.sign(t) * Math.min(Math.abs(t), monster.turn * dt), 0)
-  if (dist(b.pos, target.pos) > CFG.bossStop) b.pos = ahead(b.pos, angleTo(b.pos, target.pos), monster.walk * (wild ? CFG.frenzy.walk : 1) * dt)
+  const pace = monster.walk * (wild ? CFG.frenzy.walk : 1) * dt
+  const away = dist(b.pos, target.pos)
+  if (away <= CFG.bossStop && !monster.prowls) return []
+  const goal = away > CFG.bossStop ? ahead(b.pos, angleTo(b.pos, target.pos), pace) : clampToArena(ahead(target.pos, angleTo(target.pos, b.pos) + pace / CFG.bossStop, CFG.bossStop), CFG.arena)
+  const room = CFG.bossBody + CFG.tree.r
+  const tree = treesUp(g).find((o) => dist(o.pos, goal) < room)
+  if (tree) {
+    // Walks around it, on the side closer to its prey.
+    const a = angleTo(tree.pos, b.pos)
+    b.pos = ahead(tree.pos, a + (Math.sign(turn(angleTo(tree.pos, target.pos), a)) || 1) * (pace / room), room)
+  } else b.pos = goal
   return []
 }

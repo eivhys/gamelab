@@ -2,6 +2,7 @@ import { CFG, STARTERS } from './game/config'
 import { ahead, angleTo, autoAim, clampToArena, dist, inZone, mobsInReach, struck } from './game/geometry'
 import { slotFor } from './game/loot'
 import { fighting, reachOf } from './game/sim'
+import { clearOfTrees } from './game/terrain'
 import type { Attack, Phase, Vec, Weapon } from './game/types'
 import { cooldownOf, dodgeCooldown, walkSpeed } from './game/upgrades'
 import type { Session } from './net/session'
@@ -13,19 +14,21 @@ export type Input = { x: number; z: number; aim: Vec | null; attack: boolean; do
 const STICK = 46
 
 /** Half-angle in front of the player that each weapon covers. */
-const SPREAD = { longsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8, fan: 0.6, cage: Math.PI, chain: 0.6, grave: 1.2, bell: Math.PI }
+const SPREAD = { longsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8, fan: 0.6, cage: Math.PI, chain: 0.6, grave: 1.2, bell: Math.PI, bow: 0.3, hooves: Math.PI }
 
 /** Your own hunter: moves instantly on your screen and decides whether attacks hit you. */
 export function createLocalPlayer(session: Session) {
   let phase: Phase | undefined
   let pending: { attack: Attack; lands: number; inside: number }[] = []
-  let dash: { angle: number; speed: number; until: number; lance: string | null; weapon?: 'lance' | 'beak'; hit: boolean; from: Vec } | null = null
+  let dash: { angle: number; speed: number; until: number; lance: string | null; weapon?: 'lance' | 'beak' | 'hooves'; hit: boolean; from: Vec } | null = null
   let dodgeReady = 0
   let askedForLoot = 0
   /** When each item (by id) or starting weapon (by name) can be used again. */
   let ready: Record<string, number> = {}
   /** The shield item that's raised, if any. */
   let raised: string | undefined
+  /** The bow item that's being drawn, if any. */
+  let drawn: { id: string; since: number } | null = null
   let held: Input | undefined
   let stun: { until: number; slideUntil: number; angle: number } | null = null
 
@@ -34,6 +37,8 @@ export function createLocalPlayer(session: Session) {
     aim: 0,
     blocking: false,
     dodging: false,
+    /** How far the bow is drawn, from 0 to 1. */
+    draw: 0,
     swungAt: -9,
     /** Seconds until an item (by id) or starting weapon (by name) can be used again. */
     cooldown: (key: string, now: number) => Math.max(0, (ready[key] ?? 0) - now),
@@ -62,8 +67,9 @@ export function createLocalPlayer(session: Session) {
 
     onStun(kind: 'roar' | 'down', from: Vec, now: number) {
       stun = { until: now + CFG.stun[kind], slideUntil: kind === 'down' ? now + CFG.stun.pushTime : 0, angle: angleTo(from, me.pos) }
-      dash = null
+      dash = drawn = null
       raised = undefined
+      me.draw = 0
       me.blocking = me.dodging = false
     },
 
@@ -84,7 +90,8 @@ export function createLocalPlayer(session: Session) {
         phase = g.phase
         me.pos = { ...self.pos }
         pending = []
-        dash = null
+        dash = drawn = null
+        me.draw = 0
         ready = {}
         raised = undefined
         me.blocking = false
@@ -97,7 +104,8 @@ export function createLocalPlayer(session: Session) {
       held = input
       if (!fighting(g)) return
       if (self.statue) {
-        dash = null
+        dash = drawn = null
+        me.draw = 0
         pending = []
         raised = undefined
         me.blocking = me.dodging = false
@@ -108,11 +116,11 @@ export function createLocalPlayer(session: Session) {
       const down = g.time < boss.toppledUntil
       const pressed = (k: 'dodge' | 'q' | 'e') => input[k] && !before?.[k]
       /** Hits whatever is in reach. */
-      const strike = (weapon: Weapon, spread: number, item?: string) => {
+      const strike = (weapon: Weapon, spread: number, item?: string, draw?: number) => {
         const reach = reachOf(weapon, g.items[item ?? '']?.cursed)
         const part = struck(boss, me.pos, me.aim, reach, spread, down)
         const mobs = mobsInReach(g, me.pos, me.aim, reach, spread).slice(0, CFG.weapons[weapon].crowd)
-        if (part || mobs.length) session.send({ t: 'hit', weapon, part, ...(mobs.length && { mobs }), ...(item && { item }) })
+        if (part || mobs.length) session.send({ t: 'hit', weapon, part, ...(mobs.length && { mobs }), ...(item && { item }), ...(draw !== undefined && { draw }) })
       }
       /** The dash stabs the boss on contact, in any direction, and every crustling along the way. */
       const lance = (d: NonNullable<typeof dash>, ending: boolean) => {
@@ -135,7 +143,8 @@ export function createLocalPlayer(session: Session) {
       }
 
       if (dash && now >= dash.until - 1e-9) {
-        if (dash.lance && !dash.hit) lance(dash, true)
+        if (dash.weapon === 'hooves') strike('hooves', SPREAD.hooves, dash.lance!)
+        else if (dash.lance && !dash.hit) lance(dash, true)
         dash = null
       }
       if (!dash && !stun) me.aim = angleTo(me.pos, input.aim ?? autoAim(boss, me.pos, Object.values(g.mobs).filter((m) => g.time >= m.emergesAt), down))
@@ -156,15 +165,33 @@ export function createLocalPlayer(session: Session) {
         if (kind === 'heart') return
         if (kind === 'charm') {
           if (pressed(k)) session.send({ t: 'charm' })
+        } else if (kind === 'bow') {
+          if (input[k] && !drawn && !raised && me.cooldown(id, now) === 0) drawn = { id, since: now }
+        } else if (kind === 'cloak') {
+          if (pressed(k) && me.cooldown(id, now) === 0) announce(kind, id)
         } else if (kind !== 'shield' && pressed(k) && me.cooldown(id, now) === 0) {
-          if (kind !== 'lance' && kind !== 'beak') swing(kind, id)
+          if (kind !== 'lance' && kind !== 'beak' && kind !== 'hooves') swing(kind, id)
           else if (!dash) {
             announce(kind, id)
-            dash = { angle: me.aim, speed: CFG.lanceDash.distance / CFG.lanceDash.time, until: now + CFG.lanceDash.time, lance: id, weapon: kind, hit: false, from: me.pos }
+            const { distance, time } = kind === 'hooves' ? CFG.hooves : CFG.lanceDash
+            dash = { angle: me.aim, speed: distance / time, until: now + time, lance: id, weapon: kind, hit: false, from: me.pos }
           }
         }
       })
-      if (input.attack && !me.blocking && !dash && me.cooldown(starter, now) === 0) swing(starter)
+      if (drawn) {
+        me.draw = Math.min(1, (now - drawn.since) / CFG.bow.draw)
+        const key = (['q', 'e'] as const)[self.items.indexOf(drawn.id)]
+        if (!key || !input[key]) {
+          // Letting go shoots, unless the bow is gone.
+          if (key) {
+            announce('bow', drawn.id)
+            strike('bow', SPREAD.bow, drawn.id, me.draw)
+          }
+          drawn = null
+          me.draw = 0
+        }
+      }
+      if (input.attack && !me.blocking && !drawn && !dash && me.cooldown(starter, now) === 0) swing(starter)
       if (pressed('dodge') && !dash && now >= dodgeReady) {
         const moving = input.x || input.z
         dash = {
@@ -178,19 +205,21 @@ export function createLocalPlayer(session: Session) {
         dodgeReady = now + dodgeCooldown(self)
       }
       // The gale beak carries you through attacks.
-      me.dodging = !!dash && dash.weapon !== 'lance'
+      me.dodging = !!dash && dash.weapon !== 'lance' && dash.weapon !== 'hooves'
 
       if (stun && now < stun.slideUntil) me.pos = ahead(me.pos, stun.angle, (CFG.stun.push / CFG.stun.pushTime) * dt)
       else if (dash) {
         me.pos = ahead(me.pos, dash.angle, dash.speed * dt)
-        if (dash.lance && !dash.hit) lance(dash, false)
+        if (dash.lance && !dash.hit && dash.weapon !== 'hooves') lance(dash, false)
       } else {
         const length = Math.hypot(input.x, input.z)
-        const speed = walkSpeed(self) * (me.blocking ? 0.5 : 1) * dt
+        const speed = walkSpeed(self) * (me.blocking || drawn ? 0.5 : 1) * dt
         if (length) me.pos = { x: me.pos.x + (input.x / length) * speed, z: me.pos.z + (input.z / length) * speed }
         const d = dist(me.pos, boss.pos)
         if (d < CFG.bossBody) me.pos = ahead(boss.pos, d ? angleTo(boss.pos, me.pos) : 0, CFG.bossBody)
       }
+      // The hooves leap over trees.
+      if (dash?.weapon !== 'hooves') me.pos = clearOfTrees(g, me.pos, CFG.hunterR)
       me.pos = clampToArena(me.pos, CFG.arena)
 
       const sheltered = () =>

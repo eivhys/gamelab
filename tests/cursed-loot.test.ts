@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { stepBoss } from '../src/game/boss'
-import { CFG, MONSTERS, RUN } from '../src/game/config'
+import { CFG, MONSTERS } from '../src/game/config'
 import { dist, inZone } from '../src/game/geometry'
 import { openSplit, pickUpgrade, settleLoot, setReady, toggleClaim } from '../src/game/loot'
 import { block, closeCall, hitBoss, hurt, pickUp, step, useCharm } from '../src/game/sim'
@@ -53,10 +53,10 @@ test('a run is four monsters with a split between each, and only the last one wi
   expect([g.phase, g.won]).toEqual(['result', true])
 })
 
-test('every monster is tougher than the last, and all but the first have a weak point', () => {
+test('every fight is tougher than the last, and all but the first have a weak point', () => {
   const hp: number[] = []
   const g = fight('a')
-  for (const kind of RUN) {
+  for (const kind of g.run) {
     expect(g.boss.kind).toBe(kind)
     expect(g.boss.weakHp).toBe(kind === 'crustjaw' ? 0 : CFG.weakHp)
     hp.push(g.boss.maxHp)
@@ -342,7 +342,7 @@ function rollFor(kind: MonsterKind, move: string) {
 }
 
 test('every monster has its own moves, and their odds add up', () => {
-  for (const kind of RUN) expect(MONSTERS[kind].moves.reduce((sum, [, odds]) => sum + odds, 0)).toBeCloseTo(1)
+  for (const kind of Object.keys(MONSTERS) as MonsterKind[]) expect(MONSTERS[kind].moves.reduce((sum, [, odds]) => sum + odds, 0)).toBeCloseTo(1)
   const moves = (kind: MonsterKind) => MONSTERS[kind].moves.map(([k]) => k)
   expect(moves('mourngale')).toEqual(['dive', 'volley', 'shriek', 'hail'])
   expect(moves('tollkeeper')).toEqual(['grasp', 'toll', 'slam', 'hail'])

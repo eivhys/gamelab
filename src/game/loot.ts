@@ -1,5 +1,5 @@
-import { CFG, DROPS, RUN, TYPE_OF } from './config'
-import type { Game, Item, ItemKind, Player, Rng, UpgradeKind, Vec } from './types'
+import { CFG, DROPS, TYPE_OF } from './config'
+import type { Game, Item, ItemKind, MonsterKind, Player, Rng, UpgradeKind, Vec } from './types'
 
 export function addItem(g: Game, kind: ItemKind, pos: Vec | null, cursed = false): string {
   const id = `i${g.nextId++}`
@@ -12,7 +12,7 @@ export function openSplit(g: Game, rng: Rng): void {
   for (const p of Object.values(g.players)) p.items = []
   for (const i of Object.values(g.items)) Object.assign(i, { pos: null, claims: [], charge: undefined })
   addItem(g, 'charm', null)
-  if (RUN[g.stage] === 'cursed') addItem(g, 'heart', null)
+  if (g.stage === 1) addItem(g, 'heart', null)
   for (const p of Object.values(g.players)) {
     const left = Object.keys(CFG.upgrades) as UpgradeKind[]
     p.offers = Array.from({ length: CFG.offers }, () => left.splice(Math.floor(rng() * left.length), 1)[0])
@@ -25,10 +25,10 @@ export function pickUpgrade(g: Game, id: string, upgrade: UpgradeKind): void {
   if (g.phase === 'loot' && p?.offers.includes(upgrade)) p.pick = upgrade
 }
 
-/** Loot from later monsters is better: 0 for plain, 1 for cursed, then Mourngale's and the Tollkeeper's. */
+/** Loot from later fights is better: 0 for the first monster's, 1 for any in the middle, and 2 for the last one's. */
 function tier(i: Item): number {
-  if (i.cursed) return 1
-  return Math.max(0, RUN.findLastIndex((m) => Object.values<ItemKind>(DROPS[m]).includes(i.kind) && m !== 'cursed'))
+  const from = (m: MonsterKind) => Object.values<ItemKind>(DROPS[m]).includes(i.kind)
+  return from('tollkeeper') ? 2 : from('crustjaw') && !i.cursed ? 0 : 1
 }
 
 /** Where an item from the ground would go: a free slot, or in place of the weakest worse loot. -1 means nowhere. */

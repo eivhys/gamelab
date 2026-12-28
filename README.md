@@ -18,20 +18,21 @@ One player hosts from their browser and everyone else connects directly to it. T
 | Space | Dodge |
 | Q, E | Use loot |
 
-A run goes like this:
+A run is four fights. It always starts with Old Crustjaw and ends with the Tollkeeper. The two in between are drawn at random from the other three:
 
 | Monster | What to watch for |
 |---|---|
 | Old Crustjaw | Slams, charges, and a tail that sweeps behind it |
 | Cursed Crustjaw | Resists the loot you used most, chains charges, and calls crustlings |
 | Mourngale | Dives at whoever stands alone, fires fans of feathers, shrieks, and rains quills that chase you |
+| Hollow Stag | Stampedes across the whole arena and leaves a burning trail, tosses its antlers, throws burning branches, and leaps at whoever is farthest away. Lure it into a tree to knock it down for 4 seconds |
 | The Tollkeeper | Hands that burst up under everyone, tolls that spread in rings, rows of falling graves with a gap in each, and mourners |
 
-Breaking a part off Mourngale or the Tollkeeper enrages it. Burst a wound with loot to calm it down.
+Breaking a part off Mourngale, the Hollow Stag, or the Tollkeeper enrages it. Burst a wound with loot to calm it down.
 
-The cursed Crustjaw drops cursed loot, which hits harder and has a perk. Mourngale and the Tollkeeper each drop three items of their own. Between fights, everyone picks one of three upgrades for the rest of the run.
+The cursed Crustjaw drops cursed loot, which hits harder and has a perk. Mourngale, the Hollow Stag, and the Tollkeeper each drop three items of their own. Between fights, everyone picks one of three upgrades for the rest of the run.
 
-Every monster roars twice per fight, which stuns everyone in the red circle for a second. Dodge through it, block it, or swing next to a stunned teammate to snap them out of it. Tail sweeps, charges, and dives knock you down.
+Every monster roars twice per fight, which stuns everyone in the red circle for a second. Dodge through it, block it, or swing next to a stunned teammate to snap them out of it. Tail sweeps, charges, stampedes, antler tosses, and dives knock you down.
 
 Pick a starting weapon in the lobby:
 

@@ -3,16 +3,16 @@ import { CFG, STARTERS, TYPE_OF } from '../game/config'
 import { ahead, angleTo, bodyPoint, dist, tailPoint, turn } from '../game/geometry'
 import { fighting, reachOf } from '../game/sim'
 import type { Attack, Game, GameEvent, HitPart, Item, MonsterKind, Player, Vec, Weapon, Zone } from '../game/types'
-import { COLORS, ORANGE, crustlingModel, dispose, hunterModel, lootModel, scenery } from './models'
+import { COLORS, ORANGE, arenaTree, crustlingModel, dispose, hunterModel, lootModel, scenery } from './models'
 import type { Sound } from '../audio'
 import { type BossHooks, createBoss } from './boss'
-import { fallingModel, mournerModel } from './monsters'
+import { GHOSTFIRE, fallingModel, mournerModel } from './monsters'
 import { createEffects } from './effects'
 import { FOG, createRetroRenderer } from './retro'
 
 export type Me = { pos: Vec; aim: number; dodging?: boolean; swungAt?: number; blocking?: boolean }
 
-type Hunter = { model: THREE.Group; key: string; light: THREE.PointLight; ring: THREE.Mesh; dome: THREE.Mesh; aura: THREE.Mesh; mark: THREE.Mesh; swungAt: number; backhand: boolean; walk: number }
+type Hunter = { model: THREE.Group; key: string; light: THREE.PointLight; ring: THREE.Mesh; dome: THREE.Mesh; aura: THREE.Mesh; mark: THREE.Mesh; swungAt: number; backhand: boolean; walk: number; hopAt: number }
 type Warning = { attack: Attack; start: number; group: THREE.Group; grow(t: number): void }
 type Debris = { model: THREE.Object3D; v: THREE.Vector3; spin: number; until: number }
 
@@ -25,7 +25,7 @@ const WARM = 0xffd890
 /** Effect colors avoid red and orange, which mean "move" and "break this part". */
 const SWING: Record<Weapon, number> = {
   longsword: 0xd8f0ff, hammer: 0xb8c0ff, flail: 0xfff0a0, lantern: 0xffe8a0, whip: 0x9dff8a, shield: 0xc8a0ff, lance: 0xf4f0d0,
-  fan: 0xa8b4ff, cage: 0x8dffe0, beak: 0xe8ffb0, chain: 0xc8d0f0, grave: 0xa8c0c8, bell: 0xffe0a0,
+  fan: 0xa8b4ff, cage: 0x8dffe0, beak: 0xe8ffb0, hooves: 0xd8e0c8, cloak: GHOSTFIRE, bow: 0xb8ffe4, chain: 0xc8d0f0, grave: 0xa8c0c8, bell: 0xffe0a0,
 }
 const ease = (dt: number) => 1 - Math.exp(-dt / 0.08)
 const flat = (color: number, opacity: number) =>
@@ -79,7 +79,7 @@ function zoneModel(z: Zone): { group: THREE.Group; grow(t: number): void } {
 }
 
 /** Hangs something above every spot of a hail zone and drops it as the attack lands. */
-function rain(z: ReturnType<typeof zoneModel>, zone: Zone, look: 'quill' | 'grave'): ReturnType<typeof zoneModel> {
+function rain(z: ReturnType<typeof zoneModel>, zone: Zone, look: 'quill' | 'grave' | 'branch'): ReturnType<typeof zoneModel> {
   const things = (zone.shape === 'many' ? zone.zones : []).flatMap((spot, i) => {
     if (spot.shape !== 'circle') return []
     const m = fallingModel(look)
@@ -114,6 +114,19 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   const items = new Map<string, THREE.Group>()
   const mobs = new Map<string, { model: THREE.Group; flash: { value: number }; hitAt: number; up: boolean; biteAt: number; bite: number | null }>()
   const debris: Debris[] = []
+  const trees: THREE.Group[] = []
+  // Every flame in two draws, because a stampede leaves dozens.
+  const MAX_FIRES = 80
+  const many = (geo: THREE.BufferGeometry, material: THREE.Material, count: number) => {
+    const m = new THREE.InstancedMesh(geo, material, count)
+    m.frustumCulled = false
+    m.count = 0
+    scene.add(m)
+    return m
+  }
+  const tongues = many(new THREE.ConeGeometry(0.26, 1, 5).translate(0, 0.5, 0), flat(GHOSTFIRE, 0.8), MAX_FIRES * 4)
+  const danger = many(new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2), flat(RED, 0.3), MAX_FIRES)
+  const friendly = many(new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2), flat(GHOSTFIRE, 0.2), MAX_FIRES)
   let warnings: Warning[] = []
   const effects = createEffects(scene, reducedMotion)
   let last = 0
@@ -127,7 +140,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   }
   const crustjaw = createBoss(scene, effects, hooks, 'crustjaw')
   // The cursed Crustjaw is the same animal.
-  const rigs = { crustjaw, cursed: crustjaw, mourngale: createBoss(scene, effects, hooks, 'mourngale'), tollkeeper: createBoss(scene, effects, hooks, 'tollkeeper') }
+  const rigs = { crustjaw, cursed: crustjaw, mourngale: createBoss(scene, effects, hooks, 'mourngale'), stag: createBoss(scene, effects, hooks, 'stag'), tollkeeper: createBoss(scene, effects, hooks, 'tollkeeper') }
   let rig = crustjaw
   let boss = rig.root
   let kind: MonsterKind = 'crustjaw'
@@ -159,7 +172,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       const aura = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 20).rotateX(-Math.PI / 2), flat(WARM, 0.9))
       const mark = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 4).rotateX(-Math.PI / 2), flat(0xffe23c, 0.95))
       scene.add(ring, light, dome, aura, mark)
-      h = { model: new THREE.Group(), key: '', light, ring, dome, aura, mark, swungAt: -9, backhand: false, walk: 0 }
+      h = { model: new THREE.Group(), key: '', light, ring, dome, aura, mark, swungAt: -9, backhand: false, walk: 0, hopAt: -9 }
       h.model.position.set(p.pos.x, 0, p.pos.z)
       hunters.set(p.id, h)
     }
@@ -184,6 +197,8 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     h.walk = moved > 0.005 && !p.statue ? h.walk + dt * 13 : 0
     m.position.y = p.statue ? 0 : lobby ? Math.abs(Math.sin(now * 2 + p.color)) * 0.04 : Math.abs(Math.sin(h.walk)) * 0.12
     m.rotation.x = me?.dodging ? 0.7 : 0
+    const hop = (now - h.hopAt) / CFG.hooves.time
+    if (hop < 1) m.position.y = Math.sin(hop * Math.PI) * 1.9
     // Thrown on their back, or cowering with their head down.
     const left = g.phase === 'fight' && !p.statue ? p.stun.until - g.time : 0
     if (left > 0 && p.stun.kind === 'down') {
@@ -339,6 +354,48 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     debris.push({ model, v: new THREE.Vector3(Math.sin(a) * 4, 7, Math.cos(a) * 4), spin: 4, until: last + 1.3 })
   }
 
+  function updateTrees(g: Game) {
+    while (trees.length > g.trees.length) dispose(trees.pop()!)
+    while (trees.length < g.trees.length) {
+      const t = arenaTree()
+      scene.add(t)
+      trees.push(t)
+    }
+    g.trees.forEach(({ pos, growsAt }, i) => {
+      const t = trees[i]
+      const size = growsAt === null ? 1 : Math.min(1, Math.max(0, (g.time - growsAt) / 0.6))
+      t.visible = size > 0
+      t.position.set(pos.x, 0, pos.z)
+      t.rotation.y = i * 2.4
+      t.scale.setScalar(size || 1)
+      t.getObjectByName('tree')!.visible = growsAt !== null
+    })
+  }
+
+  const matrix = new THREE.Matrix4()
+  function updateFires(g: Game, now: number) {
+    const lit = g.fires.filter((f) => g.time >= f.from).slice(-MAX_FIRES)
+    let red = 0
+    let green = 0
+    lit.forEach((f, i) => {
+      // Shrinks as it burns out.
+      const life = Math.min(1, (f.until - g.time) / 0.8, 0.3 + (g.time - f.from) / 0.2)
+      for (let j = 0; j < 4; j++) {
+        const a = f.id * 2.4 + j * 1.9
+        const at = ahead(f.pos, a, j ? f.r * 0.55 : 0)
+        const tall = (j ? 0.65 : 1.05) * life * (reducedMotion ? 1 : 1 + Math.sin(now * 11 + a * 3) * 0.25)
+        tongues.setMatrixAt(i * 4 + j, matrix.makeScale(life, tall, life).setPosition(at.x, 0.02, at.z))
+      }
+      matrix.makeScale(f.r, 1, f.r).setPosition(f.pos.x, 0.035 + (i % 9) * 0.001, f.pos.z)
+      if (f.by) friendly.setMatrixAt(green++, matrix)
+      else danger.setMatrixAt(red++, matrix)
+    })
+    tongues.count = lit.length * 4
+    danger.count = red
+    friendly.count = green
+    for (const m of [tongues, danger, friendly]) m.instanceMatrix.needsUpdate = true
+  }
+
   const spot = (id: string) => {
     const h = hunters.get(id)
     return h && { at: { x: h.model.position.x, z: h.model.position.z }, aim: h.model.rotation.y, h }
@@ -364,6 +421,23 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     s.h.swungAt = now
     const { at, aim } = from ?? s
     const color = cursed ? CURSED : SWING[weapon]
+    if (weapon === 'hooves') {
+      s.h.hopAt = now
+      const land = ahead(at, aim, CFG.hooves.distance)
+      for (const i of [0, 1]) effects.ring(land, color, 0.4, 3.4, 0.4, 0.1, CFG.hooves.time + i * 0.08)
+      effects.dust(land, 14, 2, CFG.hooves.time)
+      effects.rocks(land, 8, 0x5a5f7c, CFG.hooves.time)
+      return
+    }
+    if (weapon === 'cloak') {
+      effects.ring(at, color, 0.4, 2.4, 0.5)
+      effects.rise(at, color, 16)
+      return
+    }
+    if (weapon === 'bow') {
+      for (const i of [-0.02, 0, 0.02]) effects.streak(at, aim + i, color, CFG.weapons.bow.reach - 1.5)
+      return
+    }
     if (weapon === 'whip') effects.whip(at, aim, color, reachOf('whip', cursed))
     else if (weapon === 'chain') effects.whip(at, aim, color, CFG.weapons.chain.reach)
     else if (weapon === 'fan') for (const i of [-2, -1, 0, 1, 2]) effects.streak(at, aim + i * 0.12, color, CFG.weapons.fan.reach - 1.5)
@@ -472,6 +546,8 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       for (const p of Object.values(g.players)) updateHunter(p, g, p.id === myId ? me : null, now, dt)
       rig.update(g, now, dt)
       updateItems(g.items, now)
+      updateTrees(g)
+      updateFires(g, now)
       updateMobs(g, now, dt)
       updateDebris(now, dt)
       effects.update(now, dt)
@@ -482,7 +558,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       rig.onEvent(e, now)
       if (e.e === 'attack' || e.e === 'bite') {
         const ground = zoneModel(e.attack.zone)
-        const z = e.attack.kind === 'hail' ? rain(ground, e.attack.zone, rig === rigs.tollkeeper ? 'grave' : 'quill') : ground
+        const z = e.attack.kind === 'hail' ? rain(ground, e.attack.zone, rig === rigs.tollkeeper ? 'grave' : rig === rigs.stag ? 'branch' : 'quill') : ground
         scene.add(z.group)
         warnings.push({ attack: e.attack, start: now, ...z })
       } else if (e.e === 'stun' || e.e === 'rescue') {
@@ -495,6 +571,19 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
         } else for (const i of [0, 1, 2]) effects.ring(s.at, 0xffe890, 0.9, 0.3, 0.3, 1.5, i * 0.3)
       } else if (e.e === 'topple') {
         dropWarnings((w) => w.attack.kind !== 'bite')
+        if (e.tree) {
+          effects.rocks(e.tree, 26, 0x9a8ea0)
+          effects.dust(e.tree, 16, 1.8)
+          effects.crack(e.tree, 2.4)
+          const model = arenaTree().children[0]
+          model.position.set(e.tree.x, 0, e.tree.z)
+          scene.add(model)
+          const a = angleTo({ x: boss.position.x, z: boss.position.z }, e.tree)
+          debris.push({ model, v: new THREE.Vector3(Math.sin(a) * 6, 6, Math.cos(a) * 6), spin: 4, until: now + 1.2 })
+        }
+      } else if (e.e === 'burn') {
+        const s = spot(e.id)
+        if (s) effects.sparks(new THREE.Vector3(s.at.x, 0.7, s.at.z), GHOSTFIRE, 7, 4, 0.16)
       } else if (e.e === 'mobhit') {
         const m = mobs.get(e.id)
         if (m) m.hitAt = now

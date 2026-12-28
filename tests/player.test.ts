@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { CFG } from '../src/game/config'
+import { dist } from '../src/game/geometry'
 import { beforeEach, expect, test } from 'vitest'
 import type { Attack, Game } from '../src/game/types'
 import type { Session } from '../src/net/session'
@@ -421,4 +423,54 @@ test('swinging at a fallen boss hits its head where it lies', () => {
   g.players.a.pos = { x: -4.1, z: 2.8 }
   player().run(0.05, { attack: true, aim: { x: -4.1, z: 0.9 } })
   expect(sent).toMatchObject([{ t: 'hit', weapon: 'longsword', part: 'horn' }])
+})
+
+test('nobody walks through a tree', () => {
+  g.trees = [{ pos: { x: 0, z: 8 }, growsAt: 0 }]
+  g.players.a.pos = { x: 0.1, z: 11 }
+  const { p, run } = player()
+  run(2, { z: -1 })
+  expect(dist(p.pos, { x: 0, z: 8 })).toBeGreaterThan(CFG.tree.r)
+  g.trees[0].growsAt = null
+})
+
+test('the bow shoots on release, harder the longer you draw, and slows you down', () => {
+  const bow = give(g, 'a', 'bow')
+  const { p, run, now } = player()
+  run(CFG.bow.draw + 0.1, { q: true, aim: g.boss.pos })
+  expect(sent).toEqual([])
+  expect(p.draw).toBe(1)
+  run(0.05, { aim: g.boss.pos })
+  expect(swings).toEqual([{ t: 'swing', weapon: 'bow', item: bow }])
+  expect(sent).toMatchObject([{ t: 'hit', weapon: 'bow', draw: 1, item: bow }])
+  expect(p.draw).toBe(0)
+  expect(p.cooldown(bow, now())).toBeGreaterThan(0)
+})
+
+test('a roar makes you drop the draw without shooting', () => {
+  give(g, 'a', 'bow')
+  const { p, run, now } = player()
+  run(0.5, { q: true })
+  p.onStun('roar', { x: 0, z: 0 }, now())
+  run(0.1, {})
+  expect(p.draw).toBe(0)
+  expect(sent.filter((m) => m.t === 'hit')).toEqual([])
+})
+
+test('the hooves leap, then stomp where you land', () => {
+  const hooves = give(g, 'a', 'hooves')
+  g.players.a.pos = { x: 0, z: 7 }
+  const { p, run } = player()
+  run(0.1, { q: true, aim: g.boss.pos })
+  expect(sent.filter((m) => m.t === 'hit')).toEqual([])
+  run(CFG.hooves.time, { aim: g.boss.pos })
+  expect(p.pos.z).toBeLessThan(4)
+  expect(sent.filter((m) => m.t === 'hit')).toMatchObject([{ weapon: 'hooves', item: hooves }])
+})
+
+test('the cloak only needs a swing', () => {
+  const cloak = give(g, 'a', 'cloak')
+  player().run(0.1, { q: true })
+  expect(sent).toEqual([])
+  expect(swings).toEqual([{ t: 'swing', weapon: 'cloak', item: cloak }])
 })

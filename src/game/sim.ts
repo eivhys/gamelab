@@ -1,9 +1,10 @@
-import { stepBoss } from './boss'
-import { CFG, DROPS, MONSTERS, RUN, STARTERS, STUNS, TYPE_OF, WEAK_TO } from './config'
+import { stepBoss, topple } from './boss'
+import { CFG, DROPS, MONSTERS, STAGES, STARTERS, STUNS, TYPE_OF, WEAK_TO, newRun } from './config'
 import { ahead, angleTo, bodyInReach, clampToArena, dist, inZone, mobReach, tailInReach } from './geometry'
 import { spawnSwarm, stepMobs } from './mobs'
 import { addItem, openSplit, settleLoot, slotFor } from './loot'
-import type { Attack, Boss, DamageType, Game, GameEvent, HitPart, Item, ItemKind, Look, Player, Rng, Vec, Weapon } from './types'
+import type { Attack, Boss, DamageType, Game, GameEvent, HitPart, Item, ItemKind, Look, Mob, MonsterKind, Player, Rng, Vec, Weapon } from './types'
+import { plant } from './terrain'
 import { cooldownOf, damageBoost, dodgeReward, healBoost, maxHp, partBoost, reviveSpeed } from './upgrades'
 
 const TYPES: DamageType[] = ['blunt', 'slash', 'pierce']
@@ -13,9 +14,8 @@ export const standing = (g: Game) => Object.values(g.players).filter((p) => !p.s
 
 const unhurt = () => ({ tear: 0, openUntil: 0, toughUntil: 0 })
 
-function newBoss(players: number, stage: number, resist: DamageType | null): Boss {
-  const kind = RUN[stage]
-  const boost = MONSTERS[kind].hp
+function newBoss(players: number, kind: MonsterKind, stage: number, resist: DamageType | null): Boss {
+  const boost = STAGES[stage].hp
   const hp = CFG.bossHp[players - 1] * boost
   const part = CFG.partHp[players - 1] * boost
   return {
@@ -27,7 +27,7 @@ function newBoss(players: number, stage: number, resist: DamageType | null): Bos
     parts: { tail: part, shell: part, horn: part },
     partMax: part,
     wounds: { tail: unhurt(), shell: unhurt(), horn: unhurt() },
-    // The new monsters meet hunters with stronger gear, so their hides tear less easily.
+    // Later monsters meet hunters with stronger gear, so their hides tear less easily.
     tearAt: CFG.wound.tear[players - 1] * (stage > 1 ? boost : 1),
     toppledUntil: 0,
     toppleReadyAt: 0,
@@ -52,13 +52,17 @@ function newBoss(players: number, stage: number, resist: DamageType | null): Bos
 export function newGame(): Game {
   return {
     phase: 'lobby',
+    run: ['crustjaw'],
     stage: 0,
     time: 0,
     phaseEnds: null,
     players: {},
-    boss: newBoss(1, 0, null),
+    boss: newBoss(1, 'crustjaw', 0, null),
     items: {},
     mobs: {},
+    trees: [],
+    fires: [],
+    burnAt: {},
     bites: [],
     dealt: { slash: 0, blunt: 0, pierce: 0 },
     firstBroken: null,
@@ -89,6 +93,7 @@ export function addPlayer(g: Game, id: string, look: Look): boolean {
     stun: { kind: 'roar', until: 0 },
     autoRevive: false,
     cooldowns: {},
+    cloakUntil: 0,
     hurtBy: [],
     upgrades: [],
     offers: [],
@@ -100,14 +105,17 @@ export function addPlayer(g: Game, id: string, look: Look): boolean {
 
 const startPos = (color: number): Vec => ({ x: (color - 1.5) * 1.8, z: 6 })
 
-function startFight(g: Game, stage: number, resist: DamageType | null): GameEvent[] {
+export function startFight(g: Game, stage: number, resist: DamageType | null): GameEvent[] {
   const players = Object.values(g.players)
   g.phase = 'fight'
   g.stage = stage
   g.phaseEnds = null
   g.mobs = {}
   g.bites = []
-  g.boss = newBoss(Math.max(1, players.length), stage, resist)
+  g.fires = []
+  g.burnAt = {}
+  g.trees = g.run[stage] === 'stag' ? plant(g.time) : []
+  g.boss = newBoss(Math.max(1, players.length), g.run[stage], stage, resist)
   // The next monster learns from this fight only.
   g.dealt = { slash: 0, blunt: 0, pierce: 0 }
   g.firstBroken = null
@@ -126,14 +134,16 @@ function startFight(g: Game, stage: number, resist: DamageType | null): GameEven
       stun: { kind: 'roar', until: 0 },
       autoRevive: players.length === 1,
       cooldowns: {},
+      cloakUntil: 0,
       hurtBy: [],
     })
   }
   return [{ e: 'phase', phase: 'fight' }]
 }
 
-export function startRun(g: Game): GameEvent[] {
+export function startRun(g: Game, rng: Rng): GameEvent[] {
   if (g.phase !== 'lobby' || !Object.keys(g.players).length) return []
+  g.run = newRun(rng)
   return startFight(g, 0, null)
 }
 
@@ -152,6 +162,11 @@ export function swing(g: Game, id: string, weapon: Weapon, item?: string): GameE
   const p = g.players[id]
   if (!canUse(g, p, weapon)) return []
   const events: GameEvent[] = [{ e: 'swing', by: id, weapon, ...marked(held(g, p, item)) }]
+  if (weapon === 'cloak') {
+    if (held(g, p, item)?.kind !== 'cloak' || g.time < (p.cooldowns[item!] ?? 0) - CFG.lagTime) return []
+    p.cooldowns[item!] = g.time + cooldownOf(p, 'cloak')
+    p.cloakUntil = g.time + CFG.cloak.time
+  }
   for (const o of standing(g)) {
     if (o === p || o.stun.kind !== 'roar' || g.time >= o.stun.until || dist(p.pos, o.pos) > mobReach(CFG.weapons[weapon].reach) + CFG.lagReach) continue
     o.stun.until = g.time
@@ -181,26 +196,12 @@ function ring(g: Game, holder: Player, tool: string): GameEvent[] {
     }))
 }
 
-/** Knocks the boss over, unless it only just got up. */
-function topple(g: Game): GameEvent[] {
-  const b = g.boss
-  if (g.time < b.toppleReadyAt) return []
-  b.recent = b.recent.filter((a) => a.id !== b.attack?.id && a.kind !== 'hail')
-  b.hail = null
-  b.attack = null
-  b.chain = 0
-  b.toppledUntil = g.time + CFG.wound.topple
-  b.toppleReadyAt = b.toppledUntil + CFG.wound.steady
-  b.nextAttackAt = b.toppledUntil + 1
-  return [{ e: 'topple' }]
-}
-
 /** The boss and any crustlings that one swing hits. */
-export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart | null, mobIds: string[] = [], item?: string): GameEvent[] {
+export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart | null, mobIds: string[] = [], item?: string, draw = 0): GameEvent[] {
   const p = g.players[id]
   const b = g.boss
   const w = CFG.weapons[weapon]
-  if (!canUse(g, p, weapon) || b.hp <= 0) return []
+  if (!canUse(g, p, weapon) || b.hp <= 0 || weapon === 'cloak') return []
   const ready = (key: string) => g.time >= (p.cooldowns[key] ?? 0) - CFG.lagTime
   // Items of the same kind recharge separately, so use any that's ready.
   const tool = isLoot(weapon) ? p.items.find((i) => g.items[i]?.kind === weapon && (item === undefined || item === i) && ready(i)) : ready(weapon) ? weapon : undefined
@@ -219,25 +220,13 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart | 
   p.cooldowns[tool] = g.time + cooldown
   const bash = 1 + (loot?.charge ?? 0) * CFG.cursedLoot.bash
   if (loot?.charge) loot.charge = 0
-  const power = w.damage * (loot?.cursed ? CFG.cursedLoot.damage : 1) * damageBoost(p, weapon) * bash * buff(g, p)
+  const pull = weapon === 'bow' ? CFG.bow.snap + (1 - CFG.bow.snap) * Math.min(1, Math.max(0, draw)) : 1
+  const power = pull * w.damage * (loot?.cursed ? CFG.cursedLoot.damage : 1) * damageBoost(p, weapon) * bash * buff(g, p)
 
   // Count the shield before anything dies, so the order doesn't matter.
   const events = claimed && inReach ? strikeBoss(g, p, weapon, claimed, power, loot) : []
   for (const m of prey) {
-    const amount = Math.min(m.hp, power)
-    m.hp -= amount
-    p.stats.damage += amount
-    const killed = m.hp <= 0
-    // A cursed whip drags in whatever survives it.
-    const pulled = !killed && weapon === 'whip' && !!loot?.cursed
-    events.push({ e: 'mobhit', by: id, weapon, id: m.id, pos: m.pos, amount, killed, ...marked(loot), ...(pulled && { pulled }) })
-    if (killed) delete g.mobs[m.id]
-    if (pulled) {
-      m.pos = ahead(p.pos, angleTo(p.pos, m.pos), Math.min(CFG.bossBody, dist(p.pos, m.pos)))
-      m.bite = null
-      m.readyAt = g.time + CFG.swarm.rest
-    }
-    if (killed || pulled) g.bites = g.bites.filter((a) => a.mob !== m.id)
+    events.push(strikeMob(g, p, weapon, m, power, loot))
   }
   if (loot?.cursed && weapon === 'lance' && events.some((e) => (e.e === 'mobhit' && e.killed) || (e.e === 'hit' && e.wound === 'burst'))) {
     const cut = cooldown * CFG.cursedLoot.lanceCut
@@ -248,6 +237,24 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart | 
   if (weapon === 'bell') events.push(...ring(g, p, tool))
   if (!isLoot(weapon) && b.attack && inZone(p.pos, b.attack.zone)) events.push(...reward(g, p, 'greed', w.cooldown * CFG.risk.greed))
   return events
+}
+
+function strikeMob(g: Game, p: Player, weapon: Weapon, m: Mob, power: number, loot?: Item): GameEvent {
+  const amount = Math.min(m.hp, power)
+  m.hp -= amount
+  p.stats.damage += amount
+  const killed = m.hp <= 0
+  // A cursed whip drags in whatever survives it.
+  const pulled = !killed && weapon === 'whip' && !!loot?.cursed
+  const event: GameEvent = { e: 'mobhit', by: p.id, weapon, id: m.id, pos: m.pos, amount, killed, ...marked(loot), ...(pulled && { pulled }) }
+  if (killed) delete g.mobs[m.id]
+  if (pulled) {
+    m.pos = ahead(p.pos, angleTo(p.pos, m.pos), Math.min(CFG.bossBody, dist(p.pos, m.pos)))
+    m.bite = null
+    m.readyAt = g.time + CFG.swarm.rest
+  }
+  if (killed || pulled) g.bites = g.bites.filter((a) => a.mob !== m.id)
+  return event
 }
 
 const buff = (g: Game, p: Player) => (g.time < p.buffUntil ? CFG.lantern.buff : 1)
@@ -380,14 +387,24 @@ function stun(g: Game, p: Player, attack: Attack): GameEvent[] {
   return [{ e: 'stun', id: p.id, kind, from: { ...(attack.zone.shape === 'circle' ? attack.zone.at : g.boss.pos) } }]
 }
 
+/** Nothing hurts a hunter who's down or just got up. */
+const safe = (g: Game, p: Player) => p.stun.kind === 'down' && p.stun.until > 0 && g.time < p.stun.until + CFG.stun.safe
+
 export function hurt(g: Game, id: string, attackId: number): GameEvent[] {
   const p = g.players[id]
   const attack = [...g.boss.recent, ...g.bites].find((a) => a.id === attackId)
   if (!fighting(g) || !p || p.statue || !attack || p.hurtBy.includes(attackId)) return []
-  if (p.stun.kind === 'down' && g.time < p.stun.until + (p.stun.until && CFG.stun.safe)) return []
+  if (safe(g, p)) return []
   p.hurtBy = [...p.hurtBy, attackId].slice(-20)
-  p.hp = Math.max(0, p.hp - attack.damage)
-  if (p.hp > 0) return stun(g, p, attack)
+  const fell = harm(g, p, attack.damage)
+  return p.hp > 0 && !fell.length ? stun(g, p, attack) : fell
+}
+
+/** Takes health away. Returns what happens if that was the last of it. */
+function harm(g: Game, p: Player, damage: number): GameEvent[] {
+  const { id } = p
+  p.hp = Math.max(0, p.hp - damage)
+  if (p.hp > 0) return []
   const heart = p.items.find((i) => g.items[i]?.kind === 'heart')
   if (heart) {
     p.hp = CFG.revive.hp
@@ -444,6 +461,7 @@ function finish(g: Game, won: boolean): GameEvent[] {
   g.won = won
   g.boss.attack = null
   g.mobs = {}
+  g.fires = []
   return [{ e: 'phase', phase: 'result' }]
 }
 
@@ -475,6 +493,38 @@ function stepRevives(g: Game, dt: number): GameEvent[] {
   return events
 }
 
+/** Lays the ember cloak's trail and burns whatever stands in a fire. */
+export function stepFires(g: Game): GameEvent[] {
+  const events: GameEvent[] = []
+  const up = standing(g)
+  for (const p of up) {
+    const last = g.fires.findLast((f) => f.by === p.id)
+    if (g.time < p.cloakUntil && !(last && last.until > g.time + CFG.cloak.burn - 1 && dist(last.pos, p.pos) < CFG.cloak.gap)) g.fires.push({ id: g.nextId++, pos: { ...p.pos }, r: CFG.fire.r, from: g.time, until: g.time + CFG.cloak.burn, by: p.id })
+  }
+  g.fires = g.fires.filter((f) => g.time < f.until)
+  const lit = g.fires.filter((f) => g.time >= f.from)
+  const due = (key: string) => g.time >= (g.burnAt[key] ?? 0) - 1e-9
+  for (const p of up) {
+    if (!due(p.id) || safe(g, p) || !lit.some((f) => !f.by && dist(f.pos, p.pos) <= f.r)) continue
+    g.burnAt[p.id] = g.time + CFG.fire.every
+    events.push({ e: 'burn', id: p.id, amount: CFG.fire.damage }, ...harm(g, p, CFG.fire.damage))
+  }
+  for (const p of Object.values(g.players)) {
+    const key = `by ${p.id}`
+    const own = lit.filter((f) => f.by === p.id)
+    if (!own.length || !due(key)) continue
+    const touches = (at: Vec, r: number) => own.some((f) => dist(f.pos, at) <= f.r + r)
+    const power = CFG.weapons.cloak.damage * damageBoost(p, 'cloak') * buff(g, p)
+    const burnt = [
+      ...(g.boss.hp > 0 && touches(g.boss.pos, CFG.bossBody) ? strikeBoss(g, p, 'cloak', 'body', power) : []),
+      ...Object.values(g.mobs).filter((m) => g.time >= m.emergesAt && touches(m.pos, CFG.swarm.r)).map((m) => strikeMob(g, p, 'cloak', m, power)),
+    ]
+    if (burnt.length) g.burnAt[key] = g.time + CFG.fire.every
+    events.push(...burnt)
+  }
+  return events
+}
+
 /** Advances the whole game by dt seconds. Only the host calls this. */
 export function step(g: Game, dt: number, rng: Rng): GameEvent[] {
   g.time += dt
@@ -489,9 +539,10 @@ export function step(g: Game, dt: number, rng: Rng): GameEvent[] {
   for (const p of players) p.threat *= 0.5 ** (dt / CFG.threatHalfLife)
   const b = g.boss
   if (b.hp <= 0) {
-    if (g.stage === RUN.length - 1) return finish(g, true)
+    if (g.stage === g.run.length - 1) return finish(g, true)
     openSplit(g, rng)
     g.mobs = {}
+    g.fires = []
     b.attack = null
     g.phase = 'loot'
     g.phaseEnds = g.time + CFG.lootTime
@@ -501,7 +552,7 @@ export function step(g: Game, dt: number, rng: Rng): GameEvent[] {
   if (!players.some((p) => !p.statue || p.autoRevive)) return finish(g, false)
 
   if (g.stage > 0 && b.weakHp === 0 && g.time >= b.weakBackAt) b.weakHp = CFG.weakHp
-  const events = [...stepRevives(g, dt), ...stepBoss(g, dt, rng), ...stepMobs(g, dt)]
+  const events = [...stepRevives(g, dt), ...stepBoss(g, dt, rng), ...stepMobs(g, dt), ...stepFires(g)]
   if (b.hp <= b.maxHp * (MONSTERS[b.kind].swarm?.at[b.waves] ?? -1)) {
     b.waves++
     events.push(...spawnSwarm(g, rng))

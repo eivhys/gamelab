@@ -1,4 +1,4 @@
-export type Sound = 'stun' | 'toll' | 'shriek' | 'block' | 'crunch' | 'snap' | 'tear' | 'burst' | 'roar' | 'growl' | 'slam' | 'whoosh' | 'swing' | 'heavy' | 'heal' | 'risk' | 'warn' | 'hit' | 'break' | 'fall' | 'revive'
+export type Sound = 'burn' | 'stun' | 'toll' | 'shriek' | 'block' | 'crunch' | 'snap' | 'tear' | 'burst' | 'roar' | 'growl' | 'slam' | 'whoosh' | 'swing' | 'heavy' | 'heal' | 'risk' | 'warn' | 'hit' | 'break' | 'fall' | 'revive'
 
 /** [wave, start Hz, end Hz, seconds, volume], played one after another. */
 type Note = [OscillatorType, number, number, number, number]
@@ -7,6 +7,7 @@ const SOUNDS: Record<Sound, Note[]> = {
   toll: [['sine', 131, 130, 0.12, 0.2], ['triangle', 98, 96, 0.9, 0.2]],
   shriek: [['sawtooth', 700, 2300, 0.12, 0.08], ['sawtooth', 2300, 1500, 0.4, 0.09], ['square', 1500, 300, 0.25, 0.07]],
   block: [['square', 300, 500, 0.06, 0.06], ['triangle', 900, 1100, 0.12, 0.07]],
+  burn: [['sawtooth', 240, 900, 0.05, 0.05], ['square', 700, 160, 0.08, 0.05]],
   crunch: [['square', 420, 90, 0.08, 0.08], ['triangle', 240, 70, 0.1, 0.1]],
   snap: [['square', 520, 700, 0.05, 0.025]],
   tear: [['sawtooth', 900, 180, 0.14, 0.09], ['square', 260, 520, 0.12, 0.06]],

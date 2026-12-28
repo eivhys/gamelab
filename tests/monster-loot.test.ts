@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { stepBoss } from '../src/game/boss'
-import { CFG, DROPS, MONSTERS } from '../src/game/config'
+import { CFG, DROPS, MONSTERS, STAGES } from '../src/game/config'
 import { dist, inZone } from '../src/game/geometry'
 import { slotFor } from '../src/game/loot'
 import { closeCall, hitBoss, hurt } from '../src/game/sim'
@@ -60,8 +60,8 @@ test('better loot replaces the weakest thing you hold, but never a charm', () =>
   give(g, 'a', 'lance')
   expect(slotFor(g, a, g.items[drop(g, 'fan', at)])).toBe(1)
   a.items = [give(g, 'a', 'fan'), whip]
-  expect(slotFor(g, a, g.items[drop(g, 'bell', at)])).toBe(1)
-  expect(slotFor(g, a, g.items[drop(g, 'cage', at)])).toBe(1)
+  expect(slotFor(g, a, g.items[drop(g, 'bell', at)])).toBe(0)
+  expect(slotFor(g, a, g.items[drop(g, 'cage', at)])).toBe(-1)
   a.items = []
   give(g, 'a', 'bell')
   give(g, 'a', 'charm')
@@ -158,7 +158,7 @@ test('hail hurts once per drop, and dodging it is no close call', () => {
   expect(closeCall(g, 'a', id)).toEqual([])
   hurt(g, 'a', id)
   hurt(g, 'a', id)
-  expect(g.players.a.hp).toBe(100 - Math.round(CFG.attacks.hail.damage * MONSTERS.mourngale.damage))
+  expect(g.players.a.hp).toBe(100 - Math.round(CFG.attacks.hail.damage * STAGES[2].damage))
 })
 
 test('toppling the boss stops the hail, including drops still in the air', () => {

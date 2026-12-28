@@ -63,7 +63,7 @@ export async function hostSession(transport: Transport, code: string, look: Look
         publish(swing(g, id, m.weapon, m.item))
         break
       case 'hit':
-        publish(hitBoss(g, id, m.weapon, m.part, m.mobs, m.item))
+        publish(hitBoss(g, id, m.weapon, m.part, m.mobs, m.item, m.draw))
         break
       case 'hurt':
         publish(hurt(g, id, m.attack))
@@ -129,7 +129,7 @@ export async function hostSession(transport: Transport, code: string, look: Look
     move: (pos, aim, blocking) => movePlayer(g, myId, pos, aim, blocking),
     onEvents: (f) => void listeners.push(f),
     onEnd: () => {},
-    startRun: () => publish(startRun(g)),
+    startRun: () => publish(startRun(g, rng)),
     playAgain: () => backToLobby(g),
     tick(dt) {
       for (const [id, guest] of guests) if ((guest.silent += dt) > SILENCE) drop(id)

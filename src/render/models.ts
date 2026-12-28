@@ -321,6 +321,12 @@ export function lootModel({ kind, cursed }: Pick<Item, 'kind' | 'cursed'>, m: (c
       }))
     case 'beak':
       return group(kind, limb([0, -0.55, 0], [0, 0.2, 0], 0.045, 0.05, m(0x39405e), 5), limb([0, 0.15, 0], [0.03, 0.65, 0], 0.17, 0.1, m(BONE), 5), limb([0.03, 0.65, 0], [0.24, 1.15, 0], 0.1, 0.01, m(BONE), 5), ball([0, 0.25, 0.14], 0.05, m(0xe0ff70, 0xc0ff30), 4))
+    case 'hooves':
+      return group(kind, ...[-1, 1].flatMap((s) => [limb([s * 0.14, -0.05, 0], [s * 0.14, 0.42, 0], 0.11, 0.08, m(0x6a5f68), 5), limb([s * 0.14, -0.2, 0.05], [s * 0.14, -0.02, 0], 0.15, 0.1, m(DARK), 5), ball([s * 0.14, 0.42, 0], 0.09, m(BONE), 5)]))
+    case 'cloak':
+      return group(kind, limb([0, -0.42, -0.08], [0, 0.32, 0], 0.4, 0.17, m(0x7a6a62), 7), ...[-0.26, -0.09, 0.09, 0.26].map((x) => limb([x, -0.5, -0.1], [x * 1.1, -0.18, -0.14], 0.09, 0.01, m(0xa8ffe8, 0x58ffd0), 4)))
+    case 'bow':
+      return group(kind, ...[-1, 1].flatMap((s) => [limb([0, 0, 0], [0.24, s * 0.42, 0], 0.055, 0.045, m(0x8c7c68), 5), limb([0.24, s * 0.42, 0], [0.1, s * 0.85, 0], 0.045, 0.01, m(0x8c7c68), 5), limb([0.22, s * 0.36, 0], [0.45, s * 0.5, 0], 0.035, 0.005, m(BONE), 4), limb([0.1, s * 0.83, 0], [0.1, 0, 0], 0.012, 0.012, m(0xa8ffe8, 0x58ffd0), 3)]))
     case 'chain':
       return group(kind, ...[0, 1, 2, 3, 4].map((i) => {
         const link = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.04, 4, 6), m(0x8a90a8))
@@ -353,6 +359,12 @@ export function hunterModel(look: Look, colorIndex: number, items: Pick<Item, 'k
       g.rotation.z = 0.6
     }
     if (kind === 'fan' || kind === 'grave' || kind === 'chain') g.position.set(kind === 'fan' ? 0 : -0.1, 0.5, -0.34)
+    if (kind === 'cloak') g.position.set(0, 0.5, -0.2)
+    if (kind === 'hooves') g.position.set(0, 0.42, -0.32)
+    if (kind === 'bow') {
+      g.position.set(0.05, 0.62, -0.34)
+      g.rotation.z = 0.5
+    }
     if (kind === 'beak') {
       g.position.set(0.1, 0.65, -0.32)
       g.rotation.z = -0.6
@@ -496,6 +508,18 @@ export function crustlingModel(fx: Pick<RetroOptions, 'glitch' | 'flash'>): THRE
   )
 }
 
+/** A bare, crooked tree. */
+const deadTree = (bark: Mat) => group('tree', limb([0, -0.3, 0], [0.15, 1.7, 0], 0.32, 0.18, bark), limb([0.15, 1.6, 0], [-0.5, 3, 0.1], 0.17, 0.03, bark, 5), limb([0.12, 1.5, 0], [0.95, 2.5, -0.2], 0.14, 0.02, bark, 5), limb([-0.2, 2.3, 0], [0.25, 2.95, 0], 0.08, 0.01, bark, 4))
+
+/** A tree inside the arena, pale enough to spot, and the stump it leaves. */
+export function arenaTree(): THREE.Group {
+  const bark = retro(0x9a8ea0)
+  const tree = deadTree(bark)
+  tree.scale.setScalar(1.55)
+  const roots = [0, 1, 2, 3, 4].map((i) => limb([0, 0.25, 0], [Math.sin(i * 1.26) * 0.85, 0, Math.cos(i * 1.26) * 0.85], 0.2, 0.03, bark, 4))
+  return group('arena-tree', tree, group('stump', ...roots, limb([0, -0.1, 0], [0.03, 0.55, 0], 0.5, 0.42, bark, 7)))
+}
+
 export function scenery(arena: number): THREE.Group {
   const g = group('scenery')
   const noise = (n: number) => Math.abs(Math.sin(n * 127.1) * 43758.5) % 1
@@ -528,7 +552,7 @@ export function scenery(arena: number): THREE.Group {
   for (let i = 0; i < 22; i++) {
     const a = noise(i + 20) * Math.PI * 2
     const r = arena + 3 + noise(i + 50) * 12
-    const tree = group('tree', limb([0, -0.3, 0], [0.15, 1.7, 0], 0.32, 0.18, bark), limb([0.15, 1.6, 0], [-0.5, 3, 0.1], 0.17, 0.03, bark, 5), limb([0.12, 1.5, 0], [0.95, 2.5, -0.2], 0.14, 0.02, bark, 5), limb([-0.2, 2.3, 0], [0.25, 2.95, 0], 0.08, 0.01, bark, 4))
+    const tree = deadTree(bark)
     tree.position.set(Math.sin(a) * r, 0, Math.cos(a) * r)
     tree.rotation.y = a * 3
     tree.scale.setScalar(1.1 + noise(i + 80))

@@ -47,3 +47,7 @@ test.each([undefined, '', '   ', '\u0000\u0007', '\u200b\u202e', 42])('blank or 
 test('joined emoji and accents survive', () => expect(cleanLook({ name: 'Åse 👩‍🚀' }).name).toBe('Åse 👩‍🚀'))
 
 test('markup in a name stays literal text', () => expect(cleanLook({ name: '<b>Bo</b>' }).name).toBe('<b>Bo</b>'))
+
+const shot = { t: 'hit', weapon: 'bow', part: 'horn', item: 'i4', draw: 0.5 }
+test('accepts a bow shot', () => expect(parseGuestMsg(shot)).toEqual(shot))
+test.each([NaN, -1, 2, '1', null])('rejects a draw of %j', (draw) => expect(parseGuestMsg({ ...shot, draw })).toBeNull())

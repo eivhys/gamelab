@@ -42,10 +42,25 @@ export const CFG = {
     fan: { damage: 75, cooldown: 4, reach: 11, threat: 1, crowd: 99 },
     cage: { damage: 70, cooldown: 7, reach: 5, threat: 1, crowd: 99 },
     beak: { damage: 120, cooldown: 6, reach: 7, threat: 1, crowd: 99 },
+    hooves: { damage: 85, cooldown: 5, reach: 4.6, threat: 1, crowd: 99 },
+    /** Damage each time its fire burns something. */
+    cloak: { damage: 14, cooldown: 9, reach: 0, threat: 1, crowd: 0 },
+    /** Damage of a full draw. */
+    bow: { damage: 115, cooldown: 4, reach: 14, threat: 1, crowd: 99 },
     chain: { damage: 90, cooldown: 4, reach: 8, threat: 1, crowd: 99 },
     grave: { damage: 160, cooldown: 8, reach: 4.4, threat: 1, crowd: 99 },
     bell: { damage: 100, cooldown: 8, reach: 6.5, threat: 1, crowd: 99 },
   } satisfies Record<Weapon, { damage: number; cooldown: number; reach: number; threat: number; crowd: number }>,
+  /** Seconds to a full draw, and how much of the damage a shot without one does. */
+  bow: { draw: 1.2, snap: 0.3 },
+  hooves: { distance: 5, time: 0.45 },
+  /** How long it leaves fire behind, how far apart, and how long each flame lasts. */
+  cloak: { time: 3, gap: 1, burn: 4 },
+  /** `trail` and `ember` are how many seconds the stag's fire burns, and `every` is the time between burns. */
+  fire: { damage: 4, every: 0.5, r: 1.1, gap: 1.7, trail: 5, ember: 3.5 },
+  tree: { count: 5, ring: 8, r: 0.6, regrow: 5, fall: 4 },
+  /** How far a hunter's middle stays from a tree. */
+  hunterR: 0.4,
   partBonus: 2,
   cageHeal: 20,
   /** How much faster the grave chain tears wounds. */
@@ -73,6 +88,9 @@ export const CFG = {
   attacks: {
     slam: { r: 2.5, windup: 1.3, damage: 35 },
     charge: { w: 2.4, length: 9, windup: 1.5, damage: 45, repeat: 0.75 },
+    /** Runs across the whole arena, or into a tree. */
+    stampede: { w: 2.6, windup: 1.3, damage: 32, repeat: 0.9 },
+    toss: { r: 5, half: rad(65), windup: 1.1, damage: 26 },
     sweep: { r: 5, half: rad(60), windup: 1.1, damage: 30 },
     glitch: { r: 2.5, windup: 1.3, damage: 35, repeat: 0.9 },
     /** Leaps onto a hunter. */
@@ -134,7 +152,7 @@ export const CFG = {
 }
 
 /** Attacks that stun, and how. */
-export const STUNS: Partial<Record<AttackKind, 'roar' | 'down'>> = { roar: 'roar', shriek: 'roar', sweep: 'down', charge: 'down', dive: 'down' }
+export const STUNS: Partial<Record<AttackKind, 'roar' | 'down'>> = { roar: 'roar', shriek: 'roar', sweep: 'down', charge: 'down', stampede: 'down', toss: 'down', dive: 'down' }
 
 /** Starting weapons, in the order the lobby lists them. */
 export const STARTERS: Starter[] = ['longsword', 'hammer', 'flail', 'lantern']
@@ -142,6 +160,7 @@ export const STARTERS: Starter[] = ['longsword', 'hammer', 'flail', 'lantern']
 export const TYPE_OF: Record<Exclude<Weapon, Starter>, DamageType> = {
   whip: 'slash', shield: 'blunt', lance: 'pierce',
   fan: 'slash', cage: 'blunt', beak: 'pierce',
+  hooves: 'slash', cloak: 'blunt', bow: 'pierce',
   chain: 'slash', grave: 'blunt', bell: 'pierce',
 }
 /** The damage type that breaks each part twice as fast. */
@@ -152,6 +171,7 @@ export const DROPS: Record<MonsterKind, Record<Part, LootKind>> = {
   crustjaw: CRUSTJAW,
   cursed: CRUSTJAW,
   mourngale: { tail: 'fan', shell: 'cage', horn: 'beak' },
+  stag: { tail: 'hooves', shell: 'cloak', horn: 'bow' },
   tollkeeper: { tail: 'chain', shell: 'grave', horn: 'bell' },
 }
 
@@ -162,9 +182,6 @@ export type Monster = {
   name: string
   /** Where it lies after a fall: its head (sideways, forward) and how far its tail shifts sideways. */
   lying: { head: [number, number]; tail: number }
-  /** Multiplies CFG.bossHp and CFG.partHp. */
-  hp: number
-  damage: number
   walk: number
   /** Radians per second. Slow enough that you can run around it. */
   turn: number
@@ -176,6 +193,8 @@ export type Monster = {
   roars: number[]
   /** Below this part of its health, it rests less and winds up faster. */
   rage?: { at: number; gap: number; windup: number }
+  /** Circles its prey instead of standing next to it. */
+  prowls?: true
   /** Goes wild after a part breaks. */
   temper?: true
   /** How many of an attack come in a row, normally and in a rage. */
@@ -185,9 +204,9 @@ export type Monster = {
 }
 
 export const MONSTERS: Record<MonsterKind, Monster> = {
-  crustjaw: { name: 'Old Crustjaw', lying: { head: [2, 1.9], tail: 1.8 }, hp: 1, damage: 1, walk: 2, turn: 1.1, gap: 1.6, moves: [['slam', 0.6], ['charge', 0.4]], roars: [0.66, 0.33] },
+  crustjaw: { name: 'Old Crustjaw', lying: { head: [2, 1.9], tail: 1.8 }, walk: 2, turn: 1.1, gap: 1.6, moves: [['slam', 0.6], ['charge', 0.4]], roars: [0.66, 0.33] },
   cursed: {
-    name: 'Cursed Crustjaw', lying: { head: [2, 1.9], tail: 1.8 }, hp: 1.5, damage: 1, walk: 3, turn: 1.5, gap: 0.8,
+    name: 'Cursed Crustjaw', lying: { head: [2, 1.9], tail: 1.8 }, walk: 3, turn: 1.5, gap: 0.8,
     moves: [['slam', 0.35], ['charge', 0.3], ['glitch', 0.35]],
     roars: [0.6, 0.3],
     rage: { at: 0.5, gap: 0.45, windup: 0.85 },
@@ -195,15 +214,23 @@ export const MONSTERS: Record<MonsterKind, Monster> = {
     swarm: { name: 'crustling', at: [0.75, 0.5, 0.25], hp: CFG.swarm.hp },
   },
   mourngale: {
-    name: 'Mourngale', lying: { head: [3.6, 2], tail: 1.8 }, hp: 2.8, damage: 1.2, walk: 3.8, turn: 1.8, gap: 0.8,
+    name: 'Mourngale', lying: { head: [3.6, 2], tail: 1.8 }, walk: 3.8, turn: 1.8, gap: 0.8,
     moves: [['dive', 0.3], ['volley', 0.2], ['shriek', 0.2], ['hail', 0.3]],
     temper: true,
     roars: [0.65, 0.3],
     rage: { at: 0.5, gap: 0.45, windup: 0.85 },
     chain: { dive: [2, 3] },
   },
+  stag: {
+    name: 'Hollow Stag', lying: { head: [4.4, 2.2], tail: 1.5 }, walk: 4, turn: 2, gap: 1,
+    moves: [['stampede', 0.35], ['toss', 0.2], ['hail', 0.25], ['dive', 0.2]],
+    prowls: true,
+    temper: true,
+    roars: [0.65, 0.3],
+    chain: { stampede: [1, 2] },
+  },
   tollkeeper: {
-    name: 'The Tollkeeper', lying: { head: [4.1, 0.9], tail: 0.7 }, hp: 3.8, damage: 1.3, walk: 1.7, turn: 1, gap: 0.9,
+    name: 'The Tollkeeper', lying: { head: [4.1, 0.9], tail: 0.7 }, walk: 1.7, turn: 1, gap: 0.9,
     moves: [['grasp', 0.3], ['toll', 0.3], ['slam', 0.1], ['hail', 0.3]],
     temper: true,
     roars: [0.65, 0.4],
@@ -212,5 +239,12 @@ export const MONSTERS: Record<MonsterKind, Monster> = {
     swarm: { name: 'mourner', at: [0.8, 0.55, 0.3], hp: 100 },
   },
 }
-/** The order a run meets them in. */
-export const RUN: MonsterKind[] = ['crustjaw', 'cursed', 'mourngale', 'tollkeeper']
+/** Each fight of a run multiplies CFG.bossHp, CFG.partHp, and all damage, whichever monster it is. */
+export const STAGES = [{ hp: 1, damage: 1 }, { hp: 1.5, damage: 1 }, { hp: 2.8, damage: 1.2 }, { hp: 3.8, damage: 1.3 }]
+/** Two of these come between the first and the last monster. */
+export const MIDDLE: MonsterKind[] = ['cursed', 'mourngale', 'stag']
+export function newRun(rng: () => number): MonsterKind[] {
+  const left = [...MIDDLE]
+  const draw = () => left.splice(Math.floor(rng() * left.length), 1)[0]
+  return ['crustjaw', draw(), draw(), 'tollkeeper']
+}

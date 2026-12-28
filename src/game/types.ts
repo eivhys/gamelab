@@ -1,12 +1,11 @@
 export type Vec = { x: number; z: number }
 export type Phase = 'lobby' | 'fight' | 'loot' | 'result'
-/** Monsters in the order a run meets them are listed in RUN. */
-export type MonsterKind = 'crustjaw' | 'cursed' | 'mourngale' | 'tollkeeper'
+export type MonsterKind = 'crustjaw' | 'cursed' | 'mourngale' | 'stag' | 'tollkeeper'
 export type DamageType = 'slash' | 'blunt' | 'pierce'
 export type Part = 'tail' | 'shell' | 'horn'
 export type HitPart = Part | 'weak' | 'body'
 /** Loot that hits things, by the monster that drops it. */
-export type LootKind = 'whip' | 'shield' | 'lance' | 'fan' | 'cage' | 'beak' | 'chain' | 'grave' | 'bell'
+export type LootKind = 'whip' | 'shield' | 'lance' | 'fan' | 'cage' | 'beak' | 'hooves' | 'cloak' | 'bow' | 'chain' | 'grave' | 'bell'
 export type ItemKind = LootKind | 'charm' | 'heart'
 export type UpgradeKind = 'tough' | 'strong' | 'savage' | 'quick' | 'light' | 'breaker' | 'caretaker' | 'daredevil'
 export type Starter = 'longsword' | 'hammer' | 'flail' | 'lantern'
@@ -38,6 +37,8 @@ export type Player = {
   autoRevive: boolean
   /** Game time at which each item (by id) or starting weapon (by name) can hit again. */
   cooldowns: Record<string, number>
+  /** The ember cloak leaves fire behind until this game time. */
+  cloakUntil: number
   /** Recent attack ids that already hurt this player or were a close call. */
   hurtBy: number[]
   /** Upgrades picked so far. They last for the run. */
@@ -57,7 +58,7 @@ export type Zone =
   | { shape: 'many'; zones: Zone[] }
   | { shape: 'arc'; at: Vec; angle: number; half: number; r: number }
 
-export type AttackKind = 'slam' | 'charge' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'hail' | 'roar' | 'bite'
+export type AttackKind = 'slam' | 'charge' | 'stampede' | 'toss' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'hail' | 'roar' | 'bite'
 export type Attack = {
   id: number
   kind: AttackKind
@@ -72,6 +73,11 @@ export type Attack = {
 
 /** A crustling. Its bite is the id of the attack it's winding up. */
 export type Mob = { id: string; pos: Vec; angle: number; hp: number; emergesAt: number; readyAt: number; bite: number | null }
+
+/** A dead tree. It stands from the time it grows until something breaks it, which makes the time null. */
+export type Tree = { pos: Vec; growsAt: number | null }
+/** Ghost fire on the ground. It burns monsters if a hunter lit it, and hunters if not. */
+export type Fire = { id: number; pos: Vec; r: number; from: number; until: number; by?: string }
 
 export type Boss = {
   kind: MonsterKind
@@ -112,7 +118,9 @@ export type Boss = {
 
 export type Game = {
   phase: Phase
-  /** Which monster of RUN the team is on. */
+  /** The monsters of this run, in order. */
+  run: MonsterKind[]
+  /** Which monster of the run the team is on. */
   stage: number
   time: number
   phaseEnds: number | null
@@ -120,6 +128,10 @@ export type Game = {
   boss: Boss
   items: Record<string, Item>
   mobs: Record<string, Mob>
+  trees: Tree[]
+  fires: Fire[]
+  /** When fire can burn each hunter again, and when each hunter's own fire can burn monsters again. */
+  burnAt: Record<string, number>
   /** Recent bites, so late "hurt" reports still find their damage. */
   bites: Attack[]
   dealt: Record<DamageType, number>
@@ -139,7 +151,9 @@ export type GameEvent =
   | { e: 'hit'; by: string; weapon: Weapon; part: HitPart; amount: number; resisted: boolean; strong: boolean; wound: 'open' | 'tough' | 'burst' | null; cursed?: true }
   | { e: 'wound'; by: string; part: Part; state: 'open' | 'burst' }
   /** The boss falls over, which calls off its attack. */
-  | { e: 'topple' | 'enrage' | 'calm' }
+  | { e: 'topple'; /** The tree it ran into. */ tree?: Vec }
+  | { e: 'enrage' | 'calm' }
+  | { e: 'burn'; id: string; amount: number }
   | { e: 'heal'; by: string; weapon: 'lantern' | 'charm' | 'cage'; amount: number; ids: string[] }
   /** A risk that took `cut` seconds off this player's item cooldowns. */
   | { e: 'risk'; id: string; kind: 'dodge' | 'greed'; cut: number }

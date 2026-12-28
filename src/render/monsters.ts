@@ -7,7 +7,8 @@ import { type RetroOptions, retro } from './retro'
  * torso, head, jaw, snout, eyes, leg0-1 (arms or wings), leg2-3, tail0-6, and the
  * breakable tail, shell, horn, and weak. All face +z.
  */
-export type Look = 'crustjaw' | 'mourngale' | 'tollkeeper'
+export type Look = 'crustjaw' | 'mourngale' | 'stag' | 'tollkeeper'
+export const GHOSTFIRE = 0x58ffd0
 type Fx = Pick<RetroOptions, 'glitch' | 'flash' | 'dissolve'>
 
 function paints(fx: Fx) {
@@ -125,6 +126,74 @@ function mourngale(fx: Fx): THREE.Group {
   return group('boss', torso, stilt('leg2', -1), stilt('leg3', 1))
 }
 
+/** Tongues of ghost fire. */
+const flames = (spots: P[], size = 1) => {
+  const fire = retro(0xa8ffe8, { glow: GHOSTFIRE, glowPower: 1.3 })
+  return spots.flatMap(([x, y, z]) => [limb([x, y - 0.1, z], [x, y + 0.62 * size, z - 0.08], 0.17 * size, 0.01, fire, 5), limb([x + 0.1 * size, y - 0.05, z], [x + 0.18 * size, y + 0.36 * size, z], 0.1 * size, 0.01, fire, 4)])
+}
+
+/** The forest it died in still burns in its antlers. It runs on four legs and drags a rotten third pair. */
+function stag(fx: Fx): THREE.Group {
+  const { m, part, gash } = paints(fx)
+  const flesh = m(0x4a4658)
+  const dark = m(0x15121e)
+  const bone = m(BONE)
+  const moss = m(0x4f6b58)
+
+  const leg = (name: string, s: number, z: number, bend: number) =>
+    joint(name, [s * 0.5, 2.3, z],
+      limb([s * 0.5, 2.4, z], [s * 0.62, 1.25, z + bend], 0.27, 0.13, flesh), limb([s * 0.62, 1.25, z + bend], [s * 0.6, 0.22, z - bend * 0.3], 0.11, 0.08, bone, 5),
+      limb([s * 0.6, 0.25, z - bend * 0.3], [s * 0.6, 0, z - bend * 0.3 + 0.1], 0.12, 0.17, dark, 5))
+
+  // Only a torn pelt covers the hollow chest.
+  const pelt = part(0x7a6a62)
+  const scrap = part(0x5d5058)
+  const shell = group('shell',
+    ball([0, 3.02, -0.1], [0.66, 0.3, 1.15], pelt, 7), ball([0, 3.05, 0.85], [0.56, 0.42, 0.5], scrap, 6),
+    ...both((s) => [0, 1, 2, 3].map((i) => limb([s * 0.52, 3, 0.75 - i * 0.55], [s * (0.86 - (i % 2) * 0.12), 1.95 + (i % 2) * 0.35, 0.65 - i * 0.55], 0.3, 0.03, i % 2 ? scrap : pelt, 3))))
+  const ribs = both((s) => [0, 1, 2, 3].flatMap((i) => {
+    const z = 0.75 - i * 0.42
+    return [limb([s * 0.08, 2.95, z], [s * 0.6, 2.5, z], 0.08, 0.07, bone, 4), limb([s * 0.6, 2.5, z], [s * 0.2, 1.85, z + 0.1], 0.07, 0.02, bone, 4)]
+  }))
+
+  // The dead hind legs hang off a bare spine.
+  const spine = part(0xb8b094)
+  const rot = part(0x6a5f68)
+  const tail = tailOf([0, 2.5, -1.15], Array.from({ length: 7 }, (_, i): P => [0, -Math.min(1.75, 0.12 + i * i * 0.075), -0.42 - i * 0.45]), (i, step) => [
+    limb([0, 0, 0], step, 0.2 - i * 0.015, 0.17 - i * 0.015, i < 2 ? rot : spine, 5), limb([step[0] / 2, step[1] / 2 + 0.1, step[2] / 2], [step[0] / 2, step[1] / 2 + 0.42, step[2] / 2 - 0.15], 0.08, 0.01, spine, 3),
+    ...(i === 2 ? [ball([0, 0, -0.1], [0.42, 0.32, 0.4], rot, 6), ...both((s) => [limb([s * 0.3, 0, -0.1], [s * 0.55, -0.85, -0.75], 0.24, 0.13, rot), limb([s * 0.55, -0.85, -0.75], [s * 0.5, -1.45, -1.75], 0.11, 0.08, spine, 5), limb([s * 0.5, -1.45, -1.75], [s * 0.5, -1.55, -2.05], 0.11, 0.17, rot, 5)])] : []),
+    ...(i > 0 && i < 6 ? [gash(`gash-tail${i}`, [[0, 0.22, step[2] / 2], [0.24, 0.09, 0.09]])] : []),
+  ])
+
+  const rack = part(0x8c7c68)
+  const horn = group('horn', ...both((s) => [
+    limb([s * 0.16, 4.25, 1.95], [s * 0.85, 5.1, 1.6], 0.13, 0.1, rack, 5), limb([s * 0.85, 5.1, 1.6], [s * 1.75, 5.55, 1.7], 0.1, 0.07, rack, 5), limb([s * 1.75, 5.55, 1.7], [s * 2.15, 6.3, 1.9], 0.07, 0.01, rack, 4),
+    limb([s * 0.5, 4.67, 1.78], [s * 0.75, 4.85, 2.75], 0.08, 0.01, rack, 4), limb([s * 0.85, 5.1, 1.6], [s * 0.7, 6.1, 1.35], 0.08, 0.01, rack, 4), limb([s * 1.3, 5.32, 1.65], [s * 1.35, 6.35, 1.5], 0.07, 0.01, rack, 4), limb([s * 1.6, 5.47, 1.68], [s * 2.35, 5.45, 2.25], 0.07, 0.01, rack, 4),
+  ]))
+  const fire = group('flames', ...both((s) => flames([[s * 0.75, 5.85, 1.4], [s * 1.35, 6.05, 1.55], [s * 2.05, 6.05, 1.85], [s * 1, 5.2, 1.65]], 1.15)))
+  const heart = group('embers', ...flames([[0, 2.2, 0.35], [0.12, 2.15, -0.25]], 0.9))
+  const eye = m(0xc8fff0, GHOSTFIRE, 1)
+  const eyes = group('eyes', ...both((s) => [ball([s * 0.24, 4.12, 2.32], [0.09, 0.12, 0.12], eye, 5)]))
+  const jaw = joint('jaw', [0, 3.85, 2.1], limb([0, 3.82, 2.15], [0, 3.42, 3.05], 0.2, 0.08, bone, 5), ...both((s) => [0, 1, 2].map((i) => limb([s * 0.12, 3.72 - i * 0.1, 2.5 + i * 0.2], [s * 0.12, 3.92 - i * 0.1, 2.52 + i * 0.2], 0.035, 0.005, bone, 3))))
+  const snout = group('snout')
+  snout.position.set(0, 3.65, 3)
+  const head = joint('head', [0, 3.75, 1.7],
+    ball([0, 4.08, 2.05], [0.32, 0.34, 0.4], bone, 7), limb([0, 4.05, 2.2], [0, 3.62, 3.2], 0.28, 0.12, bone, 6), ...both((s) => [ball([s * 0.09, 3.68, 3.17], 0.05, dark, 4), limb([s * 0.3, 4.2, 1.85], [s * 0.72, 4.3, 1.7], 0.12, 0.01, flesh, 4)]),
+    eyes, snout, horn, fire, jaw, limb([0, 3.6, 2.3], [0, 2.95, 2.35], 0.12, 0.01, moss, 3),
+    gash('gash-horn', ...[-0.14, 0, 0.14].map((x): [P, P] => [[x, 4.32 - Math.abs(x), 2.25], [0.05, 0.08, 0.26]])))
+
+  const weak = group('weak', ball([-0.85, 2.5, 0], [0.36, 0.42, 0.42], m(ORANGE, ORANGE, 1.2), 6))
+  const extra = group('extra', limb([0.3, 4.4, 1.7], [0.2, 5.6, 0.9], 0.1, 0.05, bone), limb([0.2, 5.2, 1.15], [-0.4, 5.9, 0.7], 0.06, 0.01, bone))
+  weak.visible = extra.visible = false
+  const torso = joint('torso', [0, 2.3, -0.3],
+    limb([0, 2.85, -1.2], [0, 2.95, 1.05], 0.22, 0.3, flesh), ball([0, 2.55, -0.95], [0.55, 0.5, 0.5], flesh), ball([0, 2.65, 0.95], [0.55, 0.55, 0.4], flesh),
+    limb([0, 2.85, 1.05], [0, 3.95, 1.85], 0.42, 0.24, flesh), ...[0, 1, 2].map((i) => limb([0, 3 + i * 0.35, 0.95 + i * 0.28], [0, 3.35 + i * 0.35, 0.6 + i * 0.28], 0.16, 0.01, moss, 3)),
+    ...ribs, heart, head, shell,
+    gash('gash-shell', ...both((s) => [0.45, 0.05, -0.35].map((z): [P, P] => [[s * 0.82, 2.65, z], [0.1, 0.36, 0.08]]))),
+    tail, weak, extra)
+  return group('boss', torso, leg('leg0', -1, 0.9, 0.12), leg('leg1', 1, 0.9, 0.12), leg('leg2', -1, -0.95, -0.35), leg('leg3', 1, -0.95, -0.35))
+}
+
 /** It has rung for every funeral in the marsh. Under the bell, it still has a face. */
 function tollkeeper(fx: Fx): THREE.Group {
   const { m, part, gash } = paints(fx)
@@ -206,7 +275,7 @@ function tollkeeper(fx: Fx): THREE.Group {
   return group('boss', torso, leg('leg2', -1), leg('leg3', 1))
 }
 
-export const monsterModel = (look: Look, fx: Fx): THREE.Group => ({ crustjaw: bossModel, mourngale, tollkeeper })[look](fx)
+export const monsterModel = (look: Look, fx: Fx): THREE.Group => ({ crustjaw: bossModel, mourngale, stag, tollkeeper })[look](fx)
 
 /** A mourner: a small hooded ghost with a candle, facing +z. */
 export function mournerModel(fx: Pick<RetroOptions, 'glitch' | 'flash'>): THREE.Group {
@@ -221,9 +290,13 @@ export function mournerModel(fx: Pick<RetroOptions, 'glitch' | 'flash'>): THREE.
     limb([0.3, 0.5, 0.52], [0.3, 0.78, 0.52], 0.06, 0.055, pale, 5), ball([0.3, 0.88, 0.52], [0.055, 0.1, 0.055], flame, 5))
 }
 
-/** What Mourngale and the Tollkeeper rain on the arena. */
-export function fallingModel(look: 'quill' | 'grave'): THREE.Group {
+/** What the later monsters rain on the arena. */
+export function fallingModel(look: 'quill' | 'grave' | 'branch'): THREE.Group {
   const bone = retro(BONE, {})
+  if (look === 'branch') {
+    const bark = retro(0x4c3f52, {})
+    return group('branch', limb([0, 0, 0], [0.1, 1.6, 0], 0.13, 0.07, bark, 5), limb([0.05, 0.8, 0], [0.55, 1.4, 0.1], 0.07, 0.01, bark, 4), limb([0.07, 1.1, 0], [-0.4, 1.7, 0], 0.06, 0.01, bark, 4), ...flames([[0, 0, 0], [0.5, 1.3, 0.1], [-0.35, 1.6, 0]], 0.7))
+  }
   if (look === 'quill') return group('quill', limb([0, 0, 0], [0, 1.7, 0], 0.02, 0.13, bone, 4), ...both((s) => [limb([0, 0.7, 0], [s * 0.35, 2.3, 0], 0.16, 0.02, retro(0x59608c, {}), 3)]))
   const stone = retro(0x8088a0, {})
   return group('grave', box([0, 0.75, 0], [1.2, 1.5, 0.35], stone), ball([0, 1.5, 0], [0.6, 0.45, 0.17], stone, 8), box([0, 0.95, 0.19], [0.14, 0.7, 0.05], retro(0x120e1c, {})), box([0, 1.1, 0.19], [0.5, 0.14, 0.05], retro(0x120e1c, {})))

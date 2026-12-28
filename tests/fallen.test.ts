@@ -1,12 +1,13 @@
 import * as THREE from 'three'
 import { expect, test } from 'vitest'
-import { FALL, MONSTERS, RUN } from '../src/game/config'
+import { FALL, MONSTERS } from '../src/game/config'
 import { angleTo, autoAim, bodyPoint, dist, struck, tailPoint } from '../src/game/geometry'
 import { hitBoss } from '../src/game/sim'
 import type { MonsterKind, Vec } from '../src/game/types'
 import { monsterModel } from '../src/render/monsters'
 import { become, fight } from './helpers'
 
+const KINDS = Object.keys(MONSTERS) as MonsterKind[]
 /** A boss on its side, facing +z, with its head toward -x. */
 function fallen(kind: MonsterKind) {
   const g = become(fight('a'), kind)
@@ -16,7 +17,7 @@ function fallen(kind: MonsterKind) {
 const head = (kind: MonsterKind): Vec => ({ x: -MONSTERS[kind].lying.head[0], z: MONSTERS[kind].lying.head[1] })
 const swing = (g: ReturnType<typeof fallen>, from: Vec, at: Vec, down = true) => struck(g.boss, from, angleTo(from, at), 3.6, 1.2, down)
 
-test.each(RUN)('the hitbox of a fallen %s lies where its model does', (kind) => {
+test.each(KINDS)('the hitbox of a fallen %s lies where its model does', (kind) => {
   const root = monsterModel(kind === 'cursed' ? 'crustjaw' : kind, {})
   root.rotation.z = FALL
   root.updateMatrixWorld(true)
@@ -27,7 +28,7 @@ test.each(RUN)('the hitbox of a fallen %s lies where its model does', (kind) => 
   expect(dist(tail, tailPoint(g.boss, tail, true))).toBeLessThan(0.6)
 })
 
-test.each(RUN)('you can hit the head of a fallen %s from right next to it', (kind) => {
+test.each(KINDS)('you can hit the head of a fallen %s from right next to it', (kind) => {
   const g = fallen(kind)
   const at = head(kind)
   for (const from of [{ x: at.x, z: at.z + 1.8 }, { x: at.x - 1.8, z: at.z + 0.3 }]) {
