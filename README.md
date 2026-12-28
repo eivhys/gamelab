@@ -31,6 +31,8 @@ A yellow marker shows who the boss is after.
 
 Keep hitting one spot to tear it open. An open wound takes 60% more damage for 12 seconds, and loot bursts it for 2.5 times the damage and knocks the boss over. A closed wound leaves the spot tough for a while, so move to another one. Breaking a part also knocks the boss over.
 
+On a phone or tablet, drag anywhere to move, and use the buttons on the right to attack, dodge, and use loot. Your hunter aims at whatever is closest.
+
 Each item has its own cooldown. To recharge items faster, escape a red zone at the last moment, or keep hitting the boss from inside one.
 
 Attack from the front to break the horn, from behind to break the tail, and from the side to break the shell.

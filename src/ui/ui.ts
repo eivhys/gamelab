@@ -116,7 +116,10 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     link.readOnly = true
     link.value = v.link
     link.addEventListener('focus', () => link.select())
-    const copy = button('Copy link', async () => {
+    // Phones have a share menu, which is easier than pasting.
+    const share = matchMedia('(pointer: coarse)').matches && 'share' in navigator
+    const copy = button(share ? 'Share link' : 'Copy link', async () => {
+      if (share) return void navigator.share({ title: 'Cursed Cartridge', url: v.link }).catch(() => {})
       try {
         await navigator.clipboard.writeText(v.link)
         text(copy, 'Copied')
@@ -131,7 +134,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       el: h('main', { class: 'lobby' },
         h('h1', {}, 'Cursed Cartridge'),
         h('section', { class: 'panel' }, h('h2', {}, 'Your hunter'), h('label', { class: 'row' }, h('span', {}, 'Name'), name), picker('Head', hat, HATS, 'hat'), picker('Body', outfit, OUTFITS, 'outfit'), picker('Weapon', weapon, WEAPONS, 'weapon'), about),
-        h('section', { class: 'panel' }, h('h2', {}, 'Invite friends'), h('div', { class: 'row' }, link, copy), count, go),
+        h('section', { class: 'panel invite' }, h('h2', {}, 'Invite friends'), h('div', { class: 'row' }, link, copy), count, go),
       ),
       update(now) {
         const n = Object.keys(now.game.players).length
@@ -155,14 +158,22 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     const slots = ['Q', 'E'].map((key) => {
       const label = h('span')
       const wait = h('span', { class: 'wait' })
-      return { label, wait, el: h('div', { class: 'slot' }, h('kbd', {}, key), label, wait) }
+      const el = h('div', { class: 'slot' }, h('kbd', {}, key), label, wait)
+      el.dataset.hold = key.toLowerCase()
+      return { label, wait, el }
     })
-    const help = h('p', { class: 'help' }, 'WASD to move, mouse to aim, click to attack, Space to dodge. Leave the red zones.')
+    const help = h('p', { class: 'help' })
+    // Only shown on touch screens. Players hold them, so they aren't regular buttons.
+    const pads = ['Attack', 'Dodge'].map((name) => {
+      const el = h('div', { class: `pad ${name.toLowerCase()}` }, name)
+      el.dataset.hold = name.toLowerCase()
+      return el
+    })
     const notice = h('p', { class: 'notice' })
     notice.setAttribute('role', 'status')
     const el = h('main', { class: 'hud' },
       h('section', { class: 'bossbox' }, name, health.el, resist, h('ul', { class: 'parts' }, ...parts.map((p) => p.el))),
-      notice, team, h('div', { class: 'bottom' }, help, h('div', { class: 'slots' }, ...slots.map((s) => s.el))))
+      notice, team, h('div', { class: 'bottom' }, help, h('div', { class: 'slots' }, ...slots.map((s) => s.el))), ...pads)
     let began = -1
     let armed = -1
     let wounded: { part: Part; at: number } | null = null
@@ -216,7 +227,8 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
         if (armed < 0 && self?.items.some((id) => g.items[id]?.kind !== 'charm')) armed = now
         // Explain the controls first, then the risk rewards once there's something to recharge.
         const learning = armed >= 0 && now - armed < 12
-        text(help, learning ? 'Escape a red zone at the last moment, or keep hitting from inside one, to recharge your loot faster.' : 'WASD to move, mouse to aim, click to attack, Space to dodge. Leave the red zones.')
+        const touch = document.body.classList.contains('touch')
+        text(help, learning ? 'Escape a red zone at the last moment, or keep hitting from inside one, to recharge your loot faster.' : touch ? 'Drag to move. Hold Attack to swing at whatever is closest. Dodge out of the red zones.' : 'WASD to move, mouse to aim, click to attack, Space to dodge. Leave the red zones.')
         help.hidden = !learning && (g.phase !== 'fight' || now - began > 10)
         const early = g.phase === 'rematch' && now - began < 6
         if (early) help.hidden = true
@@ -224,7 +236,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
           ? self.autoRevive ? "You're a statue. The curse lets go of you once." : "You're a statue. A teammate can stand next to you to revive you."
           : early ? `It learned from you. It resists ${b.resist}. Hit the orange growth on its side to break that.`
           : g.time < b.toppledUntil ? "It's down! Hit it with everything!"
-          : wounded && now - wounded.at < 7 ? `${PART_NAMES[wounded.part]} wounded! Hits there do 60% more damage. Use loot on it (Q or E) to knock the boss over.` : '')
+          : wounded && now - wounded.at < 7 ? `${PART_NAMES[wounded.part]} wounded! Hits there do 60% more damage. Use loot on it${touch ? '' : ' (Q or E)'} to knock the boss over.` : '')
         // One message at a time.
         if (notice.textContent) help.hidden = true
       },

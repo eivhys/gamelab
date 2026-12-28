@@ -89,6 +89,8 @@ Who decides what:
 
 Weapons look medieval, in the spirit of Monster Hunter: steel, iron, wood, and bone.
 
+On touch screens, dragging moves, on-screen buttons attack, dodge, and use loot, and aiming is automatic: at the body or the tail, whichever is closer. Phones work upright and sideways.
+
 | Starting weapon | Role | Behavior |
 |---|---|---|
 | Longsword | Cut damage | Fast, alternating cuts. Slim and curved, like a katana. Double damage to the tail |

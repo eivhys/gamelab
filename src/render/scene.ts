@@ -63,7 +63,8 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   const retro = createRetroRenderer(canvas, !reducedMotion)
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(FOG)
-  scene.fog = new THREE.Fog(FOG, 17, 36)
+  const fog = new THREE.Fog(FOG, 17, 36)
+  scene.fog = fog
   const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 80)
   scene.add(new THREE.HemisphereLight(0x8a90d8, 0x2a3040, 1.7), scenery(CFG.arena))
   const moon = new THREE.DirectionalLight(0xb8c4ff, 1.5)
@@ -283,13 +284,18 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     if (g.phase === 'lobby') {
       // Fit everyone who's here into the space to the right of the panels (see .lobby in style.css).
       const { clientWidth: w, clientHeight: h } = canvas
-      const covered = w > 900 ? 440 : 0
+      const tall = h > w
+      const covered = tall ? 0 : Math.min(440, w * 0.52)
       const view = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
       const z = focus?.z ?? 8
-      const away = Math.max(5, ((Object.keys(g.players).length * 1.6 + 0.2) * h) / (view * Math.max(1, w - covered)))
+      const away = Math.max(5, tall ? 2.7 / (view * 0.3) : 0, ((Object.keys(g.players).length * 1.6 + 0.2) * h) / (view * Math.max(1, w - covered)))
       const x = (-covered / 2) * ((view * away) / h)
-      camera.position.set(x, 0.9 + away * 0.25, z + away)
-      camera.lookAt(x, 0.9, z)
+      // On a tall screen, the hunters stand above the panels instead.
+      const y = tall ? 1 - view * away * 0.27 : 0.9
+      camera.position.set(x, y + away * 0.25, z + away)
+      camera.lookAt(x, y, z)
+      fog.near = Math.max(17, away + 6)
+      fog.far = fog.near + 19
       snapped = 'lobby'
       return
     }
@@ -301,9 +307,15 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     snapped = 'fight'
     look.lerp(goal, 1 - Math.exp(-dt / 0.25))
     shake = Math.max(0, shake - dt)
-    camera.position.set(look.x + Math.sin(last * 60) * shake * 0.5, 13 + Math.sin(last * 47) * shake * 0.4, look.z + 11)
+    // Step back on narrow screens, so attacks from the side stay visible.
+    const back = Math.max(1, 0.85 / camera.aspect)
+    // Upright phones have the controls at the bottom, so keep the action above them.
+    const low = camera.aspect < 0.8 ? 3.5 : 0
+    fog.near = 17 * back
+    fog.far = 36 * back
+    camera.position.set(look.x + Math.sin(last * 60) * shake * 0.5, 13 * back + Math.sin(last * 47) * shake * 0.4, look.z + 11 * back + low)
     // Aim past the action, so the boss stays below its health bar.
-    camera.lookAt(look.x, 0.6, look.z - 0.7)
+    camera.lookAt(look.x, 0.6, look.z - 0.7 + low)
   }
 
   const ray = new THREE.Raycaster()

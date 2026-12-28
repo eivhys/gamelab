@@ -84,3 +84,27 @@ test('a wrong code and a started run explain themselves', async ({ context, page
   await late.goto(link)
   await expect(late.getByText('This run has already started.')).toBeVisible()
 })
+
+for (const [name, viewport] of [['sideways', { width: 740, height: 340 }], ['upright', { width: 375, height: 667 }]] as const)
+  test(`a phone held ${name} can move and attack at the same time`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true })
+    const { pages: [page], errors } = await openRoom(context, 1, 'local')
+    await expect(page.getByRole('button', { name: 'Start hunt' })).toBeInViewport({ ratio: 1 })
+    await page.getByRole('button', { name: 'Start hunt' }).tap()
+    const attack = page.locator('.attack')
+    await expect(attack).toBeInViewport({ ratio: 1 })
+    for (const el of await page.locator('.slot, .dodge').all()) await expect(el).toBeInViewport({ ratio: 1 })
+
+    const box = (await attack.boundingBox())!
+    const thumb = { x: 80, y: viewport.height - 80, id: 1 }
+    const up = { ...thumb, y: thumb.y - 50 }
+    const fingers = await context.newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number; id: number }[]) => fingers.send('Input.dispatchTouchEvent', { type, touchPoints })
+    await touch('touchStart', [thumb])
+    await touch('touchMove', [up])
+    await touch('touchStart', [up, { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 2 }])
+    await expect.poll(() => page.evaluate(() => (window as any).cursed.session.game().players.host.stats.damage), { timeout: 10_000 }).toBeGreaterThan(0)
+    await touch('touchEnd', [])
+    expect(errors).toEqual([])
+    await context.close()
+  })

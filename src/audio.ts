@@ -28,6 +28,8 @@ export function createAudio() {
     void context.resume()
   }
   addEventListener('pointerdown', unlock)
+  // On touch screens, lifting the finger is what counts.
+  addEventListener('pointerup', unlock)
   addEventListener('keydown', unlock)
 
   return {

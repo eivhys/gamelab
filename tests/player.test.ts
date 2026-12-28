@@ -260,3 +260,10 @@ test('a topple calls off attacks that have not landed yet', () => {
   run(1)
   expect(sent).toEqual([])
 })
+
+test('without an aim, swings go at the closest part of the boss', () => {
+  const { p, run } = player()
+  p.pos = { x: 2, z: -4 }
+  run(0.1, { attack: true, aim: null })
+  expect(sent).toEqual([{ t: 'hit', weapon: 'longsword', part: 'tail' }])
+})

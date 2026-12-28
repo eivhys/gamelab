@@ -54,3 +54,9 @@ export function struck(boss: Boss, from: Vec, aim: number, reach: number, spread
   if (Math.min(body, tail) > spread) return null
   return tail < body ? 'tail' : partAt(boss, from, rematch)
 }
+
+/** Where a touch player aims: the body or the tail, whichever is closer. */
+export function autoAim(boss: Boss, from: Vec): Vec {
+  const tail = tailPoint(boss, from)
+  return boss.parts.tail > 0 && dist(from, tail) - CFG.tail.r < dist(from, boss.pos) - CFG.bossBody ? tail : boss.pos
+}

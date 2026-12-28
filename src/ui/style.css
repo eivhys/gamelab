@@ -95,10 +95,77 @@ table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; font-weight: 400; padding: 4px 12px 4px 0; }
 th { color: var(--dim); }
 
+/* Touch controls. */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+canvas { touch-action: none; }
+.pad { display: none; }
+.stick { position: fixed; width: 116px; height: 116px; translate: -50% -50%; border: 2px solid #dff0d066; border-radius: 50%; background: #1f1b4066; pointer-events: none; display: grid; place-items: center; }
+.stick i { width: 52px; height: 52px; border-radius: 50%; background: #dff0d0aa; }
+.touch .hud { --right: max(18px, env(safe-area-inset-right)); --low: max(18px, env(safe-area-inset-bottom)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.touch .pad, .touch .slot { display: grid; place-items: center; align-content: center; position: absolute; padding: 0; min-width: 0; border-radius: 50%; pointer-events: auto; touch-action: none; text-align: center; line-height: 1; background: #1f1b40c0; border: 2px solid var(--pale); }
+.touch .pad:active, .touch .slot:active { background: #4a4290; }
+.touch .attack { width: 104px; height: 104px; right: var(--right); bottom: var(--low); font-size: 26px; }
+.touch .dodge { width: 76px; height: 76px; right: calc(var(--right) + 116px); bottom: var(--low); }
+.touch .slot { width: 76px; height: 76px; font-size: 18px; }
+.touch .slot:nth-child(1) { right: calc(var(--right) + 94px); bottom: calc(var(--low) + 86px); }
+.touch .slot:nth-child(2) { right: var(--right); bottom: calc(var(--low) + 116px); }
+.touch .slot kbd { display: none; }
+.touch .slot .wait { margin: 0; font-size: 24px; }
+.touch .slot.off { background: #1f1b4070; border-color: #a9b8b066; }
+.touch .bottom, .touch .slots { display: contents; }
+.touch .help, .touch .notice { position: absolute; left: 50%; translate: -50%; font-size: 22px; text-align: center; }
+.touch .team { top: 12px; bottom: auto; left: max(16px, env(safe-area-inset-left)); width: 160px; gap: 4px; font-size: 20px; }
+.touch .bossbox { left: 50%; translate: -50%; }
+.touch .bossbox h2 { font-size: 24px; }
+.touch .bossbox .resist { min-height: 0; font-size: 20px; }
+.touch .bossbox .bar.boss { height: 14px; }
+.touch .parts li { font-size: 18px; }
+.touch .mute { right: max(12px, env(safe-area-inset-right)); top: 12px; font-size: 18px; padding: 6px 10px; }
+
+@media (orientation: landscape) {
+  .touch .bossbox { top: 8px; width: min(420px, 46%); }
+  .touch .help, .touch .notice { bottom: 14px; width: min(400px, calc(100% - 480px)); }
+}
+@media (orientation: portrait) {
+  .touch .bossbox { top: 58px; width: calc(100% - 32px); }
+  .touch .team { width: calc(100% - 110px); grid-template-columns: 1fr 1fr; column-gap: 12px; font-size: 18px; }
+  .touch .team .bar { height: 8px; }
+  .touch .help, .touch .notice { bottom: calc(var(--low) + 226px); width: calc(100% - 32px); }
+}
+
+/* Small windows and phones. */
+@media (max-width: 900px), (max-height: 520px) {
+  body { font-size: 21px; }
+  .lobby { grid-template-columns: minmax(0, calc(min(440px, 52vw) - 32px)) minmax(0, 1fr); gap: 10px 16px; padding: 12px 16px; }
+  .lobby h1 { font-size: clamp(30px, 6vw, 52px); }
+  .lobby .panel { padding: 12px 14px; gap: 8px; }
+  .lobby .panel h2 { font-size: 26px; }
+  .lobby .row > span:first-child { width: 62px; }
+  .about { min-height: 50px; }
+  .split, .result, .message { padding: 14px 16px; gap: 10px; }
+  .split h1, .result h1 { font-size: 34px; }
+  .cards article { padding: 10px; gap: 6px; }
+}
+/* Keeps the start button in view, whatever else has to scroll. */
+@media (max-width: 900px) and (orientation: portrait), (max-height: 520px) {
+  .lobby .invite { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; }
+  .lobby .invite h2, .lobby .invite input { display: none; }
+  .lobby .invite p { flex: 1; font-size: 17px; line-height: 1; text-align: center; }
+  .lobby .invite button { white-space: nowrap; font-size: 20px; padding: 8px 12px; }
+  .lobby .invite .row { flex: none; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .lobby .invite { position: fixed; left: calc(min(440px, 52vw)); right: max(16px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  .lobby .invite { position: sticky; bottom: 0; }
+  .lobby { display: block; pointer-events: auto; padding: 14px 16px max(16px, env(safe-area-inset-bottom)); }
+  /* Leaves the hunters in view between the title and the panels. */
+  .lobby h1 { font-size: 40px; text-align: left; margin-bottom: 32vh; }
+  .lobby .panel { margin-bottom: 12px; }
+  body:not(.touch) .team { bottom: 84px; }
+  body:not(.touch) .bottom { width: calc(100% - 32px); }
+}
 @media (max-width: 900px) {
-  .bossbox { left: 16px; translate: none; }
-  .lobby { grid-template-columns: minmax(0, 1fr); }
-  .lobby h1 { grid-area: auto; font-size: 48px; }
-  .team { bottom: 84px; }
-  .bottom { width: calc(100% - 32px); }
+  body:not(.touch) .bossbox { left: 16px; translate: none; }
 }

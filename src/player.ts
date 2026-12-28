@@ -1,10 +1,14 @@
 import { CFG, STARTERS } from './game/config'
-import { ahead, angleTo, clampToArena, dist, inZone, struck } from './game/geometry'
+import { ahead, angleTo, autoAim, clampToArena, dist, inZone, struck } from './game/geometry'
 import { fighting } from './game/sim'
 import type { Attack, Phase, Vec, Weapon } from './game/types'
 import type { Session } from './net/session'
 
-export type Input = { x: number; z: number; aim: Vec; attack: boolean; dodge: boolean; q: boolean; e: boolean }
+/** Without an aim, the player aims at whatever is closest. */
+export type Input = { x: number; z: number; aim: Vec | null; attack: boolean; dodge: boolean; q: boolean; e: boolean }
+
+/** How far the thumb stick's knob travels, in pixels. */
+const STICK = 46
 
 /** Half-angle in front of the player that each weapon covers. */
 const SPREAD = { longsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8 }
@@ -93,7 +97,7 @@ export function createLocalPlayer(session: Session) {
       }
 
       if (dash && now >= dash.until - 1e-9) dash = null
-      if (!dash) me.aim = angleTo(me.pos, input.aim)
+      if (!dash) me.aim = angleTo(me.pos, input.aim ?? autoAim(boss, me.pos))
 
       const starter = STARTERS[self.look.weapon]
       const heldShields = (['q', 'e'] as const).flatMap((k, slot) => (input[k] && g.items[self.items[slot]]?.kind === 'shield' ? [self.items[slot]] : []))
@@ -181,6 +185,22 @@ export function bindInput(el: HTMLElement, groundAt: (x: number, y: number) => V
   const keys = new Set<string>()
   let mouse = { x: innerWidth / 2, y: innerHeight / 2 }
   let attack = false
+  // Touch: drag anywhere to move, and hold elements marked data-hold.
+  let touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+  let thumb: { id: number; x: number; y: number; dx: number; dy: number } | null = null
+  const holding = new Map<number, string>()
+  /** Holds since the last read, so that even the shortest tap counts. */
+  const taps = new Set<string>()
+  const stick = document.createElement('div')
+  stick.className = 'stick'
+  stick.hidden = true
+  stick.append(document.createElement('i'))
+  document.body.append(stick)
+  const useTouch = (on: boolean) => {
+    touch = on
+    document.body.classList.toggle('touch', on)
+  }
+  useTouch(touch)
   const stop = new AbortController()
   const on = <K extends keyof WindowEventMap>(target: EventTarget, type: K, f: (e: WindowEventMap[K]) => void) =>
     target.addEventListener(type, f as EventListener, { signal: stop.signal })
@@ -189,6 +209,10 @@ export function bindInput(el: HTMLElement, groundAt: (x: number, y: number) => V
   const release = () => {
     keys.clear()
     attack = false
+    thumb = null
+    stick.hidden = true
+    holding.clear()
+    taps.clear()
   }
 
   on(window, 'keydown', (e) => {
@@ -198,23 +222,71 @@ export function bindInput(el: HTMLElement, groundAt: (x: number, y: number) => V
   })
   on(window, 'keyup', (e) => void keys.delete(e.code))
   on(window, 'blur', release)
-  on(window, 'pointermove', (e) => void (mouse = { x: e.clientX, y: e.clientY }))
-  on(el, 'pointerdown', (e) => {
-    if (e.button === 0) attack = true
+  on(window, 'pointermove', (e) => {
+    if (e.pointerType !== 'touch') {
+      if (touch) useTouch(false)
+      mouse = { x: e.clientX, y: e.clientY }
+    } else if (thumb?.id === e.pointerId) {
+      thumb.dx = e.clientX - thumb.x
+      thumb.dy = e.clientY - thumb.y
+      const far = Math.max(1, Math.hypot(thumb.dx, thumb.dy) / STICK)
+      ;(stick.firstChild as HTMLElement).style.translate = `${thumb.dx / far}px ${thumb.dy / far}px`
+    }
   })
-  on(window, 'pointerup', () => void (attack = false))
+  on(window, 'pointerdown', (e) => {
+    if (e.pointerType === 'touch') useTouch(true)
+    const hold = e.target instanceof Element && e.target.closest<HTMLElement>('[data-hold]')?.dataset.hold
+    if (!hold) return
+    e.preventDefault()
+    holding.set(e.pointerId, hold)
+    taps.add(hold)
+  })
+  on(el, 'pointerdown', (e) => {
+    if (e.pointerType !== 'touch') {
+      if (e.button === 0) attack = true
+    } else if (!thumb) {
+      thumb = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }
+      stick.hidden = false
+      stick.style.left = `${e.clientX}px`
+      stick.style.top = `${e.clientY}px`
+      ;(stick.firstChild as HTMLElement).style.translate = '0'
+    }
+  })
+  const lift = (e: PointerEvent) => {
+    holding.delete(e.pointerId)
+    if (thumb?.id === e.pointerId) {
+      thumb = null
+      stick.hidden = true
+    }
+    if (e.pointerType !== 'touch') attack = false
+  }
+  on(window, 'pointerup', lift)
+  on(window, 'pointercancel', lift)
+  // A long press would open a menu in the middle of a fight.
+  on(window, 'contextmenu', (e) => {
+    if (touch && !(e.target instanceof HTMLInputElement)) e.preventDefault()
+  })
 
   const axis = (plus: string[], minus: string[]) => +plus.some((k) => keys.has(k)) - +minus.some((k) => keys.has(k))
   return {
-    read: (): Input => ({
-      x: axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']),
-      z: axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']),
-      aim: groundAt(mouse.x, mouse.y),
-      attack,
-      dodge: keys.has('Space'),
-      q: keys.has('KeyQ'),
-      e: keys.has('KeyE'),
-    }),
-    dispose: () => stop.abort(),
+    read(): Input {
+      const held = new Set([...holding.values(), ...taps])
+      taps.clear()
+      const push = thumb ? Math.hypot(thumb.dx, thumb.dy) : 0
+      const drag = thumb && push > 10 ? { x: thumb.dx / push, z: thumb.dy / push } : { x: 0, z: 0 }
+      return {
+        x: axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) || drag.x,
+        z: axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) || drag.z,
+        aim: touch ? null : groundAt(mouse.x, mouse.y),
+        attack: attack || held.has('attack'),
+        dodge: keys.has('Space') || held.has('dodge'),
+        q: keys.has('KeyQ') || held.has('q'),
+        e: keys.has('KeyE') || held.has('e'),
+      }
+    },
+    dispose() {
+      stop.abort()
+      stick.remove()
+    },
   }
 }
