@@ -1,4 +1,4 @@
-import type { AttackKind, DamageType, ItemKind, Part, Starter, Weapon } from './types'
+import type { AttackKind, DamageType, ItemKind, MonsterKind, Part, Starter, UpgradeKind, Weapon } from './types'
 
 const rad = (deg: number) => (deg * Math.PI) / 180
 
@@ -29,10 +29,6 @@ export const CFG = {
     /** Seconds after getting up before it can fall again. */
     steady: 8,
   },
-  rematchHp: 1.5,
-  bossWalk: 2,
-  /** Radians per second. Slow enough that you can run around it. */
-  bossTurn: 1.1,
   bossStop: 2.6,
   // `crowd` is how many crustlings one swing hits.
   weapons: {
@@ -63,17 +59,23 @@ export const CFG = {
   blockRadius: 2.5,
   attacks: {
     slam: { r: 2.5, windup: 1.3, damage: 35 },
-    charge: { w: 2.4, length: 9, windup: 1.5, damage: 45 },
+    charge: { w: 2.4, length: 9, windup: 1.5, damage: 45, repeat: 0.75 },
     sweep: { r: 5, half: rad(60), windup: 1.1, damage: 30 },
     glitch: { r: 2.5, windup: 1.3, damage: 35, repeat: 0.9 },
+    /** Leaps onto a hunter. */
+    dive: { r: 2.6, windup: 1.1, damage: 35, repeat: 0.8 },
+    /** Razor feathers in a fan of lanes. */
+    volley: { w: 1.5, length: 15, gap: 0.42, lanes: 3, rageLanes: 5, windup: 1.2, damage: 30 },
+    /** Hurts everyone except those right next to it or far away. */
+    shriek: { inner: 3, r: 9.5, windup: 1.4, damage: 35 },
+    /** Hands burst out of the ground under every hunter. */
+    grasp: { r: 1.7, windup: 1.1, damage: 25, repeat: 0.8 },
+    /** Rings that spread outward, one after another. */
+    toll: { rings: [[0, 3.6], [3.6, 6.4], [6.4, 9.4]], windup: 1.3, damage: 30, repeat: 0.8 },
     bite: { r: 0.95, windup: 0.7, damage: 8 },
-  } satisfies Record<AttackKind, { windup: number; damage: number; [k: string]: number }>,
-  gap: { fight: 1.6, rematch: 0.8 },
-  /** The cursed boss. Below `rage` of its health, it winds up faster, rests less, and charges once more. */
-  cursed: { walk: 3, turn: 1.5, rage: 0.5, gap: 0.45, windup: 0.85, chain: 2, rageChain: 3, chainWindup: 0.75 },
-  /** Crustlings, called at these parts of the cursed boss's health. */
+  } satisfies Record<AttackKind, { windup: number; damage: number; [k: string]: number | number[][] }>,
+  /** Small monsters that some bosses call. Each one shields its boss. */
   swarm: {
-    at: [0.75, 0.5, 0.25],
     // Indexed by player count - 1.
     count: [3, 5, 6, 8],
     max: 12,
@@ -87,6 +89,13 @@ export const CFG = {
     shield: 0.1,
     shieldMax: 0.6,
   },
+  /** Loot from the cursed Crustjaw and everything after it. */
+  cursedLoot: { damage: 1.4, whipReach: 6.5, bash: 0.5, maxCharge: 3, lanceCut: 0.5 },
+  /** How much one pick of each upgrade adds. Tough is health, daredevil is seconds, and the rest are parts of 1. */
+  upgrades: { tough: 30, strong: 0.2, savage: 0.2, quick: 0.15, light: 0.1, breaker: 0.3, caretaker: 0.5, daredevil: 1 } satisfies Record<UpgradeKind, number>,
+  lightDodge: 0.25,
+  caretakerRevive: 0.4,
+  offers: 3,
   resist: 0.25,
   resistOff: 10,
   weakReturn: 15,
@@ -100,4 +109,50 @@ export const STARTERS: Starter[] = ['longsword', 'hammer', 'flail', 'lantern']
 export const TYPE_OF: Record<Exclude<Weapon, Starter>, DamageType> = { whip: 'slash', shield: 'blunt', lance: 'pierce' }
 /** The damage type that breaks each part twice as fast. */
 export const WEAK_TO: Record<Part, DamageType> = { tail: 'slash', shell: 'blunt', horn: 'blunt' }
-export const DROP: Record<Part, Exclude<ItemKind, 'charm'>> = { tail: 'whip', shell: 'shield', horn: 'lance' }
+export const DROP: Record<Part, Exclude<ItemKind, 'charm' | 'heart'>> = { tail: 'whip', shell: 'shield', horn: 'lance' }
+
+export type Monster = {
+  name: string
+  /** Multiplies CFG.bossHp and CFG.partHp. */
+  hp: number
+  damage: number
+  walk: number
+  /** Radians per second. Slow enough that you can run around it. */
+  turn: number
+  /** Seconds of rest between attacks. */
+  gap: number
+  /** Attacks and their odds. All of them also sweep their tail at anyone behind. */
+  moves: [Exclude<AttackKind, 'bite' | 'sweep'>, number][]
+  /** Below this part of its health, it rests less and winds up faster. */
+  rage?: { at: number; gap: number; windup: number }
+  /** How many of an attack come in a row, normally and in a rage. */
+  chain?: Partial<Record<AttackKind, [number, number]>>
+  /** Calls small monsters at these parts of its health. */
+  swarm?: { name: string; at: number[]; hp: number }
+}
+
+export const MONSTERS: Record<MonsterKind, Monster> = {
+  crustjaw: { name: 'Old Crustjaw', hp: 1, damage: 1, walk: 2, turn: 1.1, gap: 1.6, moves: [['slam', 0.6], ['charge', 0.4]] },
+  cursed: {
+    name: 'Cursed Crustjaw', hp: 1.5, damage: 1, walk: 3, turn: 1.5, gap: 0.8,
+    moves: [['slam', 0.35], ['charge', 0.3], ['glitch', 0.35]],
+    rage: { at: 0.5, gap: 0.45, windup: 0.85 },
+    chain: { charge: [2, 3] },
+    swarm: { name: 'crustling', at: [0.75, 0.5, 0.25], hp: CFG.swarm.hp },
+  },
+  mourngale: {
+    name: 'Mourngale', hp: 2.8, damage: 1.2, walk: 3.8, turn: 1.8, gap: 0.8,
+    moves: [['dive', 0.4], ['volley', 0.3], ['shriek', 0.3]],
+    rage: { at: 0.5, gap: 0.45, windup: 0.85 },
+    chain: { dive: [2, 3] },
+  },
+  tollkeeper: {
+    name: 'The Tollkeeper', hp: 3.8, damage: 1.3, walk: 1.7, turn: 1, gap: 0.9,
+    moves: [['grasp', 0.35], ['toll', 0.4], ['slam', 0.25]],
+    rage: { at: 0.5, gap: 0.5, windup: 0.85 },
+    chain: { grasp: [3, 4], toll: [3, 3] },
+    swarm: { name: 'mourner', at: [0.8, 0.55, 0.3], hp: 100 },
+  },
+}
+/** The order a run meets them in. */
+export const RUN: MonsterKind[] = ['crustjaw', 'cursed', 'mourngale', 'tollkeeper']

@@ -1,9 +1,12 @@
 export type Vec = { x: number; z: number }
-export type Phase = 'lobby' | 'fight' | 'loot' | 'rematch' | 'result'
+export type Phase = 'lobby' | 'fight' | 'loot' | 'result'
+/** Monsters in the order a run meets them are listed in RUN. */
+export type MonsterKind = 'crustjaw' | 'cursed' | 'mourngale' | 'tollkeeper'
 export type DamageType = 'slash' | 'blunt' | 'pierce'
 export type Part = 'tail' | 'shell' | 'horn'
 export type HitPart = Part | 'weak' | 'body'
-export type ItemKind = 'whip' | 'shield' | 'lance' | 'charm'
+export type ItemKind = 'whip' | 'shield' | 'lance' | 'charm' | 'heart'
+export type UpgradeKind = 'tough' | 'strong' | 'savage' | 'quick' | 'light' | 'breaker' | 'caretaker' | 'daredevil'
 export type Starter = 'longsword' | 'hammer' | 'flail' | 'lantern'
 export type Weapon = Starter | 'whip' | 'shield' | 'lance'
 export type Look = { name: string; hat: number; outfit: number; weapon: number }
@@ -33,17 +36,24 @@ export type Player = {
   cooldowns: Record<string, number>
   /** Recent attack ids that already hurt this player or were a close call. */
   hurtBy: number[]
+  /** Upgrades picked so far. They last for the run. */
+  upgrades: UpgradeKind[]
+  /** This split's choices, and which one is picked. */
+  offers: UpgradeKind[]
+  pick: UpgradeKind | null
   stats: { damage: number; revives: number; falls: number }
 }
 
-export type Item = { id: string; kind: ItemKind; pos: Vec | null; claims: string[] }
+export type Item = { id: string; kind: ItemKind; pos: Vec | null; claims: string[]; cursed?: true; /** Hits a cursed shield has soaked up for its next bash. */ charge?: number }
 
 export type Zone =
   | { shape: 'circle'; at: Vec; r: number }
   | { shape: 'lane'; from: Vec; to: Vec; w: number }
+  | { shape: 'ring'; at: Vec; inner: number; r: number }
+  | { shape: 'many'; zones: Zone[] }
   | { shape: 'arc'; at: Vec; angle: number; half: number; r: number }
 
-export type AttackKind = 'slam' | 'charge' | 'sweep' | 'glitch' | 'bite'
+export type AttackKind = 'slam' | 'charge' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'bite'
 export type Attack = {
   id: number
   kind: AttackKind
@@ -60,18 +70,20 @@ export type Attack = {
 export type Mob = { id: string; pos: Vec; angle: number; hp: number; emergesAt: number; readyAt: number; bite: number | null }
 
 export type Boss = {
+  kind: MonsterKind
   pos: Vec
   angle: number
   hp: number
   maxHp: number
   parts: Record<Part, number>
+  partMax: number
   /** Focused damage tears a spot open. It's open until one time, then tough until another. */
   wounds: Record<Part, { tear: number; openUntil: number; toughUntil: number }>
   /** Damage it takes to tear a wound. */
   tearAt: number
   toppledUntil: number
   toppleReadyAt: number
-  /** Charges still to come in the current chain. */
+  /** Follow-up attacks still to come in the current chain. */
   chain: number
   /** Swarms called so far. */
   waves: number
@@ -90,6 +102,8 @@ export type Boss = {
 
 export type Game = {
   phase: Phase
+  /** Which monster of RUN the team is on. */
+  stage: number
   time: number
   phaseEnds: number | null
   players: Record<string, Player>
@@ -108,16 +122,19 @@ export type GameEvent =
   | { e: 'attack'; attack: Attack }
   | { e: 'bite'; attack: Attack }
   | { e: 'swarm' }
-  | { e: 'mobhit'; by: string; weapon: Weapon; id: string; pos: Vec; amount: number; killed: boolean }
+  | { e: 'mobhit'; by: string; weapon: Weapon; id: string; pos: Vec; amount: number; killed: boolean; cursed?: true; pulled?: true }
   | { e: 'break'; part: HitPart }
-  | { e: 'swing'; by: string; weapon: Weapon }
+  | { e: 'swing'; by: string; weapon: Weapon; cursed?: true }
   /** `strong` means the weapon's type suits the part, which takes double damage. */
-  | { e: 'hit'; by: string; weapon: Weapon; part: HitPart; amount: number; resisted: boolean; strong: boolean; wound: 'open' | 'tough' | 'burst' | null }
+  | { e: 'hit'; by: string; weapon: Weapon; part: HitPart; amount: number; resisted: boolean; strong: boolean; wound: 'open' | 'tough' | 'burst' | null; cursed?: true }
   | { e: 'wound'; by: string; part: Part; state: 'open' | 'burst' }
   /** The boss falls over, which calls off its attack. */
   | { e: 'topple' }
-  | { e: 'heal'; by: string; weapon: 'lantern' | 'charm'; ids: string[] }
+  | { e: 'heal'; by: string; weapon: 'lantern' | 'charm'; amount: number; ids: string[] }
   /** A risk that took `cut` seconds off this player's item cooldowns. */
   | { e: 'risk'; id: string; kind: 'dodge' | 'greed'; cut: number }
-  | { e: 'fall' | 'revive'; id: string }
+  /** A perk took `cut` seconds off one item's cooldown. */
+  | { e: 'recharge'; id: string; item: string; cut: number }
+  | { e: 'block'; id: string; charge: number }
+  | { e: 'fall' | 'revive' | 'heart'; id: string }
   | { e: 'phase'; phase: Phase }

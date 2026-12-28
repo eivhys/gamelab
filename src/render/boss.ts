@@ -1,10 +1,10 @@
 import * as THREE from 'three'
-import { CFG } from '../game/config'
+import { CFG, MONSTERS } from '../game/config'
 import { ahead, angleTo, dist, turn } from '../game/geometry'
-import type { Attack, Game, GameEvent, Phase, Vec } from '../game/types'
+import type { Attack, AttackKind, Game, GameEvent, MonsterKind, Phase, Vec, Zone } from '../game/types'
 import type { Sound } from '../audio'
 import type { Effects } from './effects'
-import { bossModel } from './models'
+import { type Look, monsterModel } from './monsters'
 
 const REST = { rear: 0, pitch: 0, roll: 0, yaw: 0, headX: 0, headY: 0, jaw: 0, crouch: 0, push: 0, tail: 0, tailLift: 0, paw: 0, reach: 0 }
 type Pose = typeof REST
@@ -12,6 +12,13 @@ type Pose = typeof REST
 const PALE = 0xdfe4ff
 const CURSE = 0xd040ff
 const GHOST = 0x50f0ff
+const FEATHER = 0xa8b4ff
+const HANDS = 0xb8b0c8
+const BRONZE = 0xffd890
+const STRIKES: Record<AttackKind, [Sound, number]> = {
+  slam: ['slam', 0.35], glitch: ['slam', 0.35], charge: ['slam', 0.4], sweep: ['whoosh', 0.12], dive: ['slam', 0.45],
+  volley: ['whoosh', 0.15], shriek: ['shriek', 0.35], grasp: ['slam', 0.25], toll: ['toll', 0.3], bite: ['snap', 0],
+}
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const clamp = (t: number) => Math.min(1, Math.max(0, t))
 /** Overshoots a little before settling. */
@@ -19,10 +26,10 @@ const pop = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
 
 export type BossHooks = { reducedMotion: boolean; sound(s: Sound): void; shake(strength: number): void }
 
-/** Old Crustjaw's body language. It only reads the game state and never changes the rules. */
-export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion, sound, shake }: BossHooks) {
+/** A monster's body language. It only reads the game state and never changes the rules. */
+export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion, sound, shake }: BossHooks, look: Look) {
   const fx = { glitch: { value: 0 }, flash: { value: 0 }, dissolve: { value: 0 } }
-  const root = bossModel(fx)
+  const root = monsterModel(look, fx)
   // Yaw first, so rolling over always happens around its own length.
   root.rotation.order = 'YXZ'
   root.visible = false
@@ -43,7 +50,9 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
   const tail = Array.from({ length: 7 }, (_, i) => part(`tail${i}`))
   const legs = [0, 1, 2, 3].map((i) => part(`leg${i}`))
 
+  const hips = part('torso').position.clone()
   const pose: Pose = { ...REST }
+  let kind: MonsterKind = 'crustjaw'
   let phase: Phase = 'lobby'
   let changed = 0
   let done = new Set<string>()
@@ -57,6 +66,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
   let stride = 0
   let walking = 0
   let steamAt = 0
+  let prey: Vec = { x: 0, z: 0 }
 
   /** Runs something a single time per phase or attack. */
   const once = (key: string, f: () => void) => {
@@ -75,45 +85,96 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
     for (let i = 0; i < (loud ? 4 : 2); i++) effects.ring(at, PALE, 0.4, loud ? 7 : 3, 0.6, 1.5, i * 0.12)
   }
 
-  function strike(g: Game, now: number) {
-    const { attack, repeat } = act!
-    const { zone, kind } = attack
-    landed = { at: now, kind }
-    const cursed = kind === 'glitch' || repeat
+  /** Shows an attack landing in its zone. */
+  function impact(attack: Attack, zone: Zone, repeat: boolean) {
+    const { kind } = attack
+    if (zone.shape === 'many') return zone.zones.forEach((z) => impact(attack, z, repeat))
     if (zone.shape === 'circle') {
-      const front = ahead(here(), root.rotation.y, 1.6)
-      sound('slam')
-      shake(0.35)
-      effects.dust(front, 8, 1.8)
-      effects.ring(front, PALE, 0.4, 3, 0.4)
+      const cursed = kind === 'glitch' || repeat
       effects.crack(zone.at, zone.r)
-      effects.spikes(zone.at, zone.r, cursed ? (repeat ? GHOST : CURSE) : 0x7c80a4)
-      effects.dust(zone.at, 12, zone.r)
-      effects.rocks(zone.at, 14, cursed ? CURSE : 0x5a5f7c)
+      if (kind === 'dive') {
+        for (const i of [0, 1, 2]) effects.ring(zone.at, PALE, 0.4, 3 + i * 1.6, 0.45, 0.1, i * 0.08)
+        effects.sparks(new THREE.Vector3(zone.at.x, 0.8, zone.at.z), FEATHER, 24, 8, 0.24)
+      } else effects.spikes(zone.at, zone.r, kind === 'grasp' ? HANDS : cursed ? (repeat ? GHOST : CURSE) : 0x7c80a4)
+      effects.dust(zone.at, kind === 'grasp' ? 6 : 12, zone.r)
+      effects.rocks(zone.at, kind === 'grasp' ? 6 : 14, cursed ? CURSE : 0x5a5f7c)
       if (cursed) effects.sparks(new THREE.Vector3(zone.at.x, 0.6, zone.at.z), repeat ? GHOST : CURSE, 26, 8, 0.24)
     } else if (zone.shape === 'lane') {
-      sound('slam')
-      shake(0.4)
       const angle = angleTo(zone.from, zone.to)
       const length = dist(zone.from, zone.to)
-      effects.streak(zone.from, angle, PALE, length)
+      effects.streak(zone.from, angle, kind === 'volley' ? FEATHER : PALE, length)
+      if (kind === 'volley') {
+        for (let i = 2; i <= length; i += 3) effects.sparks(new THREE.Vector3(...((v) => [v.x, 0.7, v.z] as const)(ahead(zone.from, angle, i))), FEATHER, 4, 4, 0.2)
+        return
+      }
       for (let i = 0; i <= 8; i++) effects.dust(ahead(zone.from, angle, (length * i) / 8), 3, 1.1, i * 0.025)
       effects.rocks(zone.to, 12, 0x5a5f7c, 0.18)
       effects.ring(zone.to, PALE, 0.5, 3.4, 0.45, 0.1, 0.18)
+    } else if (zone.shape === 'ring') {
+      const color = kind === 'toll' ? BRONZE : FEATHER
+      for (const i of [0, 1, 2]) effects.ring(zone.at, color, Math.max(0.4, zone.inner), zone.r, 0.5, 0.2 + i * 0.5, i * 0.07)
+      for (let i = 0; i < 14; i++) effects.dust(ahead(zone.at, (i / 14) * Math.PI * 2, (zone.inner + zone.r) / 2), 1, 0.6)
     } else {
-      sound('whoosh')
-      shake(0.12)
       effects.slash(zone.at, zone.angle, 0xd8c8ff, zone.r, zone.half * 1.2, 0.32)
       for (let i = -2; i <= 2; i++) effects.dust(ahead(zone.at, zone.angle + (i / 2) * zone.half, zone.r * 0.8), 2, 0.7, (i + 2) * 0.03)
     }
-    if (g.boss.hp / g.boss.maxHp < 0.3 && kind !== 'sweep') roar(now, false)
+  }
+
+  function strike(g: Game, now: number) {
+    const { attack, repeat } = act!
+    const { kind } = attack
+    landed = { at: now, kind }
+    const [noise, power] = STRIKES[kind]
+    sound(noise)
+    shake(power)
+    if (kind === 'slam' || kind === 'glitch') {
+      const front = ahead(here(), root.rotation.y, 1.6)
+      effects.dust(front, 8, 1.8)
+      effects.ring(front, PALE, 0.4, 3, 0.4)
+    }
+    impact(attack, attack.zone, repeat)
+    if (g.boss.hp / g.boss.maxHp < 0.3 && kind !== 'sweep' && !attack.echo) roar(now, false)
   }
 
   /** Wind-up poses build with t from 0 to 1 and must peak as the attack lands. */
   function windUp(to: Pose, now: number, t: number) {
     const { attack, repeat } = act!
     const { zone, kind } = attack
-    if (kind === 'slam' || kind === 'glitch') {
+    if (kind === 'dive') {
+      // Crouches, leaps out of sight, and comes down on its prey.
+      const c = clamp(t / 0.35)
+      to.crouch = t < 0.35 ? 0.8 * smooth(c) : 0
+      to.reach = t < 0.35 ? -0.4 * c : 1
+      to.headX = t < 0.35 ? 0.3 : 0.7
+      to.tailLift = 0.15
+      if (t > 0.35) once('leap', () => {
+        effects.dust(here(), 14, 1.6)
+        effects.sparks(new THREE.Vector3(root.position.x, 1.5, root.position.z), FEATHER, 14, 5, 0.22)
+        sound('whoosh')
+      })
+    } else if (kind === 'volley') {
+      to.reach = smooth(t) * 1.2
+      to.rear = -0.35 * smooth(t)
+      to.headX = 0.3 * t
+      to.yaw = reducedMotion ? 0 : Math.sin(now * 30) * 0.05 * t
+    } else if (kind === 'shriek') {
+      to.headX = -0.75 * smooth(t)
+      to.rear = -0.2 * smooth(t)
+      to.jaw = 0.25 * t
+      to.reach = 0.5 * t
+      to.crouch = 0.25 * t
+    } else if (kind === 'toll') {
+      // Swings its head like the bell it is, harder and harder.
+      to.roll = Math.sin(t * Math.PI * 3) * 0.3 * (repeat ? 1 : t)
+      to.headY = Math.sin(t * Math.PI * 3 + 0.6) * 0.5
+      to.crouch = 0.15
+    } else if (kind === 'grasp') {
+      // Raises both hands, then drives them into the ground.
+      const up = t < 0.8 ? smooth(t / 0.8) : 1 - ((t - 0.8) / 0.2) ** 2 * 1.5
+      to.reach = 1.7 * up
+      to.rear = -0.25 * up
+      to.headX = 0.35 * (1 - up)
+    } else if (kind === 'slam' || kind === 'glitch') {
       const up = t < 0.84 ? smooth(t / 0.84) : 1 - ((t - 0.84) / 0.16) ** 2
       to.rear = -0.72 * up
       to.reach = up
@@ -147,7 +208,13 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
   }
 
   function followThrough(to: Pose, s: number) {
-    if (landed.kind === 'slam' || landed.kind === 'glitch') {
+    if (landed.kind === 'shriek') {
+      if (s < 0.6) Object.assign(to, { headX: 0.45, jaw: 1, reach: 0.9, headY: reducedMotion ? 0 : Math.sin(s * 60) * 0.12 })
+    } else if (landed.kind === 'volley') {
+      if (s < 0.4) Object.assign(to, { reach: -0.6, pitch: 0.3, headX: 0.2, jaw: 0.4 })
+    } else if (landed.kind === 'grasp') {
+      if (s < 0.45) Object.assign(to, { reach: -0.25, pitch: 0.35, crouch: 0.2 })
+    } else if (landed.kind === 'slam' || landed.kind === 'glitch' || landed.kind === 'dive') {
       if (s < 0.4) Object.assign(to, { rear: 0.1, crouch: 0.3 * (1 - s / 0.4), headX: 0.25, jaw: 0.2 })
     } else if (landed.kind === 'charge') {
       if (s < 0.25) Object.assign(to, { crouch: 0.2, push: 0.4, headX: 0.45, tailLift: 0.1 })
@@ -166,8 +233,8 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
     const breath = Math.sin(now * 2.2)
     const torso = part('torso')
     torso.rotation.set(pose.rear + pose.pitch, pose.yaw, pose.roll)
-    torso.position.y = 0.9 - pose.crouch + breath * 0.025 + Math.abs(Math.sin(stride)) * 0.06 * walking
-    torso.position.z = -0.95 + pose.push
+    torso.position.y = hips.y - pose.crouch + breath * 0.025 + Math.abs(Math.sin(stride)) * 0.06 * walking
+    torso.position.z = hips.z + pose.push
     torso.rotation.z += Math.sin(stride) * 0.05 * walking
     part('head').rotation.set(pose.headX + breath * 0.03 + Math.sin(stride * 2) * 0.04 * walking, pose.headY, Math.sin(now * 1.3) * 0.03)
     part('jaw').rotation.x = pose.jaw + Math.max(0, breath) * 0.06
@@ -218,6 +285,12 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
     root,
     part,
 
+    /** Off the stage, because another monster is next. */
+    leave() {
+      phase = 'lobby'
+      root.visible = light.visible = false
+    },
+
     /** Whether it's making an entrance or bowing out, and deserves the camera. */
     onStage: (now: number) => phase !== 'lobby' && now - changed < 2,
 
@@ -225,10 +298,11 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       const b = g.boss
       if (g.phase !== phase) {
         phase = g.phase
+        kind = b.kind
         changed = now
         act = null
         done = new Set()
-        if (phase === 'fight' || phase === 'rematch') {
+        if (phase === 'fight') {
           Object.assign(pose, REST)
           landed.at = roarAt = staggerAt = toppledAt = flinch.at = -9
           root.position.set(b.pos.x, 0, b.pos.z)
@@ -237,7 +311,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         }
       }
       const s = now - changed
-      const alive = phase === 'fight' || phase === 'rematch'
+      const alive = phase === 'fight'
       const dead = phase === 'loot' || (phase === 'result' && g.won)
       const cursed = b.resist !== null && g.time >= b.resistOffUntil
       if (phase === 'lobby') root.visible = false
@@ -248,7 +322,8 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       const to: Pose = { ...REST }
       let quick = false
       fx.flash.value = reducedMotion ? 0 : Math.max(0, 1 - (now - flinch.at) / 0.12) * 0.55
-      fx.glitch.value = cursed && phase !== 'loot' ? 1 : 0
+      // The new monsters keep more of their own look under the curse.
+      fx.glitch.value = cursed && phase !== 'loot' ? (look === 'crustjaw' ? 1 : 0.3) : 0
       fx.dissolve.value = 0
       part('extra').visible = cursed && phase !== 'loot'
       part('weak').visible = b.weakHp > 0
@@ -269,8 +344,13 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         // Follow the host's position, with extra snap during a charge.
         const rushing = landed.kind === 'charge' && now - landed.at < 0.4
         const k = 1 - Math.exp(-dt / (rushing ? 0.05 : 0.08))
-        const dx = (b.pos.x - root.position.x) * k
-        const dz = (b.pos.z - root.position.z) * k
+        // A leap travels during its wind-up, before the host says it has moved.
+        const leap = act?.attack.kind === 'dive' && act.attack.zone.shape === 'circle' ? { at: act.attack.zone.at, t: clamp(((now - act.start) / act.attack.windup - 0.4) / 0.6) } : null
+        if (leap) prey = leap.at
+        const goal = leap ? (leap.t > 0 ? leap.at : root.position) : landed.kind === 'dive' && now - landed.at < 0.4 ? prey : b.pos
+        const go = leap ? 1 - (1 - leap.t) ** (dt * 9) : k
+        const dx = (goal.x - root.position.x) * go
+        const dz = (goal.z - root.position.z) * go
         const turned = turn(b.angle, root.rotation.y) * k
         root.position.x += dx
         root.position.z += dz
@@ -286,7 +366,31 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       // Entrance: it bursts out of the ground, or reassembles itself as the curse.
       if (alive && s < 2.3) {
         const t = clamp(s / 0.9)
-        if (phase === 'fight') {
+        if (kind === 'mourngale') {
+          // Drops out of the dark.
+          root.position.y = 11 * (1 - Math.min(1, s / 0.7)) ** 1.5
+          to.reach = s < 0.7 ? 1 : 0
+          if (s > 0.7)
+            once('land', () => {
+              effects.crack(here(), 3)
+              effects.dust(here(), 20, 2.8)
+              effects.sparks(new THREE.Vector3(root.position.x, 2, root.position.z), FEATHER, 40, 8, 0.24)
+              sound('slam')
+              shake(0.5)
+            })
+        } else if (kind === 'tollkeeper') {
+          // Climbs out of its grave to three slow tolls.
+          root.position.y = -5.6 * (1 - smooth(clamp(s / 1.7)))
+          for (let i = 0; i < 3; i++)
+            if (s > i * 0.55)
+              once(`toll${i}`, () => {
+                sound('toll')
+                shake(0.2)
+                effects.crack(here(), 2 + i)
+                effects.rocks(here(), 10, 0x5a5f7c)
+                effects.ring(here(), BRONZE, 0.5, 5 + i * 3, 0.9)
+              })
+        } else if (kind === 'crustjaw') {
           root.position.y = -3.4 * (1 - pop(t))
           once('dig', () => {
             effects.crack(here(), 3)
@@ -301,8 +405,12 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
           for (let i = 0; i < 4; i++)
             if (t > i / 4) once(`form${i}`, () => effects.sparks(new THREE.Vector3(root.position.x, 0.6 + i * 0.6, root.position.z), i % 2 ? CURSE : GHOST, 18, 6, 0.22))
         }
-        if (s > 0.95) once('hello', () => roar(now))
+        if (s > (kind === 'tollkeeper' ? 1.75 : 0.95)) once('hello', () => roar(now))
       } else if (alive) root.position.y = 0
+      if (alive && act?.attack.kind === 'dive') {
+        const u = clamp(((now - act.start) / act.attack.windup - 0.35) / 0.65)
+        root.position.y = Math.sin(u ** 0.8 * Math.PI) * 5
+      }
 
       // Knocked over: it crashes onto its side, kicks, and rolls back up.
       const down = now - toppledAt
@@ -373,7 +481,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       if (hurt > 0) to.roll += flinch.side * flinch.power * hurt
 
       // Below 30% health it seethes.
-      if (alive && b.hp / b.maxHp < (phase === 'rematch' ? CFG.cursed.rage : 0.3) && now > steamAt) {
+      if (alive && b.hp / b.maxHp < (MONSTERS[kind].rage?.at ?? 0.3) && now > steamAt) {
         steamAt = now + 0.35
         effects.steam(mouth())
       }
@@ -398,7 +506,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
     onEvent(e: GameEvent, now: number) {
       if (e.e === 'attack') {
         if (act) act = null
-        for (const key of ['tremor', 'curse', 'paw0', 'paw1', 'paw2']) done.delete(key)
+        for (const key of ['tremor', 'curse', 'leap', 'paw0', 'paw1', 'paw2']) done.delete(key)
         act = { attack: e.attack, start: now, repeat: !!e.attack.echo && e.attack.kind === 'slam' }
       } else if (e.e === 'hit') {
         const heavy = e.weapon === 'whip' || e.weapon === 'shield' || e.weapon === 'lance'

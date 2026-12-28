@@ -1,4 +1,4 @@
-# Cursed Cartridge (working title): first playable version
+# Monster Mash design (first called Cursed Cartridge)
 
 Status: approved 2026-12-26, including the loot pickup and adaptation revision made during planning.
 
@@ -70,7 +70,7 @@ Who decides what:
 1. **Lobby.** Name and dress your character, share the link, see everyone's outfits live. The host starts.
 2. **Fight one**, about 3 minutes.
 3. **Loot split**, 45 seconds. Ends early when everyone is ready.
-4. **Adapted rematch.**
+4. **Cursed Crustjaw**, then a split, **Mourngale**, a split, and **the Tollkeeper**.
 5. **Result.** Win or loss, a few silly stats, and "Play again" with the same group.
 
 ### Character customization
@@ -138,6 +138,22 @@ Boss health scales with player count. Each part has its own health, and breaking
   - **Close call:** being in a red zone during the last 0.35 seconds and escaping unhurt takes 2 seconds off every item's cooldown. Blocking doesn't count.
   - **Greed:** each starting weapon hit made while standing in an active red zone takes that weapon's own swing time off every item's cooldown, which roughly doubles the recharge speed.
 - A player can hold two items. Equipped loot is visible on the body.
+
+### Cursed loot and upgrades
+
+- From the cursed Crustjaw on, broken parts drop cursed loot: 40% more damage and a perk. With full hands, it replaces plain loot, which stays on the ground.
+  - Tail whip: reaches 6.5 instead of 5, and drags in small monsters that survive it.
+  - Shell shield: each blocked hit adds 50% to the next bash, up to three times.
+  - Horn lance: a kill or an open wound halves its cooldown.
+- Beating the cursed Crustjaw adds its heart to the split. It revives its holder once, on the spot, with 50 health.
+- In every split, each player picks one of three random upgrades out of eight. They stack and last for the run. Without a pick, luck decides. The numbers are in `CFG.upgrades`.
+
+### Later monsters
+
+- All monsters share the same rules for parts, wounds, topples, and the weak point. They differ in body, stats, and moves, which are listed in `MONSTERS`.
+- **Mourngale** (plume, ribs, beak): dives at the hunter farthest from teammates and chains dives, fires 3 lanes of feathers (5 below half health), and shrieks in a ring that is safe up close.
+- **The Tollkeeper** (chain, graves, bell): hands under every hunter 3 or 4 times in a row, three rings that spread outward, slams, and mourners with 100 health.
+- Each monster resists the loot damage type used most in the fight before it.
 
 ### Adaptation
 

@@ -1,5 +1,6 @@
 import { type Sound, createAudio } from './audio'
-import { CFG } from './game/config'
+import { CFG, MONSTERS } from './game/config'
+import { maxHp } from './game/upgrades'
 import { loadLook, saveLook } from './look'
 import { hostSession, joinSession, newRoomCode, startTicker } from './net/session'
 import { localTransport, peerTransport } from './net/transport'
@@ -17,8 +18,9 @@ async function play() {
   // ?local connects tabs of this browser without a network, for development and tests.
   const local = params.has('local')
   if (local && params.has('fast')) {
-    CFG.bossHp = CFG.bossHp.map((n) => n / 20)
-    CFG.partHp = CFG.partHp.map((n) => n / 20)
+    CFG.bossHp = CFG.bossHp.map((n) => n / 40)
+    CFG.partHp = CFG.partHp.map((n) => n / 40)
+    for (const m of Object.values(MONSTERS)) if (m.swarm) m.swarm.hp /= 40
   }
   const audio = createAudio()
   const transport = local ? localTransport(Number(params.get('lag')) || 0) : peerTransport()
@@ -36,6 +38,7 @@ async function play() {
     start: () => session.startRun(),
     playAgain: () => session.playAgain(),
     claim: (item) => session.send({ t: 'claim', item }),
+    upgrade: (upgrade) => session.send({ t: 'upgrade', upgrade }),
     ready: (ready) => session.send({ t: 'ready', ready }),
     newRoom,
     toggleMute: () => (audio.muted = !audio.muted),
@@ -65,8 +68,8 @@ async function play() {
   if (local) Object.assign(window, { cursed: { session, scene, me } })
 
   const sounds: Partial<Record<string, Sound>> = { attack: 'warn', hit: 'hit', break: 'break', fall: 'fall', revive: 'revive', swing: 'swing', heal: 'heal' }
-  me.onSwing = (weapon) => {
-    scene.mySwing(session.myId, weapon, { at: me.pos, aim: me.aim }, seconds())
+  me.onSwing = (weapon, cursed) => {
+    scene.mySwing(session.myId, weapon, { at: me.pos, aim: me.aim }, seconds(), cursed)
     audio.play('swing')
   }
   session.onEvents((list) => {
@@ -80,9 +83,9 @@ async function play() {
         ui.pop(String(Math.round(e.amount * (e.strong ? CFG.partBonus : 1))), scene.impactOnScreen(e.by, e.part), kind)
       }
       if (e.e === 'heal') {
-        const amount = e.weapon === 'charm' ? CFG.charmHeal : CFG.lantern.heal
-        const hurt = e.ids.filter((id) => (session.game().players[id]?.hp ?? 0) < CFG.hp)
-        for (const id of hurt) ui.pop(`+${amount}`, scene.screenPos(id), 'heal')
+        const { players } = session.game()
+        const hurt = e.ids.filter((id) => players[id] && players[id].hp < maxHp(players[id]))
+        for (const id of hurt) ui.pop(`+${Math.round(e.amount)}`, scene.screenPos(id), 'heal')
       }
       if (e.e === 'risk' && e.id === session.myId && me.recharge(e.cut, now)) {
         ui.pop(e.kind === 'dodge' ? `Close call -${e.cut} s` : `-${e.cut} s`, scene.screenPos(e.id), e.kind === 'dodge' ? 'dodge' : 'risk')
@@ -95,7 +98,19 @@ async function play() {
       if (e.e === 'mobhit') {
         ui.pop(String(Math.round(e.amount)), scene.toScreen(e.pos, 1.2), '')
         audio.play(e.killed ? 'crunch' : 'hit')
-        if (e.killed) me.onKill(e.id)
+        if (e.killed || e.pulled) me.onKill(e.id)
+      }
+      if (e.e === 'recharge' && e.id === session.myId) {
+        me.quicken(e.item, e.cut)
+        ui.pop(`-${e.cut.toFixed(1)} s`, scene.screenPos(e.id), 'risk')
+      }
+      if (e.e === 'block') {
+        audio.play('block')
+        if (e.id === session.myId) ui.pop(`Bash +${Math.round(e.charge * CFG.cursedLoot.bash * 100)}%`, scene.screenPos(e.id), 'strong')
+      }
+      if (e.e === 'heart') {
+        audio.play('revive')
+        ui.pop('Saved by the heart!', scene.screenPos(e.id), 'burst')
       }
       if (e.e === 'topple') me.onTopple()
       if (e.e === 'wound') {
@@ -129,7 +144,7 @@ async function play() {
     const now = advance()
     const game = session.game()
     const self = game.players[session.myId]
-    const inFight = game.phase === 'fight' || game.phase === 'rematch'
+    const inFight = game.phase === 'fight'
     scene.draw(game, session.myId, self && inFight && !self.statue ? me : null, now)
     ui.show({ game, myId: session.myId, isHost: session.isHost, link, me, now, tagAt: (id) => scene.screenPos(id) })
     requestAnimationFrame(frame)

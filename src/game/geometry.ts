@@ -17,6 +17,8 @@ export function clampToArena(p: Vec, radius: number): Vec {
 export function inZone(p: Vec, z: Zone): boolean {
   if (z.shape === 'circle') return dist(p, z.at) <= z.r
   if (z.shape === 'arc') return dist(p, z.at) <= z.r && Math.abs(turn(angleTo(z.at, p), z.angle)) <= z.half
+  if (z.shape === 'ring') return dist(p, z.at) >= z.inner && dist(p, z.at) <= z.r
+  if (z.shape === 'many') return z.zones.some((one) => inZone(p, one))
   const length = dist(z.from, z.to)
   const a = angleTo(z.from, z.to)
   const dx = p.x - z.from.x
@@ -27,9 +29,9 @@ export function inZone(p: Vec, z: Zone): boolean {
 }
 
 /** Which part a hunter standing at `from` hits. */
-export function partAt(boss: Boss, from: Vec, rematch: boolean): HitPart {
+export function partAt(boss: Boss, from: Vec): HitPart {
   const a = turn(angleTo(boss.pos, from), boss.angle)
-  if (rematch && boss.weakHp > 0 && a < -Math.PI / 4 && a > (-3 * Math.PI) / 4) return 'weak'
+  if (boss.weakHp > 0 && a < -Math.PI / 4 && a > (-3 * Math.PI) / 4) return 'weak'
   const part = Math.abs(a) <= Math.PI / 4 ? 'horn' : Math.abs(a) >= (3 * Math.PI) / 4 ? 'tail' : 'shell'
   // A severed tail is gone. A broken horn or shell still leaves a spot to hit.
   return part === 'tail' && boss.parts.tail <= 0 ? 'body' : part
@@ -47,12 +49,12 @@ export const tailInReach = (boss: Boss, from: Vec, reach: number) =>
   boss.parts.tail > 0 && dist(from, tailPoint(boss, from)) <= reach - CFG.bossBody + CFG.tail.r
 
 /** What a swing hits: the body or the tail, whichever is closer to the aim, or null for a miss. */
-export function struck(boss: Boss, from: Vec, aim: number, reach: number, spread: number, rematch: boolean): HitPart | null {
+export function struck(boss: Boss, from: Vec, aim: number, reach: number, spread: number): HitPart | null {
   const off = (at: Vec) => Math.abs(turn(angleTo(from, at), aim))
   const body = dist(from, boss.pos) <= reach ? off(boss.pos) : Infinity
   const tail = tailInReach(boss, from, reach) ? off(tailPoint(boss, from)) : Infinity
   if (Math.min(body, tail) > spread) return null
-  return tail < body ? 'tail' : partAt(boss, from, rematch)
+  return tail < body ? 'tail' : partAt(boss, from)
 }
 
 /** Reach is measured to the boss's center, so trade its body for a crustling's. */

@@ -3,7 +3,7 @@ import { CFG } from '../src/game/config'
 import { setReady, settleLoot, toggleClaim } from '../src/game/loot'
 import { backToLobby, hitBoss, hurt, movePlayer, removePlayer, step } from '../src/game/sim'
 import type { Attack, Game } from '../src/game/types'
-import { drop, far, fight, give } from './helpers'
+import { become, drop, far, fight, give } from './helpers'
 
 const slam = (id: number, damage = 35): Attack => ({
   id, kind: 'slam', zone: { shape: 'circle', at: { x: 0, z: 0 }, r: 2.5 }, windup: 1.3, damage,
@@ -111,7 +111,7 @@ test('split ends after 45 s', () => {
   run(g, 44.9)
   expect(g.phase).toBe('loot')
   run(g, 0.2)
-  expect(g.phase).toBe('rematch')
+  expect([g.phase, g.stage]).toEqual(['fight', 1])
 })
 
 test('all ready ends the split early', () => {
@@ -122,7 +122,7 @@ test('all ready ends the split early', () => {
   expect(g.phase).toBe('loot')
   setReady(g, 'b', true)
   run(g, 0.05)
-  expect(g.phase).toBe('rematch')
+  expect([g.phase, g.stage]).toEqual(['fight', 1])
 })
 
 test.each([[0, 'a'], [0.99, 'b']])('contested item goes to exactly one claimant (%s)', (roll, winner) => {
@@ -177,7 +177,7 @@ test('rematch has ×1.5 health, full parts, and resistance', () => {
   g.boss.parts.tail = 0
   toSplit(g)
   setReady(g, 'a', true)
-  expect(run(g, 0.05)).toContainEqual({ e: 'phase', phase: 'rematch' })
+  expect(run(g, 0.05)).toContainEqual({ e: 'phase', phase: 'fight' })
   expect(g.boss.hp).toBe(2700)
   expect(g.boss.parts).toEqual({ tail: 450, shell: 450, horn: 450 })
   expect(g.boss.weakHp).toBe(150)
@@ -186,7 +186,7 @@ test('rematch has ×1.5 health, full parts, and resistance', () => {
 
 test('weak point returns 15 s after resistance does', () => {
   const g = fight('a')
-  g.phase = 'rematch'
+  become(g, 'cursed')
   g.boss.weakHp = 5
   g.players.a.pos = { x: -3, z: 0 }
   hitBoss(g, 'a', 'longsword', 'weak')
@@ -213,9 +213,9 @@ test('leaving during the split withdraws claims', () => {
   expect(g.items[itemOf(g, 'charm')].claims).toEqual([])
 })
 
-test('beating the rematch wins', () => {
+test('beating the last monster wins', () => {
   const g = fight('a')
-  g.phase = 'rematch'
+  become(g, 'tollkeeper')
   g.boss.hp = 0
   run(g, 0.05)
   expect([g.phase, g.won]).toEqual(['result', true])

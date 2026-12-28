@@ -1,19 +1,19 @@
 import * as THREE from 'three'
-import type { ItemKind, Look, Starter } from '../game/types'
+import type { Item, Look, Starter } from '../game/types'
 import { STARTERS } from '../game/config'
 import { type RetroOptions, retro } from './retro'
 
 export const COLORS = [0x4a90e0, 0xe8c040, 0x58c070, 0xe05080]
 export const ORANGE = 0xff7a3c
-const BONE = 0xc9c2a0
+export const BONE = 0xc9c2a0
 const DARK = 0x2a1f33
 const METAL = 0x9aa8b8
 const SKIN = 0xe0b090
 
-type P = [number, number, number]
+export type P = [number, number, number]
 type Mat = THREE.Material
 
-const ball = (at: P, r: number | P, m: Mat, detail = 7) => {
+export const ball = (at: P, r: number | P, m: Mat, detail = 7) => {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, detail, Math.max(4, detail - 2)), m)
   mesh.position.set(...at)
   if (typeof r === 'number') mesh.scale.setScalar(r)
@@ -21,7 +21,7 @@ const ball = (at: P, r: number | P, m: Mat, detail = 7) => {
   return mesh
 }
 /** A tapered cylinder from a to b. */
-const limb = (a: P, b: P, r1: number, r2: number, m: Mat, sides = 6) => {
+export const limb = (a: P, b: P, r1: number, r2: number, m: Mat, sides = 6) => {
   const from = new THREE.Vector3(...a)
   const to = new THREE.Vector3(...b)
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, from.distanceTo(to), sides), m)
@@ -29,12 +29,12 @@ const limb = (a: P, b: P, r1: number, r2: number, m: Mat, sides = 6) => {
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize())
   return mesh
 }
-const box = (at: P, size: P, m: Mat) => {
+export const box = (at: P, size: P, m: Mat) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), m)
   mesh.position.set(...at)
   return mesh
 }
-const group = (name: string, ...parts: THREE.Object3D[]) => {
+export const group = (name: string, ...parts: THREE.Object3D[]) => {
   const g = new THREE.Group()
   g.name = name
   if (parts.length) g.add(...parts)
@@ -301,7 +301,10 @@ function weaponModel(kind: Starter, m: (c: number, glow?: number) => Mat): THREE
 }
 
 /** Loot as worn: tail on the back, shield on the left arm, lance over the shoulder, charm on the belt. */
-export function lootModel(kind: ItemKind, m: (c: number, glow?: number) => Mat = (c, glow) => retro(c, { glow })): THREE.Group {
+/** Cursed loot is tinted purple and glows. */
+const cursedPaint = (c: number) => retro(new THREE.Color(c).lerp(new THREE.Color(0x8a30ff), 0.45), { glow: 0x8020d0, glowPower: 0.7, glitch: { value: 0.35 } })
+
+export function lootModel({ kind, cursed }: Pick<Item, 'kind' | 'cursed'>, m: (c: number, glow?: number) => Mat = cursed ? cursedPaint : (c, glow) => retro(c, { glow })): THREE.Group {
   switch (kind) {
     case 'whip':
       return group(kind, limb([0, 0, 0], [0, 0.12, -0.4], 0.14, 0.11, m(0x5e7f5a)), limb([0, 0.12, -0.4], [0.05, 0.45, -0.7], 0.11, 0.07, m(0x5e7f5a)), ball([0.05, 0.52, -0.72], 0.14, m(0x6d5a86)), ...([[0.2, 0, 0], [-0.2, 0, 0], [0, 0.2, 0]] as P[]).map((d) => limb([0.05, 0.52, -0.72], [0.05 + d[0], 0.52 + d[1], -0.72], 0.06, 0.01, m(BONE), 4)))
@@ -309,24 +312,27 @@ export function lootModel(kind: ItemKind, m: (c: number, glow?: number) => Mat =
       return group(kind, ball([0, 0, 0], [0.4, 0.46, 0.14], m(0x6d5a86), 8), ...([[0, 0, 0], [0.2, 0.2, -0.02], [-0.2, 0.2, -0.02], [0, -0.26, -0.02]] as P[]).map((p) => limb([p[0], p[1], 0.08], [p[0] * 1.2, p[1] * 1.2, 0.32], 0.07, 0.01, m(BONE), 4)))
     case 'lance':
       return group(kind, limb([0, -0.55, 0], [0, 0.2, 0], 0.04, 0.05, m(0x6a4a3a), 5), limb([0, 0.2, 0], [0, 1.1, 0], 0.13, 0.01, m(BONE), 6))
+    case 'heart':
+      return group(kind, ...[-1, 1].map((s) => ball([s * 0.09, 0.05, 0], [0.14, 0.15, 0.12], m(0xc03890, 0xa01870), 6)), limb([0, 0.04, 0], [0, -0.24, 0], 0.17, 0.01, m(0xc03890, 0xa01870), 6), limb([0.05, 0.15, 0], [0.1, 0.32, 0], 0.05, 0.04, m(0x6d5a86), 5))
     case 'charm':
       return group(kind, ball([0, 0, 0], [0.13, 0.17, 0.13], m(0x60ffa0, 0x30b060), 6))
   }
 }
 
-export function hunterModel(look: Look, colorIndex: number, items: ItemKind[] = [], statue = false): THREE.Group {
+export function hunterModel(look: Look, colorIndex: number, items: Pick<Item, 'kind' | 'cursed'>[] = [], statue = false): THREE.Group {
   const stone = retro(0x8c8ca4, { slice: true, glitch: { value: 0.35 } })
   const m = (c: number, glow?: number): Mat => (statue ? stone : retro(c, { glow }))
   const color = COLORS[colorIndex]
-  const worn = items.map((kind) => {
-    const g = lootModel(kind, m)
+  const worn = items.map((item) => {
+    const { kind } = item
+    const g = statue ? lootModel(item, m) : lootModel(item)
     if (kind === 'whip') g.position.set(0, 0.35, -0.2)
     if (kind === 'shield') g.position.set(-0.36, 0.5, 0.3)
     if (kind === 'lance') {
       g.position.set(-0.1, 0.65, -0.3)
       g.rotation.z = 0.6
     }
-    if (kind === 'charm') g.position.set(-0.25, 0.32, 0.22)
+    if (kind === 'charm' || kind === 'heart') g.position.set(-0.25, 0.32, 0.22)
     return g
   })
   const weapon = group('weapon', ...weaponModel(STARTERS[look.weapon], m))
@@ -350,7 +356,7 @@ export function hunterModel(look: Look, colorIndex: number, items: ItemKind[] = 
 }
 
 /** A group that rotates around `at`, while its parts keep whole-model coordinates. */
-const joint = (name: string, at: P, ...parts: THREE.Object3D[]) => {
+export const joint = (name: string, at: P, ...parts: THREE.Object3D[]) => {
   const inner = group('', ...parts)
   inner.position.set(-at[0], -at[1], -at[2])
   const outer = group(name, inner)

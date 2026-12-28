@@ -1,11 +1,12 @@
-import { CFG } from './game/config'
+import { RUN, CFG } from './game/config'
 import { addItem } from './game/loot'
 import { addPlayer, newGame, startRun } from './game/sim'
 import { createScene } from './render/scene'
 
-/** Shows the art without a network: ?preview=lobby, lobby2, lobby3, lobby4, fight, armor, effects, or rematch. */
+/** Shows the art without a network: ?preview=lobby, lobby2, lobby3, lobby4, fight, armor, effects, cursed, mourngale, or tollkeeper. */
 export function preview(canvas: HTMLCanvasElement, which: string) {
   const g = newGame()
+  const params = new URLSearchParams(location.search)
   const looks = [[1, 0], [2, 1], [3, 2], [5, 3]]
   if (which === 'lobby2') looks.splice(0, 4, [0, 0], [4, 1], [5, 2], [1, 3])
   if (which === 'lobby3') looks.splice(0, 4, [6, 4], [7, 5], [8, 6], [9, 7])
@@ -30,8 +31,14 @@ export function preview(canvas: HTMLCanvasElement, which: string) {
     addItem(g, 'lance', { x: 5, z: 4 })
     g.boss.pos = { x: 0, z: -1.5 }
     g.boss.angle = 0.45
-    if (which === 'rematch') {
-      g.phase = 'rematch'
+    const later = RUN.findIndex((kind) => kind === which)
+    if (later > 0) {
+      g.stage = later
+      g.boss.kind = RUN[later]
+      for (const i of Object.values(g.items)) if (i.kind !== 'charm') i.cursed = true
+      if (params.has('broken')) g.boss.parts = { tail: 0, shell: 0, horn: 0 }
+    }
+    if (which === 'cursed') {
       g.boss.weakHp = CFG.weakHp
       g.boss.angle = 0.9
       g.boss.parts.tail = 0
@@ -50,7 +57,7 @@ export function preview(canvas: HTMLCanvasElement, which: string) {
         scene.event({ e: 'swing', by: 'p3', weapon: 'lance' }, t)
         scene.event({ e: 'hit', by: 'p1', weapon: 'hammer', strong: true, ...hit }, t)
         scene.event({ e: 'hit', by: 'p0', weapon: 'whip', strong: false, ...hit }, t)
-        scene.event({ e: 'heal', by: 'p3', weapon: 'lantern', ids: ['p3', 'p2'] }, t)
+        scene.event({ e: 'heal', by: 'p3', weapon: 'lantern', amount: 2, ids: ['p3', 'p2'] }, t)
       }
       setInterval(cast, 700)
     }

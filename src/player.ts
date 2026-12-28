@@ -1,7 +1,9 @@
 import { CFG, STARTERS } from './game/config'
 import { ahead, angleTo, autoAim, clampToArena, dist, inZone, mobsInReach, struck } from './game/geometry'
-import { fighting } from './game/sim'
+import { slotFor } from './game/loot'
+import { fighting, reachOf } from './game/sim'
 import type { Attack, Phase, Vec, Weapon } from './game/types'
+import { cooldownOf, dodgeCooldown, walkSpeed } from './game/upgrades'
 import type { Session } from './net/session'
 
 /** Without an aim, the player aims at whatever is closest. */
@@ -17,7 +19,7 @@ const SPREAD = { longsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 
 export function createLocalPlayer(session: Session) {
   let phase: Phase | undefined
   let pending: { attack: Attack; lands: number; inside: number }[] = []
-  let dash: { angle: number; speed: number; until: number; lance: boolean; hit: boolean; from: Vec } | null = null
+  let dash: { angle: number; speed: number; until: number; lance: string | null; hit: boolean; from: Vec } | null = null
   let dodgeReady = 0
   let askedForLoot = 0
   /** When each item (by id) or starting weapon (by name) can be used again. */
@@ -42,7 +44,11 @@ export function createLocalPlayer(session: Session) {
     },
 
     /** Called right away for your own swings, so their effects don't wait for the host. */
-    onSwing: (_: Weapon) => {},
+    /** A perk recharged one item. */
+    quicken(item: string, cut: number) {
+      if (ready[item]) ready[item] -= cut
+    },
+    onSwing: (_: Weapon, _cursed: boolean) => {},
 
     onAttack(attack: Attack, now: number) {
       pending.push({ attack, lands: now + attack.windup, inside: -9 })
@@ -84,29 +90,30 @@ export function createLocalPlayer(session: Session) {
       const boss = g.boss
       const pressed = (k: 'dodge' | 'q' | 'e') => input[k] && !before?.[k]
       /** Hits whatever is in reach. */
-      const strike = (weapon: Weapon, reach: number, spread: number) => {
-        const part = struck(boss, me.pos, me.aim, reach, spread, g.phase === 'rematch')
+      const strike = (weapon: Weapon, spread: number, item?: string) => {
+        const reach = reachOf(weapon, g.items[item ?? '']?.cursed)
+        const part = struck(boss, me.pos, me.aim, reach, spread)
         const mobs = mobsInReach(g, me.pos, me.aim, reach, spread).slice(0, CFG.weapons[weapon].crowd)
-        if (part || mobs.length) session.send({ t: 'hit', weapon, part, ...(mobs.length && { mobs }) })
+        if (part || mobs.length) session.send({ t: 'hit', weapon, part, ...(mobs.length && { mobs }), ...(item && { item }) })
       }
       /** The dash stabs the boss on contact, in any direction, and every crustling along the way. */
       const lance = (d: NonNullable<typeof dash>, ending: boolean) => {
-        const part = struck(boss, me.pos, me.aim, CFG.weapons.hammer.reach, Math.PI, g.phase === 'rematch')
+        const part = struck(boss, me.pos, me.aim, CFG.weapons.hammer.reach, Math.PI)
         if (!part && !ending) return
         const lane = { shape: 'lane', from: d.from, to: ahead(d.from, d.angle, CFG.lanceDash.distance), w: 2.4 } as const
         const mobs = Object.values(g.mobs).filter((m) => g.time >= m.emergesAt && inZone(m.pos, lane)).map((m) => m.id)
         d.hit = true
-        if (part || mobs.length) session.send({ t: 'hit', weapon: 'lance', part, ...(mobs.length && { mobs }) })
+        if (part || mobs.length) session.send({ t: 'hit', weapon: 'lance', part, ...(mobs.length && { mobs }), item: d.lance! })
       }
       const announce = (weapon: Weapon, key: string) => {
-        ready[key] = now + CFG.weapons[weapon].cooldown
+        ready[key] = now + cooldownOf(self, weapon)
         me.swungAt = now
-        me.onSwing(weapon)
-        session.send({ t: 'swing', weapon })
+        me.onSwing(weapon, !!g.items[key]?.cursed)
+        session.send({ t: 'swing', weapon, ...(key !== weapon && { item: key }) })
       }
       const swing = (weapon: keyof typeof SPREAD, key: string = weapon) => {
         announce(weapon, key)
-        strike(weapon, CFG.weapons[weapon].reach, SPREAD[weapon])
+        strike(weapon, SPREAD[weapon], key === weapon ? undefined : key)
       }
 
       if (dash && now >= dash.until - 1e-9) {
@@ -128,13 +135,14 @@ export function createLocalPlayer(session: Session) {
         const id = self.items[slot]
         const kind = g.items[id]?.kind
         if (!kind) return
+        if (kind === 'heart') return
         if (kind === 'charm') {
           if (pressed(k)) session.send({ t: 'charm' })
         } else if (kind !== 'shield' && pressed(k) && me.cooldown(id, now) === 0) {
           if (kind === 'whip') swing('whip', id)
           else if (!dash) {
             announce('lance', id)
-            dash = { angle: me.aim, speed: CFG.lanceDash.distance / CFG.lanceDash.time, until: now + CFG.lanceDash.time, lance: true, hit: false, from: me.pos }
+            dash = { angle: me.aim, speed: CFG.lanceDash.distance / CFG.lanceDash.time, until: now + CFG.lanceDash.time, lance: id, hit: false, from: me.pos }
           }
         }
       })
@@ -145,11 +153,11 @@ export function createLocalPlayer(session: Session) {
           angle: moving ? Math.atan2(input.x, input.z) : me.aim,
           speed: CFG.dodge.distance / CFG.dodge.time,
           until: now + CFG.dodge.time,
-          lance: false,
+          lance: null,
           hit: false,
           from: me.pos,
         }
-        dodgeReady = now + CFG.dodge.cooldown
+        dodgeReady = now + dodgeCooldown(self)
       }
       me.dodging = !!dash && !dash.lance
 
@@ -158,7 +166,7 @@ export function createLocalPlayer(session: Session) {
         if (dash.lance && !dash.hit) lance(dash, false)
       } else {
         const length = Math.hypot(input.x, input.z)
-        const speed = CFG.walk * (me.blocking ? 0.5 : 1) * dt
+        const speed = walkSpeed(self) * (me.blocking ? 0.5 : 1) * dt
         if (length) me.pos = { x: me.pos.x + (input.x / length) * speed, z: me.pos.z + (input.z / length) * speed }
         const d = dist(me.pos, boss.pos)
         if (d < CFG.bossBody) me.pos = ahead(boss.pos, d ? angleTo(boss.pos, me.pos) : 0, CFG.bossBody)
@@ -179,12 +187,13 @@ export function createLocalPlayer(session: Session) {
         const { id } = hit.attack
         if (inside && !me.dodging) {
           if (!sheltered()) session.send({ t: 'hurt', attack: id })
+          else if (raised && g.items[raised]?.cursed) session.send({ t: 'blocked', attack: id, item: raised })
         } else if (hit.attack.kind !== 'bite' && now - hit.inside <= CFG.risk.window) session.send({ t: 'closecall', attack: id })
         return false
       })
 
-      if (self.items.length < CFG.maxItems && now >= askedForLoot) {
-        const loot = Object.values(g.items).find((i) => i.pos && dist(i.pos, me.pos) <= CFG.pickupRadius)
+      if (now >= askedForLoot) {
+        const loot = Object.values(g.items).find((i) => i.pos && dist(i.pos, me.pos) <= CFG.pickupRadius && slotFor(g, self, i) >= 0)
         if (loot) {
           session.send({ t: 'pickup', item: loot.id })
           askedForLoot = now + 0.3

@@ -8,7 +8,7 @@ import { fight } from './helpers'
 const beside: Vec = { x: 2, z: -4 }
 const tip: Vec = { x: 0, z: -4 }
 const center: Vec = { x: 0, z: 0 }
-const swingAt = (from: Vec, at: Vec, g = fight('a'), rematch = false) => struck(g.boss, from, angleTo(from, at), 3.6, 1.2, rematch)
+const swingAt = (from: Vec, at: Vec, g = fight('a')) => struck(g.boss, from, angleTo(from, at), 3.6, 1.2)
 
 test('the whole tail can be hit, not only the body in front of it', () => {
   expect(swingAt(beside, tip)).toBe('tail')

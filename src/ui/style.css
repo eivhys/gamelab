@@ -88,6 +88,13 @@ button[aria-pressed='true'] { background: #8dffb0; color: var(--ink); }
 .split, .result, .message { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: min(980px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; display: grid; gap: 16px; justify-items: start; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; width: 100%; }
 .cards article { background: var(--ink); padding: 14px; display: grid; gap: 8px; grid-template-rows: auto 1fr auto auto; }
+.split .foot { position: sticky; bottom: calc(-1 * var(--pad)); margin-bottom: calc(-1 * var(--pad)); padding: 10px 0 14px; background: #1f1b40; width: 100%; }
+.split { --pad: 20px; }
+.upgrades button { display: grid; gap: 4px; text-align: left; align-content: start; }
+.upgrades button[aria-pressed='true'] { background: var(--pale); color: var(--ink); }
+.cards .cursed { outline: 2px solid #c070ff; }
+.cards .cursed h2, .slot.cursed { color: #d8a0ff; }
+.slot.cursed { border-color: #c070ff; }
 .claims { color: #8dffb0; }
 .result, .message { width: min(640px, calc(100% - 32px)); }
 .message h1 { font-size: 38px; }
@@ -142,7 +149,7 @@ canvas { touch-action: none; }
   .lobby .panel h2 { font-size: 26px; }
   .lobby .row > span:first-child { width: 62px; }
   .about { min-height: 50px; }
-  .split, .result, .message { padding: 14px 16px; gap: 10px; }
+  .split, .result, .message { padding: 14px 16px; gap: 10px; --pad: 14px; }
   .split h1, .result h1 { font-size: 34px; }
   .cards article { padding: 10px; gap: 6px; }
 }

@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
 import { stepBoss } from '../src/game/boss'
-import { CFG } from '../src/game/config'
+import { CFG, MONSTERS } from '../src/game/config'
 import { dist } from '../src/game/geometry'
 import type { Attack, Game } from '../src/game/types'
-import { fight } from './helpers'
+import { become, fight } from './helpers'
 
 /** Repeatable random numbers. */
 function seeded(s = 1) {
@@ -91,7 +91,7 @@ test('no glitch slam in fight one', () => {
 
 test('glitch slam repeats once at the same spot', () => {
   const g = fight('a')
-  g.phase = 'rematch'
+  become(g, 'cursed')
   g.boss.nextAttackAt = 0
   const [first, second, third] = run(g, 6, () => 0.99)
   expect(first.attack.kind).toBe('glitch')
@@ -105,12 +105,12 @@ test('waits the configured gap between attacks', () => {
   const g = fight('a')
   g.boss.nextAttackAt = 0
   const [first, second] = run(g, 6, () => 0)
-  expect(second.at - first.at).toBeCloseTo(CFG.attacks.slam.windup + CFG.gap.fight, 0)
+  expect(second.at - first.at).toBeCloseTo(CFG.attacks.slam.windup + MONSTERS.crustjaw.gap, 0)
 })
 
 test('never sweeps twice in a row, so other attacks still happen', () => {
   const g = fight('a', 'b')
-  g.phase = 'rematch'
+  become(g, 'cursed')
   g.boss.nextAttackAt = 0
   const kinds: string[] = []
   const rng = seeded()

@@ -1,7 +1,7 @@
-import { CFG } from '../src/game/config'
+import { CFG, RUN } from '../src/game/config'
 import { ahead } from '../src/game/geometry'
 import { addPlayer, newGame, startRun } from '../src/game/sim'
-import type { Game, ItemKind, Vec } from '../src/game/types'
+import type { Game, ItemKind, MonsterKind, Vec } from '../src/game/types'
 
 export const look = { name: 'Bo', hat: 0, outfit: 0, weapon: 0 }
 
@@ -13,6 +13,13 @@ export function fight(...ids: string[]): Game {
   g.boss.pos = { x: 0, z: 0 }
   g.boss.angle = 0
   for (const id of ids) g.players[id].pos = { x: 0, z: 3 }
+  return g
+}
+
+/** The same fight against a later monster. */
+export function become(g: Game, kind: MonsterKind): Game {
+  g.stage = RUN.indexOf(kind)
+  g.boss.kind = kind
   return g
 }
 

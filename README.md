@@ -1,6 +1,6 @@
-# Cursed Cartridge
+# Monster Mash
 
-An online co-op boss hunt for 1-4 players. Hunt Old Crustjaw, split its parts, then fight it again after it learns how you play. There are no accounts, and nothing carries over between runs.
+An online co-op boss hunt for 1-4 players. Hunt four monsters in a row, each worse than the last. Break parts off them, split the loot, and pick an upgrade before the next one. There are no accounts, and nothing carries over between runs.
 
 One player hosts from their browser and everyone else connects directly to it. There's no game server. The host must keep the tab open.
 
@@ -18,6 +18,17 @@ One player hosts from their browser and everyone else connects directly to it. T
 | Space | Dodge |
 | Q, E | Use loot |
 
+A run goes like this:
+
+| Monster | What to watch for |
+|---|---|
+| Old Crustjaw | Slams, charges, and a tail that sweeps behind it |
+| Cursed Crustjaw | Resists the loot you used most, chains charges, and calls crustlings |
+| Mourngale | Dives at whoever stands alone, fires fans of feathers, and shrieks. Run in close to escape the shriek |
+| The Tollkeeper | Hands that burst up under everyone, tolls that spread in rings, and mourners |
+
+From the cursed Crustjaw on, parts drop cursed loot, which hits harder and has a perk. Between fights, everyone picks one of three upgrades for the rest of the run.
+
 Pick a starting weapon in the lobby:
 
 | Weapon | Good for |
@@ -33,7 +44,7 @@ Keep hitting one spot to tear it open. An open wound takes 60% more damage for 1
 
 On a phone or tablet, drag anywhere to move, and use the buttons on the right to attack, dodge, and use loot. Your hunter aims at whatever is closest.
 
-In the rematch, crustlings dig up at 75%, 50%, and 25% of the boss's health. Each one shields it, so bring wide attacks: the tail whip, the shell shield, and the horn lance hit a whole group, the flail hits three, the longsword hits two, and the hammer and lantern hit one.
+Cursed Crustjaw and the Tollkeeper call small monsters. Each one shields the boss, so bring wide attacks: the tail whip, the shell shield, and the horn lance hit a whole group, the flail hits three, the longsword hits two, and the hammer and lantern hit one.
 
 Each item has its own cooldown. To recharge items faster, escape a red zone at the last moment, or keep hitting the boss from inside one.
 
@@ -53,7 +64,7 @@ Run `npm install` once. Then use these commands:
 These URL parameters help during development:
 
 - `?local` connects tabs of one browser without a network. Add `&lag=150` for delay or `&fast` for weak bosses.
-- `?preview=fight` shows the art without starting a game. Other values are `effects`, `rematch`, `lobby`, and `lobby2`. It works only with `npm run dev`.
+- `?preview=fight` shows the art without starting a game. Other values are `effects`, `cursed`, `mourngale`, `tollkeeper`, `lobby`, and `lobby2`. It works only with `npm run dev`.
 
 Every health, damage, and timing number is in `src/game/config.ts`.
 

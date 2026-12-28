@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { addPlayer, hitBoss, newGame, pickResist, pickUp, useCharm } from '../src/game/sim'
-import { behindBoss, drop, far, fight, give, look } from './helpers'
+import { become, behindBoss, drop, far, fight, give, look } from './helpers'
 
 test('longsword takes 10 from the boss and 20 from the tail', () => {
   const g = fight('a')
@@ -108,7 +108,7 @@ test('resisted whip deals 15, starting weapon still deals 10', () => {
 test('breaking weak point restores full damage for 10 s', () => {
   const g = fight('a')
   give(g, 'a', 'whip')
-  g.phase = 'rematch'
+  become(g, 'cursed')
   g.boss.resist = 'slash'
   g.boss.weakHp = 10
   g.players.a.pos = { x: -3, z: 0 }
@@ -158,7 +158,7 @@ test('charm heals up to 100 and is consumed', () => {
   const g = fight('a')
   give(g, 'a', 'charm')
   g.players.a.hp = 70
-  expect(useCharm(g, 'a')).toEqual([{ e: 'heal', by: 'a', weapon: 'charm', ids: ['a'] }])
+  expect(useCharm(g, 'a')).toEqual([{ e: 'heal', by: 'a', weapon: 'charm', amount: 60, ids: ['a'] }])
   expect(g.players.a.hp).toBe(100)
   expect(g.players.a.items).toEqual([])
   expect(useCharm(g, 'a')).toEqual([])

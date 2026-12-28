@@ -1,8 +1,8 @@
-import { CFG } from './config'
+import { CFG, MONSTERS } from './config'
 import { ahead, angleTo, clampToArena, dist } from './geometry'
 import type { Attack, Game, GameEvent, Rng } from './types'
 
-/** Crustlings dig their way up around the boss. */
+/** Small monsters dig their way up around the boss. */
 export function spawnSwarm(g: Game, rng: Rng): GameEvent[] {
   const room = CFG.swarm.max - Object.keys(g.mobs).length
   const count = Math.min(room, CFG.swarm.count[Math.max(1, Object.keys(g.players).length) - 1])
@@ -12,7 +12,7 @@ export function spawnSwarm(g: Game, rng: Rng): GameEvent[] {
     const angle = turn + (i / count) * Math.PI * 2
     const pos = clampToArena(ahead(g.boss.pos, angle, 3.6), CFG.arena - 0.5)
     // They come up one after another.
-    g.mobs[id] = { id, pos, angle, hp: CFG.swarm.hp, emergesAt: g.time + CFG.swarm.emerge + i * 0.12, readyAt: 0, bite: null }
+    g.mobs[id] = { id, pos, angle, hp: MONSTERS[g.boss.kind].swarm?.hp ?? CFG.swarm.hp, emergesAt: g.time + CFG.swarm.emerge + i * 0.12, readyAt: 0, bite: null }
   }
   return [{ e: 'swarm' }]
 }

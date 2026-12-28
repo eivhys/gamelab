@@ -5,12 +5,12 @@ import { autoAim, dist, mobsInReach } from '../src/game/geometry'
 import { spawnSwarm, stepMobs } from '../src/game/mobs'
 import { hitBoss, hurt, step } from '../src/game/sim'
 import type { Attack, Game, GameEvent, Vec } from '../src/game/types'
-import { fight, give } from './helpers'
+import { become, fight, give } from './helpers'
 
 const rng = () => 0.5
 function cursed(...ids: string[]) {
   const g = fight(...(ids.length ? ids : ['a']))
-  g.phase = 'rematch'
+  become(g, 'cursed')
   g.boss.nextAttackAt = Infinity
   return g
 }
@@ -138,7 +138,7 @@ test('crustlings vanish when the fight ends', () => {
   crowd(g)
   g.boss.hp = 0
   step(g, 0.05, rng)
-  expect(g.phase).toBe('result')
+  expect(g.phase).toBe('loot')
   expect(g.mobs).toEqual({})
 })
 
@@ -155,7 +155,7 @@ test('swings find the closest crustlings in front, and touch aim turns to them',
 test('the cursed boss waits less between attacks, and speeds up below half health', () => {
   const pace = (phase: 'fight' | 'rematch', part: number) => {
     const g = fight('a')
-    g.phase = phase
+    become(g, phase === 'rematch' ? 'cursed' : 'crustjaw')
     g.boss.hp = g.boss.maxHp * part
     g.boss.nextAttackAt = 0
     let n = 0

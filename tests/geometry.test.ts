@@ -22,15 +22,15 @@ test('arc wraps across ±180°', () => {
 })
 
 test('part follows the side you attack from', () => {
-  expect(partAt(boss, { x: 0, z: 3 }, false)).toBe('horn')
-  expect(partAt(boss, { x: 0, z: -3 }, false)).toBe('tail')
-  expect(partAt(boss, { x: 3, z: 0 }, false)).toBe('shell')
-  expect(partAt(boss, { x: -3, z: 0 }, false)).toBe('shell')
-  expect(partAt(boss, { x: -3, z: 0 }, true)).toBe('weak')
+  expect(partAt(boss, { x: 0, z: 3 })).toBe('horn')
+  expect(partAt(boss, { x: 0, z: -3 })).toBe('tail')
+  expect(partAt(boss, { x: 3, z: 0 })).toBe('shell')
+  expect(partAt({ ...boss, weakHp: 0 }, { x: -3, z: 0 })).toBe('shell')
+  expect(partAt(boss, { x: -3, z: 0 })).toBe('weak')
 })
 
 test('part turns with the boss', () =>
-  expect(partAt({ ...boss, angle: Math.PI / 2 }, { x: 3, z: 0 }, false)).toBe('horn'))
+  expect(partAt({ ...boss, angle: Math.PI / 2 }, { x: 3, z: 0 })).toBe('horn'))
 
 test('broken part becomes body', () =>
-  expect(partAt({ ...boss, parts: { tail: 0, shell: 1, horn: 1 } }, { x: 0, z: -3 }, false)).toBe('body'))
+  expect(partAt({ ...boss, parts: { tail: 0, shell: 1, horn: 1 } }, { x: 0, z: -3 })).toBe('body'))

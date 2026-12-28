@@ -109,8 +109,8 @@ test('the boss cannot be toppled again right away', () => {
 test('broken horns and shells can still be wounded, but a severed tail is gone', () => {
   const g = fight('a')
   g.boss.parts = { tail: 0, shell: 0, horn: 0 }
-  expect(partAt(g.boss, { x: 0, z: 3 }, false)).toBe('horn')
-  expect(partAt(g.boss, { x: 0, z: -3 }, false)).toBe('body')
+  expect(partAt(g.boss, { x: 0, z: 3 })).toBe('horn')
+  expect(partAt(g.boss, { x: 0, z: -3 })).toBe('body')
   expect(tearOpen(g, 'horn').events).toContainEqual({ e: 'wound', by: 'a', part: 'horn', state: 'open' })
   expect(strike(g, 'longsword', 'tail').events[0]).toMatchObject({ part: 'body', wound: null, strong: false })
 })

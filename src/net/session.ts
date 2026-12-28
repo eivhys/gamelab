@@ -1,5 +1,5 @@
-import { setReady, toggleClaim } from '../game/loot'
-import { addPlayer, backToLobby, closeCall, hitBoss, hurt, movePlayer, newGame, pickUp, removePlayer, startRun, step, swing, useCharm } from '../game/sim'
+import { pickUpgrade, setReady, toggleClaim } from '../game/loot'
+import { addPlayer, backToLobby, block, closeCall, hitBoss, hurt, movePlayer, newGame, pickUp, removePlayer, startRun, step, swing, useCharm } from '../game/sim'
 import type { Game, GameEvent, Look, Rng, Vec } from '../game/types'
 import { type GuestMsg, type HostMsg, type Refusal, VERSION, parseGuestMsg } from './protocol'
 import type { Link, Transport } from './transport'
@@ -60,16 +60,22 @@ export async function hostSession(transport: Transport, code: string, look: Look
         if (m.phase === g.phase) movePlayer(g, id, m.pos, m.aim, m.blocking)
         break
       case 'swing':
-        publish(swing(g, id, m.weapon))
+        publish(swing(g, id, m.weapon, m.item))
         break
       case 'hit':
-        publish(hitBoss(g, id, m.weapon, m.part, m.mobs))
+        publish(hitBoss(g, id, m.weapon, m.part, m.mobs, m.item))
         break
       case 'hurt':
         publish(hurt(g, id, m.attack))
         break
       case 'closecall':
         publish(closeCall(g, id, m.attack))
+        break
+      case 'blocked':
+        publish(block(g, id, m.attack, m.item))
+        break
+      case 'upgrade':
+        pickUpgrade(g, id, m.upgrade)
         break
       case 'pickup':
         pickUp(g, id, m.item)

@@ -1,7 +1,8 @@
 import './style.css'
-import { CFG, STARTERS } from '../game/config'
+import { CFG, MONSTERS, RUN, STARTERS } from '../game/config'
 import { unshielded } from '../game/sim'
-import type { Game, ItemKind, Look, Part, Player, Starter } from '../game/types'
+import type { Game, Item, ItemKind, Look, MonsterKind, Part, Player, Starter, UpgradeKind } from '../game/types'
+import { maxHp } from '../game/upgrades'
 import { HATS, OUTFITS, WEAPONS, type Refusal, cleanLook } from '../net/protocol'
 import type { JoinError } from '../net/transport'
 import type { LocalPlayer } from '../player'
@@ -12,6 +13,7 @@ export type UiActions = {
   start(): void
   playAgain(): void
   claim(item: string): void
+  upgrade(u: UpgradeKind): void
   ready(r: boolean): void
   newRoom(): void
   toggleMute(): boolean
@@ -39,6 +41,23 @@ const ITEMS: Record<ItemKind, { name: string; text: string }> = {
   shield: { name: 'Shell shield', text: 'Blunt. Hold to block for everyone behind you, release to bash everything in front of you. Good against horns and shells.' },
   lance: { name: 'Horn lance', text: 'Pierce. A long dash that stabs everything in the way.' },
   charm: { name: 'Healing charm', text: 'Restores 60 health. Works once.' },
+  heart: { name: "Crustjaw's heart", text: 'Beats for you once. When you would turn to stone, you get back up with 50 health instead.' },
+}
+const PERKS: Partial<Record<ItemKind, string>> = {
+  whip: 'Slash. Reaches farther, hits 40% harder, and drags whatever survives to your feet. The boss still comes after you.',
+  shield: 'Blunt. Hits 40% harder. Each hit you block makes your next bash 50% stronger, up to three times.',
+  lance: 'Pierce. Hits 40% harder. Killing a small monster or stabbing an open wound halves its cooldown.',
+}
+const about = (i: Item) => (i.cursed ? { name: `Cursed ${ITEMS[i.kind].name.toLowerCase()}`, text: PERKS[i.kind] ?? '' } : ITEMS[i.kind])
+const UPGRADES: Record<UpgradeKind, { name: string; text: string }> = {
+  tough: { name: 'Tough', text: '+30 health' },
+  strong: { name: 'Strong', text: '+20% starting weapon damage' },
+  savage: { name: 'Savage', text: '+20% loot damage' },
+  quick: { name: 'Quick hands', text: 'Loot recharges 15% faster' },
+  light: { name: 'Light feet', text: '+10% move speed, and dodge recharges 25% faster' },
+  breaker: { name: 'Breaker', text: '+30% damage to parts, and wounds tear 30% faster' },
+  caretaker: { name: 'Caretaker', text: '+50% healing, and you revive 40% faster' },
+  daredevil: { name: 'Daredevil', text: 'Close calls take 1 more second off your cooldowns' },
 }
 const STARTER_TEXT: Record<Starter, string> = {
   longsword: 'Fast, flowing cuts that hit 2 crustlings at once. Breaks the tail twice as fast.',
@@ -46,8 +65,17 @@ const STARTER_TEXT: Record<Starter, string> = {
   flail: 'For tanks. Weaker hits on up to 3 crustlings, and the boss comes after you.',
   lantern: 'For healers. Hits heal everyone nearby and strengthen teammates.',
 }
-const PART_NAMES: Record<Part, string> = { tail: 'Tail', shell: 'Shell', horn: 'Horn' }
-const BOSS = 'Old Crustjaw'
+const CRUSTJAW: Record<Part, string> = { tail: 'Tail', shell: 'Shell', horn: 'Horn' }
+const PART_NAMES: Record<MonsterKind, Record<Part, string>> = {
+  crustjaw: CRUSTJAW,
+  cursed: CRUSTJAW,
+  mourngale: { tail: 'Plume', shell: 'Ribs', horn: 'Beak' },
+  tollkeeper: { tail: 'Chain', shell: 'Graves', horn: 'Bell' },
+}
+const TIPS: Partial<Record<MonsterKind, string>> = {
+  mourngale: 'It dives at whoever stands alone. When it shrieks, run in close.',
+  tollkeeper: 'Its tolls spread outward. Step back into the ring that just rang. Keep moving when hands reach up.',
+}
 
 type Attrs = { class?: string; type?: string; label?: string; onclick?: () => void }
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...children: (Node | string)[]) {
@@ -94,13 +122,13 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       text(hat, HATS[look.hat])
       text(outfit, OUTFITS[look.outfit])
       text(weapon, WEAPONS[look.weapon])
-      text(about, STARTER_TEXT[STARTERS[look.weapon]])
+      text(summary, STARTER_TEXT[STARTERS[look.weapon]])
       actions.look(cleanLook(look))
     }
     const hat = h('output', {}, HATS[look.hat])
     const outfit = h('output', {}, OUTFITS[look.outfit])
     const weapon = h('output', {}, WEAPONS[look.weapon])
-    const about = h('p', { class: 'about' }, STARTER_TEXT[STARTERS[look.weapon]])
+    const summary = h('p', { class: 'about' }, STARTER_TEXT[STARTERS[look.weapon]])
     const picker = (label: string, out: HTMLElement, list: string[], key: 'hat' | 'outfit' | 'weapon') => {
       const turn = (by: number) => change({ [key]: (look[key] + by + list.length) % list.length })
       const prev = h('button', { type: 'button', label: `Previous ${label.toLowerCase()}`, onclick: () => turn(-1) }, '<')
@@ -120,7 +148,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     // Phones have a share menu, which is easier than pasting.
     const share = matchMedia('(pointer: coarse)').matches && 'share' in navigator
     const copy = button(share ? 'Share link' : 'Copy link', async () => {
-      if (share) return void navigator.share({ title: 'Cursed Cartridge', url: v.link }).catch(() => {})
+      if (share) return void navigator.share({ title: 'Monster Mash', url: v.link }).catch(() => {})
       try {
         await navigator.clipboard.writeText(v.link)
         text(copy, 'Copied')
@@ -133,8 +161,8 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     const go = v.isHost ? button('Start hunt', actions.start, 'main') : h('p', { class: 'wait' }, 'Waiting for the host to start.')
     return {
       el: h('main', { class: 'lobby' },
-        h('h1', {}, 'Cursed Cartridge'),
-        h('section', { class: 'panel' }, h('h2', {}, 'Your hunter'), h('label', { class: 'row' }, h('span', {}, 'Name'), name), picker('Head', hat, HATS, 'hat'), picker('Body', outfit, OUTFITS, 'outfit'), picker('Weapon', weapon, WEAPONS, 'weapon'), about),
+        h('h1', {}, 'Monster Mash'),
+        h('section', { class: 'panel' }, h('h2', {}, 'Your hunter'), h('label', { class: 'row' }, h('span', {}, 'Name'), name), picker('Head', hat, HATS, 'hat'), picker('Body', outfit, OUTFITS, 'outfit'), picker('Weapon', weapon, WEAPONS, 'weapon'), summary),
         h('section', { class: 'panel invite' }, h('h2', {}, 'Invite friends'), h('div', { class: 'row' }, link, copy), count, go),
       ),
       update(now) {
@@ -145,12 +173,12 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
   }
 
   function hud(): Screen {
-    const name = h('h2', { label: BOSS }, BOSS)
+    const name = h('h2')
     const health = bar('boss')
     const resist = h('p', { class: 'resist' })
     const parts = (['tail', 'shell', 'horn'] as const).map((key) => {
       const b = bar('part')
-      const label = h('span', {}, PART_NAMES[key])
+      const label = h('span')
       const tear = bar('tear')
       return { key, b, tear, label, el: h('li', {}, label, b.el, tear.el) }
     })
@@ -184,21 +212,22 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       update({ game: g, myId, me, now }) {
         if (began < 0) began = now
         const b = g.boss
-        const cursed = g.phase === 'rematch' && g.time >= b.resistOffUntil
-        text(name, cursed ? garble(BOSS, reducedMotion ? 1 : Math.floor(now * 3)) : BOSS)
+        const monster = MONSTERS[b.kind]
+        const names = PART_NAMES[b.kind]
+        const cursed = !!b.resist && g.time >= b.resistOffUntil
+        name.setAttribute('aria-label', monster.name)
+        text(name, cursed && b.kind === 'cursed' ? garble(monster.name, reducedMotion ? 1 : Math.floor(now * 3)) : monster.name)
         health.set(b.hp / b.maxHp)
         const swarm = Object.values(g.mobs).filter((m) => g.time >= m.emergesAt).length
         if (swarm && swarmed < 0) swarmed = now
-        text(resist, swarm ? `${swarm} crustling${swarm > 1 ? 's' : ''} shielding it: ${Math.round((1 - unshielded(g)) * 100)}% less damage` : !b.resist ? '' : cursed ? `Resists ${b.resist}` : `Resistance down for ${Math.ceil(b.resistOffUntil - g.time)} s`)
-        const full = CFG.partHp.map((p) => p * (g.phase === 'rematch' ? CFG.rematchHp : 1))
-        const max = full[CFG.bossHp.findIndex((p) => Math.abs(p * (g.phase === 'rematch' ? CFG.rematchHp : 1) - b.maxHp) < 1)] ?? 1
+        text(resist, swarm ? `${swarm} ${monster.swarm?.name ?? 'crustling'}${swarm > 1 ? 's' : ''} shielding it: ${Math.round((1 - unshielded(g)) * 100)}% less damage` : !b.resist ? '' : cursed ? `Resists ${b.resist}` : `Resistance down for ${Math.ceil(b.resistOffUntil - g.time)} s`)
         for (const p of parts) {
-          p.b.set(b.parts[p.key] / max)
+          p.b.set(b.parts[p.key] / b.partMax)
           const spot = b.wounds[p.key]
           const gone = p.key === 'tail' && b.parts.tail <= 0
           const open = !gone && g.time < spot.openUntil
           const tough = !gone && !open && g.time < spot.toughUntil
-          text(p.label, `${PART_NAMES[p.key]}${gone ? ' cut off' : open ? ' wounded' : tough ? ' tough' : b.parts[p.key] > 0 ? '' : ' broken'}`)
+          text(p.label, `${names[p.key]}${gone ? ' cut off' : open ? ' wounded' : tough ? ' tough' : b.parts[p.key] > 0 ? '' : ' broken'}`)
           // Fills up until the spot tears open, then counts down until it closes.
           p.tear.set(gone || tough ? 0 : open ? (spot.openUntil - g.time) / CFG.wound.open : spot.tear / b.tearAt)
           p.el.classList.toggle('open', open)
@@ -218,30 +247,32 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
           }
           text(r.name, p.look.name)
           text(r.note, p.statue ? 'Statue' : `${p.id === b.target ? 'Targeted ' : ''}${Math.ceil(p.hp)}`)
-          r.b.set(p.hp / CFG.hp)
+          r.b.set(p.hp / maxHp(p))
         }
         const self = g.players[myId]
         slots.forEach((s, i) => {
-          const kind = g.items[self?.items[i] ?? '']?.kind
-          const wait = kind && kind !== 'charm' ? me.cooldown(self!.items[i], now) : 0
-          text(s.label, kind ? ITEMS[kind].name : 'Empty')
-          text(s.wait, wait > 0 ? `${Math.ceil(wait)} s` : '')
+          const item = g.items[self?.items[i] ?? '']
+          const kind = item?.kind
+          const wait = kind && kind !== 'charm' && kind !== 'heart' ? me.cooldown(self!.items[i], now) : 0
+          text(s.label, item ? about(item).name : 'Empty')
+          text(s.wait, wait > 0 ? `${Math.ceil(wait)} s` : item?.charge ? `+${Math.round(item.charge * CFG.cursedLoot.bash * 100)}%` : '')
+          s.el.classList.toggle('cursed', !!item?.cursed)
           s.el.classList.toggle('off', !kind || wait > 0)
         })
-        if (armed < 0 && self?.items.some((id) => g.items[id]?.kind !== 'charm')) armed = now
+        if (armed < 0 && self?.items.some((id) => !['charm', 'heart'].includes(g.items[id]?.kind))) armed = now
         // Explain the controls first, then the risk rewards once there's something to recharge.
         const learning = armed >= 0 && now - armed < 12
         const touch = document.body.classList.contains('touch')
         text(help, learning ? 'Escape a red zone at the last moment, or keep hitting from inside one, to recharge your loot faster.' : touch ? 'Drag to move. Hold Attack to swing at whatever is closest. Dodge out of the red zones.' : 'WASD to move, mouse to aim, click to attack, Space to dodge. Leave the red zones.')
-        help.hidden = !learning && (g.phase !== 'fight' || now - began > 10)
-        const early = g.phase === 'rematch' && now - began < 6
+        help.hidden = !learning && (g.stage > 0 || now - began > 10)
+        const early = g.stage > 0 && now - began < 7
         if (early) help.hidden = true
         text(notice, self?.statue
           ? self.autoRevive ? "You're a statue. The curse lets go of you once." : "You're a statue. A teammate can stand next to you to revive you."
-          : early ? `It learned from you. It resists ${b.resist}. Hit the orange growth on its side to break that.`
-          : swarmed >= 0 && now - swarmed < 7 ? 'Crustlings! Each one shields the boss. Clear them with wide attacks, like the tail whip.'
+          : early ? `${TIPS[b.kind] ?? 'It learned from you.'} It resists ${b.resist}. Hit the orange growth on its side to break that.`
+          : swarmed >= 0 && now - swarmed < 7 ? `${monster.swarm?.name === 'mourner' ? 'Mourners' : 'Crustlings'}! Each one shields the boss. Clear them with wide attacks, like the tail whip.`
           : g.time < b.toppledUntil ? "It's down! Hit it with everything!"
-          : wounded && now - wounded.at < 7 ? `${PART_NAMES[wounded.part]} wounded! Hits there do 60% more damage. Use loot on it${touch ? '' : ' (Q or E)'} to knock the boss over.` : '')
+          : wounded && now - wounded.at < 7 ? `${names[wounded.part]} wounded! Hits there do 60% more damage. Use loot on it${touch ? '' : ' (Q or E)'} to knock the boss over.` : '')
         // One message at a time.
         if (notice.textContent) help.hidden = true
       },
@@ -252,35 +283,52 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     const time = h('strong')
     const list = h('div', { class: 'cards' })
     const cards = new Map<string, { claims: HTMLElement; go: HTMLButtonElement }>()
+    const picks = new Map<UpgradeKind, HTMLButtonElement>()
+    const upgrades = h('div', { class: 'cards upgrades' })
+    const have = h('p')
+    const next = h('strong')
     let isReady = false
     const ready = button('Ready', () => actions.ready(!isReady), 'main')
     const waiting = h('p')
     return {
-      el: h('main', { class: 'split panel' }, h('h1', {}, 'Split the loot'), h('p', {}, 'Claim up to two items. If several of you claim the same one, luck decides. Time left: ', time), list, h('div', { class: 'row' }, ready, waiting)),
+      el: h('main', { class: 'split panel' }, h('h1', {}, 'Split the loot'), h('p', {}, 'Claim up to two items. If several of you claim the same one, luck decides. Time left: ', time, '. Next up: ', next), list, h('h2', {}, 'Pick an upgrade'), upgrades, have, h('div', { class: 'row foot' }, ready, waiting)),
       update({ game: g, myId }) {
         text(time, `${Math.max(0, Math.ceil((g.phaseEnds ?? g.time) - g.time))} s`)
+        text(next, MONSTERS[RUN[g.stage + 1] ?? g.boss.kind].name)
+        const self = g.players[myId]
+        for (const u of self?.offers ?? []) {
+          let b = picks.get(u)
+          if (!b) {
+            b = h('button', { type: 'button', onclick: () => actions.upgrade(u) }, h('strong', {}, UPGRADES[u].name), h('span', {}, UPGRADES[u].text))
+            picks.set(u, b)
+            upgrades.append(b)
+          }
+          b.setAttribute('aria-pressed', String(self.pick === u))
+        }
+        text(have, `${self?.upgrades.length ? `You have: ${self.upgrades.map((u) => UPGRADES[u].name).join(', ')}` : ''}`)
         for (const item of Object.values(g.items)) {
           let c = cards.get(item.id)
           if (!c) {
-            const info = ITEMS[item.kind]
+            const info = about(item)
             const claims = h('p', { class: 'claims' })
             const go = button('Claim', () => actions.claim(item.id))
             go.setAttribute('aria-label', `Claim ${info.name}`)
             go.setAttribute('aria-pressed', 'false')
             c = { claims, go }
             cards.set(item.id, c)
-            list.append(h('article', {}, h('h2', {}, info.name), h('p', {}, info.text), claims, go))
+            list.append(h('article', { class: item.cursed ? 'cursed' : '' }, h('h2', {}, info.name), h('p', {}, info.text), claims, go))
           }
           const mine = item.claims.includes(myId)
           text(c.claims, item.claims.length ? `Claimed by ${item.claims.map((id) => g.players[id]?.look.name ?? '').join(', ')}` : 'Unclaimed')
           text(c.go, mine ? 'Give up claim' : 'Claim')
-          c.go.setAttribute('aria-label', `${mine ? 'Give up claim on' : 'Claim'} ${ITEMS[item.kind].name}`)
+          c.go.setAttribute('aria-label', `${mine ? 'Give up claim on' : 'Claim'} ${about(item).name}`)
           c.go.setAttribute('aria-pressed', String(mine))
         }
         isReady = !!g.players[myId]?.ready
         text(ready, isReady ? 'Not ready' : 'Ready')
         const slow = Object.values(g.players).filter((p) => !p.ready)
-        text(waiting, `Waiting for ${slow.map((p) => p.look.name).join(', ')}`)
+        // The upgrades can be below the fold, so remind people next to the button.
+        text(waiting, !isReady && self && !self.pick ? 'Pick an upgrade first, or luck picks one for you.' : `Waiting for ${slow.map((p) => p.look.name).join(', ')}`)
       },
     }
   }
@@ -291,7 +339,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     const rows = Object.values(v.game.players).map((p) => h('tr', {}, ...cell(p).map((t) => h('td', {}, t))))
     return {
       el: h('main', { class: 'result panel' },
-        h('h1', {}, v.game.won ? 'Cartridge beaten' : 'The cartridge keeps you'),
+        h('h1', {}, v.game.won ? 'Monsters mashed' : `${MONSTERS[v.game.boss.kind].name} wins`),
         h('table', {}, h('thead', {}, head), h('tbody', {}, ...rows)),
         v.isHost ? button('Play again', actions.playAgain, 'main') : h('p', {}, 'Waiting for the host to play again.')),
       update() {},
@@ -337,7 +385,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       }
       if (shown !== v.game.phase) {
         shown = v.game.phase
-        screen = { lobby, fight: hud, loot: split, rematch: hud, result }[v.game.phase](v)
+        screen = { lobby, fight: hud, loot: split, result }[v.game.phase](v)
         stage.replaceChildren(screen.el)
       }
       screen!.update(v)

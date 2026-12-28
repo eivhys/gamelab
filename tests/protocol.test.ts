@@ -19,6 +19,17 @@ test.each([
   { t: 'hello', v: 1, look: { name: 'Bo', hat: 5, outfit: 3, weapon: 3 } }, { t: 'look', look: { name: 'Bo', hat: 0, outfit: 0, weapon: 0 } },
 ])('accepts %j', (m) => expect(parseGuestMsg(m)).toEqual(m))
 
+test.each([
+  { t: 'upgrade', upgrade: 'tough' }, { t: 'blocked', attack: 3, item: 'i4' }, { t: 'swing', weapon: 'whip', item: 'i4' },
+  { t: 'hit', weapon: 'whip', part: 'tail', item: 'i4' },
+
+])('accepts the cursed loot message %j', (m) => expect(parseGuestMsg(m)).toEqual(m))
+
+test.each([
+  { t: 'upgrade', upgrade: 'toString' }, { t: 'upgrade' }, { t: 'blocked', attack: 1.5, item: 'i4' }, { t: 'blocked', attack: 1 },
+  { t: 'swing', weapon: 'whip', item: 7 }, { t: 'hit', weapon: 'whip', part: 'tail', item: 'x'.repeat(100) },
+])('rejects the cursed loot message %j', (m) => expect(parseGuestMsg(m)).toBeNull())
+
 test('drops unknown fields', () => expect(parseGuestMsg({ ...move, evil: 1 })).toEqual(move))
 
 test('another version still parses, so the host can explain the refusal', () =>

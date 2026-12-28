@@ -1,24 +1,26 @@
 import * as THREE from 'three'
 import { CFG, STARTERS } from '../game/config'
 import { ahead, angleTo, dist, tailPoint, turn } from '../game/geometry'
-import { fighting } from '../game/sim'
-import type { Attack, Game, GameEvent, HitPart, Item, Player, Vec, Weapon, Zone } from '../game/types'
+import { fighting, reachOf } from '../game/sim'
+import type { Attack, Game, GameEvent, HitPart, Item, MonsterKind, Player, Vec, Weapon, Zone } from '../game/types'
 import { COLORS, ORANGE, crustlingModel, dispose, hunterModel, lootModel, scenery } from './models'
 import type { Sound } from '../audio'
-import { createBoss } from './boss'
+import { type BossHooks, createBoss } from './boss'
+import { mournerModel } from './monsters'
 import { createEffects } from './effects'
 import { FOG, createRetroRenderer } from './retro'
 
 export type Me = { pos: Vec; aim: number; dodging?: boolean; swungAt?: number; blocking?: boolean }
 
 type Hunter = { model: THREE.Group; key: string; light: THREE.PointLight; ring: THREE.Mesh; dome: THREE.Mesh; aura: THREE.Mesh; mark: THREE.Mesh; swungAt: number; backhand: boolean; walk: number }
-type Warning = { attack: Attack; start: number; group: THREE.Group; fill: THREE.Object3D }
+type Warning = { attack: Attack; start: number; group: THREE.Group; grow(t: number): void }
 type Debris = { model: THREE.Object3D; v: THREE.Vector3; spin: number; until: number }
 
 const RED = 0xff2a1c
 const HEAL = 0x7dffb0
 const RISK = 0x7fe8ff
 const FLESH = 0xff70c4
+const CURSED = 0xc070ff
 const WARM = 0xffd890
 /** Effect colors avoid red and orange, which mean "move" and "break this part". */
 const SWING: Record<Weapon, number> = {
@@ -28,8 +30,14 @@ const ease = (dt: number) => 1 - Math.exp(-dt / 0.08)
 const flat = (color: number, opacity: number) =>
   new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false, side: THREE.DoubleSide })
 
-function zoneModel(z: Zone): { group: THREE.Group; fill: THREE.Object3D } {
+/** The red ground of an attack. `grow` fills it up from 0 to 1. */
+function zoneModel(z: Zone): { group: THREE.Group; grow(t: number): void } {
   const g = new THREE.Group()
+  if (z.shape === 'many') {
+    const all = z.zones.map(zoneModel)
+    g.add(...all.map((one) => one.group))
+    return { group: g, grow: (t) => all.forEach((one) => one.grow(t)) }
+  }
   const fill = new THREE.Group()
   const lay = (geo: THREE.BufferGeometry, opacity: number, y: number) => {
     const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), flat(RED, opacity))
@@ -48,7 +56,17 @@ function zoneModel(z: Zone): { group: THREE.Group; fill: THREE.Object3D } {
     g.add(strip(z.w, 0, 0.28, 0.04), strip(0.12, z.w / 2, 0.95, 0.06), strip(0.12, -z.w / 2, 0.95, 0.06), fill)
     g.position.set(z.from.x, 0, z.from.z)
     g.rotation.y = Math.atan2(z.to.x - z.from.x, z.to.z - z.from.z)
-  } else {
+    return { group: g, grow: (t) => void (fill.scale.z = t) }
+  }
+  if (z.shape === 'ring') {
+    const band = (a: number, b: number, opacity: number, y: number) => lay(new THREE.RingGeometry(a, b, 44), opacity, y)
+    const heat = band(z.inner, z.r, 0, 0.05)
+    g.add(band(z.inner, z.r, 0.28, 0.04), heat, band(z.r - 0.13, z.r, 0.95, 0.06))
+    if (z.inner) g.add(band(z.inner, z.inner + 0.13, 0.95, 0.06))
+    g.position.set(z.at.x, 0, z.at.z)
+    return { group: g, grow: (t) => void (heat.material.opacity = t * 0.45) }
+  }
+  {
     const half = z.shape === 'arc' ? z.half : Math.PI
     const start = -Math.PI / 2 - half
     fill.add(lay(new THREE.CircleGeometry(z.r, 28, start, half * 2), 0.4, 0.05))
@@ -56,7 +74,7 @@ function zoneModel(z: Zone): { group: THREE.Group; fill: THREE.Object3D } {
     g.position.set(z.at.x, 0, z.at.z)
     if (z.shape === 'arc') g.rotation.y = z.angle
   }
-  return { group: g, fill }
+  return { group: g, grow: (t) => void fill.scale.set(t, 1, t) }
 }
 
 export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, sound: (s: Sound) => void = () => {}) {
@@ -79,14 +97,24 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   const effects = createEffects(scene, reducedMotion)
   let last = 0
   let shake = 0
-  const rig = createBoss(scene, effects, {
+  const hooks: BossHooks = {
     reducedMotion,
     sound,
     shake: (n) => {
       if (!reducedMotion) shake = Math.max(shake, n)
     },
-  })
-  const { root: boss, part } = rig
+  }
+  const crustjaw = createBoss(scene, effects, hooks, 'crustjaw')
+  // The cursed Crustjaw is the same animal.
+  const rigs = { crustjaw, cursed: crustjaw, mourngale: createBoss(scene, effects, hooks, 'mourngale'), tollkeeper: createBoss(scene, effects, hooks, 'tollkeeper') }
+  let rig = crustjaw
+  let boss = rig.root
+  function meet(kind: MonsterKind) {
+    if (rig === rigs[kind]) return
+    rig.leave()
+    rig = rigs[kind]
+    boss = rig.root
+  }
   const look = new THREE.Vector3(0, 0, 0)
   let snapped = ''
 
@@ -97,7 +125,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   }
 
   function updateHunter(p: Player, g: Game, me: Me | null, now: number, dt: number) {
-    const kinds = p.items.flatMap((i) => (g.items[i] ? [g.items[i].kind] : []))
+    const kinds = p.items.flatMap((i) => (g.items[i] ? [{ kind: g.items[i].kind, cursed: g.items[i].cursed }] : []))
     const key = JSON.stringify([p.look.hat, p.look.outfit, p.look.weapon, p.color, kinds, p.statue])
     let h = hunters.get(p.id)
     if (!h) {
@@ -176,7 +204,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       let m = mobs.get(mob.id)
       if (!m) {
         const flash = { value: 0 }
-        m = { model: crustlingModel({ flash, glitch: { value: 0.35 } }), flash, hitAt: -9, up: false, biteAt: -9, bite: null }
+        m = { model: (g.boss.kind === 'tollkeeper' ? mournerModel : crustlingModel)({ flash, glitch: { value: g.boss.kind === 'tollkeeper' ? 0 : 0.35 } }), flash, hitAt: -9, up: false, biteAt: -9, bite: null }
         m.model.scale.setScalar(1.25)
         m.model.position.set(mob.pos.x, -1, mob.pos.z)
         m.model.rotation.y = mob.angle
@@ -225,11 +253,11 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       let m = items.get(item.id)
       if (!m) {
         m = new THREE.Group()
-        const halo = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 20).rotateX(-Math.PI / 2), flat(0x8dffb0, 0.9))
+        const halo = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 20).rotateX(-Math.PI / 2), flat(item.cursed ? CURSED : 0x8dffb0, 0.9))
         halo.position.y = -0.75
-        const model = lootModel(item.kind)
+        const model = lootModel(item)
         model.scale.setScalar(1.5)
-        m.add(model, halo, new THREE.PointLight(0x8dffb0, 8, 5, 1.6))
+        m.add(model, halo, new THREE.PointLight(item.cursed ? CURSED : 0x8dffb0, 8, 5, 1.6))
         scene.add(m)
         items.set(item.id, m)
       }
@@ -246,9 +274,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
         dispose(w.group)
         return false
       }
-      const s = Math.max(0.01, Math.min(1, t))
-      if (w.attack.zone.shape === 'lane') w.fill.scale.z = s
-      else w.fill.scale.set(s, 1, s)
+      w.grow(Math.max(0.01, Math.min(1, t)))
       return true
     })
   }
@@ -262,7 +288,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
 
   function breakOff(name: HitPart) {
     if (name === 'body') return
-    const source = part(name)
+    const source = rig.part(name)
     const model = source.clone()
     // Clones share geometry and materials with the boss, so give them their own to dispose of.
     model.traverse((o) => {
@@ -295,13 +321,13 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     return new THREE.Vector3(p.x, 1.4, p.z)
   }
 
-  function showSwing(id: string, weapon: Weapon, now: number, from?: { at: Vec; aim: number }) {
+  function showSwing(id: string, weapon: Weapon, now: number, cursed = false, from?: { at: Vec; aim: number }) {
     const s = spot(id)
     if (!s) return
     s.h.swungAt = now
     const { at, aim } = from ?? s
-    const color = SWING[weapon]
-    if (weapon === 'whip') effects.whip(at, aim, color, CFG.weapons.whip.reach)
+    const color = cursed ? CURSED : SWING[weapon]
+    if (weapon === 'whip') effects.whip(at, aim, color, reachOf('whip', cursed))
     else if (weapon === 'lance') effects.streak(at, aim, color, CFG.lanceDash.distance)
     else if (weapon === 'shield') {
       effects.ring(at, color, 0.5, 3.6, 0.5)
@@ -316,7 +342,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   function showHit(e: GameEvent & { e: 'hit' }) {
     const at = impact(e.by, e.part)
     const loot = e.weapon === 'whip' || e.weapon === 'shield' || e.weapon === 'lance'
-    effects.sparks(at, e.resisted || e.wound === 'tough' ? 0x8088a0 : e.wound ? FLESH : SWING[e.weapon], loot ? 18 : e.strong ? 12 : 6, loot || e.strong ? 7 : 4.5, e.strong || loot ? 0.17 : 0.12)
+    effects.sparks(at, e.resisted || e.wound === 'tough' ? 0x8088a0 : e.wound ? FLESH : e.cursed ? CURSED : SWING[e.weapon], loot ? 18 : e.strong ? 12 : 6, loot || e.strong ? 7 : 4.5, e.strong || loot ? 0.17 : 0.12)
     if (loot || e.weapon === 'hammer') {
       effects.ring({ x: at.x, z: at.z }, SWING[e.weapon], 0.3, loot ? 2.2 : 1.3, 0.35, 1.2)
       if (!reducedMotion) shake = Math.max(shake, loot ? 0.18 : 0.08)
@@ -364,14 +390,16 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     look.lerp(goal, 1 - Math.exp(-dt / 0.25))
     shake = Math.max(0, shake - dt)
     // Step back on narrow screens, so attacks from the side stay visible.
-    const back = Math.max(1, 0.85 / camera.aspect)
+    // Tall monsters need more room above them, or their heads end up behind the health bar.
+    const tall = g.boss.kind === 'mourngale' || g.boss.kind === 'tollkeeper'
+    const back = Math.max(1, 0.85 / camera.aspect) * (tall ? 1.18 : 1)
     // Upright phones have the controls at the bottom, so keep the action above them.
     const low = camera.aspect < 0.8 ? 3.5 : 0
     fog.near = 17 * back
     fog.far = 36 * back
     camera.position.set(look.x + Math.sin(last * 60) * shake * 0.5, 13 * back + Math.sin(last * 47) * shake * 0.4, look.z + 11 * back + low)
     // Aim past the action, so the boss stays below its health bar.
-    camera.lookAt(look.x, 0.6, look.z - 0.7 + low)
+    camera.lookAt(look.x, 0.6, look.z - (tall ? 2.4 : 0.7) + low)
   }
 
   const ray = new THREE.Raycaster()
@@ -386,10 +414,11 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
         for (const o of [h.model, h.light, h.ring, h.dome, h.aura, h.mark]) dispose(o)
         hunters.delete(id)
       }
-      if (g.phase !== 'fight' && g.phase !== 'rematch' && warnings.length) {
+      if (g.phase !== 'fight' && warnings.length) {
         warnings.forEach((w) => dispose(w.group))
         warnings = []
       }
+      meet(g.boss.kind)
       updateWarnings(now)
       for (const p of Object.values(g.players)) updateHunter(p, g, p.id === myId ? me : null, now, dt)
       rig.update(g, now, dt)
@@ -413,8 +442,9 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
         if (m) m.hitAt = now
         const at = new THREE.Vector3(e.pos.x, 0.6, e.pos.z)
         effects.sparks(at, SWING[e.weapon], e.killed ? 10 : 5, 5, 0.13)
+        if (e.killed || e.pulled) dropWarnings((w) => w.attack.mob === e.id)
+        if (e.pulled) effects.ring(e.pos, CURSED, 1.6, 0.3, 0.3)
         if (!e.killed) return
-        dropWarnings((w) => w.attack.mob === e.id)
         effects.sparks(at, 0xb070ff, 20, 7, 0.2)
         effects.ring(e.pos, 0xb070ff, 0.2, 1.5, 0.35)
         effects.rocks(e.pos, 5, 0x8a62b8)
@@ -426,13 +456,21 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
         if (burst) effects.ring({ x: at.x, z: at.z }, 0xffffff, 0.3, 2.8, 0.4, 1.5, 0.07)
         if (!reducedMotion) shake = Math.max(shake, burst ? 0.4 : 0.15)
       } else if (e.e === 'break') breakOff(e.part)
-      else if (e.e === 'swing') showSwing(e.by, e.weapon, now)
+      else if (e.e === 'swing') showSwing(e.by, e.weapon, now, e.cursed)
       else if (e.e === 'hit') showHit(e)
       else if (e.e === 'risk') {
         const s = spot(e.id)
         if (!s) return
         effects.rise(s.at, RISK, e.kind === 'dodge' ? 14 : 4)
         if (e.kind === 'dodge') effects.ring(s.at, RISK, 0.4, 2.6, 0.45)
+      } else if (e.e === 'block' || e.e === 'recharge' || e.e === 'heart') {
+        const s = spot(e.id)
+        if (!s) return
+        if (e.e === 'heart') {
+          effects.sparks(new THREE.Vector3(s.at.x, 1, s.at.z), 0xff60c0, 40, 9, 0.22)
+          for (const i of [0, 1, 2]) effects.ring(s.at, 0xff60c0, 0.4, 3 + i, 0.6, 0.2, i * 0.1)
+        } else if (e.e === 'block') effects.ring(s.at, CURSED, 1.3, 1.6 + e.charge * 0.5, 0.35, 0.8)
+        else effects.rise(s.at, CURSED, 8)
       } else if (e.e === 'heal') {
         const by = spot(e.by)
         if (by && e.weapon === 'lantern') effects.ring(by.at, HEAL, 0.6, CFG.lantern.radius, 0.5)
@@ -450,7 +488,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       return hit ? { x: hit.x, z: hit.z } : { x: 0, z: 0 }
     },
     /** Your own swing, from where you are on your screen. */
-    mySwing: (id: string, weapon: Weapon, from: { at: Vec; aim: number }, now: number) => showSwing(id, weapon, now, from),
+    mySwing: (id: string, weapon: Weapon, from: { at: Vec; aim: number }, now: number, cursed: boolean) => showSwing(id, weapon, now, cursed, from),
     impactOnScreen(id: string, part?: HitPart): { x: number; y: number } | null {
       const p = impact(id, part)
       return this.toScreen(p, 2)

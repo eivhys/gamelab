@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from 'vitest'
 import type { Attack, Game } from '../src/game/types'
 import type { Session } from '../src/net/session'
 import { type Input, bindInput, createLocalPlayer } from '../src/player'
-import { fight, give } from './helpers'
+import { drop, fight, give } from './helpers'
 
 const idle: Input = { x: 0, z: 0, aim: { x: 0, z: 0 }, attack: false, dodge: false, q: false, e: false }
 const slamAt = (x: number, z: number): Attack => ({ id: 1, kind: 'slam', zone: { shape: 'circle', at: { x, z }, r: 2.5 }, windup: 1.3, damage: 35 })
@@ -119,7 +119,7 @@ test('lance dashes toward the aim and hits on the way', () => {
   const { p, run } = player()
   run(0.5, { q: true })
   expect(p.pos.z).toBeCloseTo(2, 0)
-  expect(sent).toEqual([{ t: 'hit', weapon: 'lance', part: 'horn' }])
+  expect(sent).toMatchObject([{ t: 'hit', weapon: 'lance', part: 'horn' }])
 })
 
 test('shield blocks while held at half speed, then bashes on release', () => {
@@ -132,7 +132,7 @@ test('shield blocks while held at half speed, then bashes on release', () => {
   expect(p.pos.x).toBeCloseTo(0.5, 1)
   run(0.02)
   expect(p.blocking).toBe(false)
-  expect(sent).toEqual([{ t: 'hit', weapon: 'shield', part: 'horn' }])
+  expect(sent).toMatchObject([{ t: 'hit', weapon: 'shield', part: 'horn' }])
   run(0.2, { e: true })
   expect(p.blocking).toBe(false)
 })
@@ -186,7 +186,7 @@ test('holding one of two shields keeps blocking', () => {
   }
   expect(sent).toEqual([])
   run(0.02)
-  expect(sent).toEqual([{ t: 'hit', weapon: 'shield', part: 'horn' }])
+  expect(sent).toMatchObject([{ t: 'hit', weapon: 'shield', part: 'horn' }])
 })
 
 test('swings are announced even when they miss, so teammates see them', () => {
@@ -249,7 +249,7 @@ test('swings and lance dashes hit the tail from beside it', () => {
   expect(sent).toEqual([{ t: 'hit', weapon: 'longsword', part: 'tail' }])
   p.pos = { x: 6, z: -4.2 }
   run(0.35, { q: true, aim: { x: 0, z: -4.2 } })
-  expect(sent[1]).toEqual({ t: 'hit', weapon: 'lance', part: 'tail' })
+  expect(sent[1]).toMatchObject({ t: 'hit', weapon: 'lance', part: 'tail' })
 })
 
 test('a topple calls off attacks that have not landed yet', () => {
@@ -284,7 +284,7 @@ test('a lance skewers every crustling along its dash', () => {
   crustling('m2', 4, 8.3)
   crustling('m3', 3, 11)
   run(0.5, { q: true, aim: { x: 9, z: 8 } })
-  expect(sent).toEqual([{ t: 'hit', weapon: 'lance', part: null, mobs: ['m1', 'm2'] }])
+  expect(sent).toMatchObject([{ t: 'hit', weapon: 'lance', part: null, mobs: ['m1', 'm2'] }])
 })
 
 test('bites hurt, never count as close calls, survive a topple, and die with the crustling', () => {
@@ -300,4 +300,45 @@ test('bites hurt, never count as close calls, survive a topple, and die with the
   run(0.55)
   run(0.3, { dodge: true, x: 1 })
   expect(sent).toHaveLength(1)
+})
+
+test('blocking with a cursed shield reports the blocked hit', () => {
+  const shield = give(g, 'a', 'shield')
+  g.items[shield].cursed = true
+  const { p, run, now } = player()
+  p.onAttack(slamAt(0, 8), now())
+  run(1.4, { q: true })
+  expect(sent).toEqual([{ t: 'blocked', attack: 1, item: shield }])
+})
+
+test('a cursed whip swings farther than a plain one', () => {
+  const plain = give(g, 'a', 'whip')
+  const cursed = give(g, 'a', 'whip')
+  g.items[cursed].cursed = true
+  g.players.a.pos = { x: 0, z: 6 }
+  const { run } = player()
+  run(0.1, { q: true })
+  expect(sent).toEqual([])
+  run(0.1, { e: true })
+  expect(sent).toMatchObject([{ t: 'hit', weapon: 'whip', item: cursed }])
+  expect(swings).toMatchObject([{ item: plain }, { item: cursed }])
+})
+
+test('full hands still ask for cursed loot, but not for plain loot', () => {
+  for (const k of ['whip', 'lance'] as const) give(g, 'a', k)
+  const loot = drop(g, 'shield', { x: 0, z: 8 })
+  const { run } = player()
+  run(0.1)
+  expect(sent).toEqual([])
+  g.items[loot].cursed = true
+  run(0.1)
+  expect(sent).toEqual([{ t: 'pickup', item: loot }])
+})
+
+test('quicken shortens one item only', () => {
+  const [a, b] = [give(g, 'a', 'whip'), give(g, 'a', 'whip')]
+  const { p, run, now } = player()
+  run(0.05, { q: true, e: true })
+  p.quicken(a, 2)
+  expect(p.cooldown(b, now()) - p.cooldown(a, now())).toBeCloseTo(2, 1)
 })

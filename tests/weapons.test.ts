@@ -100,7 +100,7 @@ test('lantern hits heal nearby hunters and strengthen teammates for 4 s', () => 
   for (const p of Object.values(g.players)) p.hp = 50
   g.players.c.pos = { x: 0, z: 9 }
   g.players.d.statue = true
-  expect(hitBoss(g, 'a', 'lantern', 'horn')).toContainEqual({ e: 'heal', by: 'a', weapon: 'lantern', ids: ['a', 'b'] })
+  expect(hitBoss(g, 'a', 'lantern', 'horn')).toContainEqual({ e: 'heal', by: 'a', weapon: 'lantern', amount: 2, ids: ['a', 'b'] })
   expect(['a', 'b', 'c', 'd'].map((id) => g.players[id].hp)).toEqual([52, 52, 50, 50])
   let hp = g.boss.hp
   hitBoss(g, 'b', 'longsword', 'horn')

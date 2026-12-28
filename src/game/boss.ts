@@ -1,4 +1,4 @@
-import { CFG } from './config'
+import { CFG, MONSTERS } from './config'
 import { ahead, angleTo, dist, inZone, turn } from './geometry'
 import type { Attack, AttackKind, Game, GameEvent, Player, Rng, Zone } from './types'
 
@@ -13,31 +13,67 @@ function chooseTarget(g: Game): Player | undefined {
   return current && current.threat > 0 && top.threat < current.threat * CFG.threatLead ? current : top
 }
 
-function chargeAt(g: Game, target: Player): Zone {
-  const b = g.boss
-  b.angle = angleTo(b.pos, target.pos)
-  let length = CFG.attacks.charge.length
-  while (length > 0.5 && Math.hypot(...Object.values(ahead(b.pos, b.angle, length))) > CFG.arena) length -= 0.25
-  return { shape: 'lane', from: { ...b.pos }, to: ahead(b.pos, b.angle, length), w: CFG.attacks.charge.w }
+/** The hunter farthest from any teammate, unless someone is taunting. */
+function chooseLoner(g: Game, target: Player): Player {
+  if (g.time < g.boss.targetUntil) return target
+  const up = Object.values(g.players).filter((p) => !p.statue)
+  const apart = (p: Player) => Math.min(...up.filter((o) => o !== p).map((o) => dist(o.pos, p.pos)))
+  return up.length < 2 ? target : up.reduce((a, b) => (apart(b) > apart(a) ? b : a))
 }
 
-function chooseAttack(g: Game, target: Player, rng: Rng): { kind: Exclude<AttackKind, 'bite'>; zone: Zone } {
+type Move = Exclude<AttackKind, 'bite'>
+
+/** Where an attack lands. `left` is how many follow-ups are still to come. */
+function aimAt(g: Game, kind: Move, target: Player, raging: boolean, left: number): Zone {
   const b = g.boss
   const a = CFG.attacks
-  const sweep: Zone = { shape: 'arc', at: { ...b.pos }, angle: b.angle + Math.PI, half: a.sweep.half, r: a.sweep.r }
+  const at = { ...b.pos }
+  switch (kind) {
+    case 'charge': {
+      b.angle = angleTo(b.pos, target.pos)
+      let length = a.charge.length
+      while (length > 0.5 && Math.hypot(...Object.values(ahead(at, b.angle, length))) > CFG.arena) length -= 0.25
+      return { shape: 'lane', from: at, to: ahead(at, b.angle, length), w: a.charge.w }
+    }
+    case 'sweep':
+      return { shape: 'arc', at, angle: b.angle + Math.PI, half: a.sweep.half, r: a.sweep.r }
+    case 'dive': {
+      const prey = chooseLoner(g, target)
+      b.angle = angleTo(b.pos, prey.pos)
+      return { shape: 'circle', at: { ...prey.pos }, r: a.dive.r }
+    }
+    case 'volley': {
+      b.angle = angleTo(b.pos, target.pos)
+      const lanes = raging ? a.volley.rageLanes : a.volley.lanes
+      return { shape: 'many', zones: Array.from({ length: lanes }, (_, i) => ({ shape: 'lane', from: at, to: ahead(at, b.angle + (i - (lanes - 1) / 2) * a.volley.gap, a.volley.length), w: a.volley.w })) }
+    }
+    case 'shriek':
+      return { shape: 'ring', at, inner: a.shriek.inner, r: a.shriek.r }
+    case 'grasp':
+      return { shape: 'many', zones: Object.values(g.players).filter((p) => !p.statue).map((p) => ({ shape: 'circle', at: { ...p.pos }, r: a.grasp.r })) }
+    case 'toll': {
+      const [inner, r] = a.toll.rings[Math.max(0, a.toll.rings.length - 1 - left)]
+      return { shape: 'ring', at, inner, r }
+    }
+    default:
+      return { shape: 'circle', at: { ...target.pos }, r: a[kind].r }
+  }
+}
+
+function chooseMove(g: Game, rng: Rng): Move {
+  const b = g.boss
   // Never twice in a row. Otherwise anyone standing behind would block every other attack.
   const swept = b.recent.at(-1)?.kind === 'sweep'
-  if (!swept && Object.values(g.players).some((p) => !p.statue && inZone(p.pos, sweep))) return { kind: 'sweep', zone: sweep }
-
-  const roll = rng()
-  const [slam, charge] = g.phase === 'rematch' ? [0.35, 0.65] : [0.6, 1]
-  if (roll >= slam && roll < charge) return { kind: 'charge', zone: chargeAt(g, target) }
-  const kind = roll < slam ? 'slam' : 'glitch'
-  return { kind, zone: { shape: 'circle', at: { ...target.pos }, r: a[kind].r } }
+  const sweep: Zone = { shape: 'arc', at: b.pos, angle: b.angle + Math.PI, half: CFG.attacks.sweep.half, r: CFG.attacks.sweep.r }
+  if (!swept && Object.values(g.players).some((p) => !p.statue && inZone(p.pos, sweep))) return 'sweep'
+  const { moves } = MONSTERS[b.kind]
+  let roll = rng()
+  return (moves.find(([, odds]) => (roll -= odds) < 0) ?? moves.at(-1)!)[0]
 }
 
 function begin(g: Game, kind: AttackKind, zone: Zone, windup: number, echo = false): GameEvent {
-  const attack: Attack = { id: g.nextId++, kind, zone, windup, damage: CFG.attacks[kind].damage, ...(echo && { echo }) }
+  const damage = Math.round(CFG.attacks[kind].damage * MONSTERS[g.boss.kind].damage)
+  const attack: Attack = { id: g.nextId++, kind, zone, windup, damage, ...(echo && { echo }) }
   g.boss.attack = attack
   g.boss.attackEnds = g.time + windup
   g.boss.recent = [...g.boss.recent, attack].slice(-5)
@@ -47,34 +83,35 @@ function begin(g: Game, kind: AttackKind, zone: Zone, windup: number, echo = fal
 export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
   const b = g.boss
   if (g.time < b.toppledUntil) return []
-  const cursed = g.phase === 'rematch'
-  const rage = cursed && b.hp < b.maxHp * CFG.cursed.rage
+  const monster = MONSTERS[b.kind]
+  const rage = monster.rage && b.hp < b.maxHp * monster.rage.at ? monster.rage : null
   const done = b.attack
   if (done) {
     if (g.time < b.attackEnds) return []
     b.attack = null
     if (done.kind === 'charge' && done.zone.shape === 'lane') b.pos = { ...done.zone.to }
+    if (done.kind === 'dive' && done.zone.shape === 'circle') b.pos = { ...done.zone.at }
     // The curse replays the slam in the same place.
     if (done.kind === 'glitch') return [begin(g, 'slam', done.zone, CFG.attacks.glitch.repeat, true)]
-    const next = done.kind === 'charge' && b.chain > 0 && chooseTarget(g)
-    if (next) {
+    const next = b.chain > 0 && chooseTarget(g)
+    if (next && (done.kind === 'charge' || done.kind === 'dive' || done.kind === 'grasp' || done.kind === 'toll')) {
       b.chain--
       b.target = next.id
-      return [begin(g, 'charge', chargeAt(g, next), CFG.cursed.chainWindup, true)]
+      return [begin(g, done.kind, aimAt(g, done.kind, next, !!rage, b.chain), CFG.attacks[done.kind].repeat, true)]
     }
-    b.nextAttackAt = g.time + (rage ? CFG.cursed.gap : cursed ? CFG.gap.rematch : CFG.gap.fight)
+    b.nextAttackAt = g.time + (rage ?? monster).gap
   }
 
   const target = chooseTarget(g)
   if (!target) return []
   b.target = target.id
   if (g.time >= b.nextAttackAt) {
-    const { kind, zone } = chooseAttack(g, target, rng)
-    b.chain = kind === 'charge' && cursed ? (rage ? CFG.cursed.rageChain : CFG.cursed.chain) - 1 : 0
-    return [begin(g, kind, zone, CFG.attacks[kind].windup * (rage ? CFG.cursed.windup : 1))]
+    const kind = chooseMove(g, rng)
+    b.chain = (monster.chain?.[kind]?.[rage ? 1 : 0] ?? 1) - 1
+    return [begin(g, kind, aimAt(g, kind, target, !!rage, b.chain), CFG.attacks[kind].windup * (rage?.windup ?? 1))]
   }
   const t = turn(angleTo(b.pos, target.pos), b.angle)
-  b.angle = turn(b.angle + Math.sign(t) * Math.min(Math.abs(t), (cursed ? CFG.cursed.turn : CFG.bossTurn) * dt), 0)
-  if (dist(b.pos, target.pos) > CFG.bossStop) b.pos = ahead(b.pos, angleTo(b.pos, target.pos), (cursed ? CFG.cursed.walk : CFG.bossWalk) * dt)
+  b.angle = turn(b.angle + Math.sign(t) * Math.min(Math.abs(t), monster.turn * dt), 0)
+  if (dist(b.pos, target.pos) > CFG.bossStop) b.pos = ahead(b.pos, angleTo(b.pos, target.pos), monster.walk * dt)
   return []
 }

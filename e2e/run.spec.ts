@@ -25,7 +25,7 @@ const autoplay = (page: Page) =>
     const key = (type: string, code: string) => dispatchEvent(new KeyboardEvent(type, { code }))
     setInterval(() => {
       const g = session.game()
-      if (g.phase !== 'fight' && g.phase !== 'rematch') return
+      if (g.phase !== 'fight') return
       const at = scene.toScreen(g.boss.pos)
       dispatchEvent(new PointerEvent('pointermove', { clientX: at.x, clientY: at.y }))
       const dx = g.boss.pos.x - me.pos.x
@@ -38,6 +38,7 @@ const autoplay = (page: Page) =>
   })
 
 test('four tabs finish a run', async ({ context }) => {
+  test.setTimeout(110_000)
   const { pages, link, errors } = await openRoom(context, 4, 'local&lag=150&fast')
   for (const [i, page] of pages.entries()) {
     await page.getByLabel('Name', { exact: true }).fill(`Hunter ${i}`)
@@ -61,7 +62,20 @@ test('four tabs finish a run', async ({ context }) => {
   await expect(pages[1].locator('.slots')).toContainText('Healing charm')
   await expect(pages[2].locator('.resist')).toContainText('Resist')
 
-  for (const page of pages) await expect(page.getByText(/Cartridge beaten|The cartridge keeps you/)).toBeVisible({ timeout: 25_000 })
+  // Autoplay doesn't dodge, so keep everyone on their feet.
+  await pages[0].evaluate(() => setInterval(() => {
+    for (const p of Object.values((window as any).cursed.session.game().players) as any[]) p.hp = 100
+  }, 100))
+  for (const next of ['Mourngale', 'The Tollkeeper']) {
+    for (const page of pages) await expect(page.getByText(`Next up: ${next}`)).toBeVisible({ timeout: 25_000 })
+    for (const page of pages) {
+      await page.locator('.upgrades button').first().click()
+      await expect(page.locator('.upgrades button').first()).toHaveAttribute('aria-pressed', 'true')
+      await page.getByRole('button', { name: 'Ready', exact: true }).click()
+    }
+    for (const page of pages) await expect(page.getByRole('heading', { name: next })).toBeVisible()
+  }
+  for (const page of pages) await expect(page.getByText('Monsters mashed')).toBeVisible({ timeout: 25_000 })
   await pages[0].getByRole('button', { name: 'Play again' }).click()
   await expect(pages[3].getByText('Waiting for the host to start.')).toBeVisible()
   expect(errors).toEqual([])
