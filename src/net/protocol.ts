@@ -1,7 +1,7 @@
 import { CFG } from '../game/config'
 import type { Game, GameEvent, HitPart, Look, Phase, UpgradeKind, Vec, Weapon } from '../game/types'
 
-export const VERSION = 8
+export const VERSION = 9
 export const HATS = ['None', 'Wizard hat', 'Bucket', 'Traffic cone', "Chef's hat", 'Crown', 'Knight helm', 'Samurai helm', 'Crustjaw helm', 'Bone helm', 'Ranger hood']
 /** In the same order as STARTERS. */
 export const WEAPONS = ['Longsword', 'Hammer', 'Flail', 'Lantern']

@@ -1,4 +1,4 @@
-import type { AttackKind, DamageType, ItemKind, MonsterKind, Part, Starter, UpgradeKind, Weapon } from './types'
+import type { AttackKind, DamageType, LootKind, MonsterKind, Part, Starter, UpgradeKind, Weapon } from './types'
 
 const rad = (deg: number) => (deg * Math.PI) / 180
 
@@ -39,8 +39,19 @@ export const CFG = {
     whip: { damage: 60, cooldown: 4, reach: 5, threat: 1, crowd: 99 },
     shield: { damage: 50, cooldown: 5, reach: 3.6, threat: 1, crowd: 99 },
     lance: { damage: 80, cooldown: 6, reach: 7, threat: 1, crowd: 99 },
+    fan: { damage: 75, cooldown: 4, reach: 11, threat: 1, crowd: 99 },
+    cage: { damage: 70, cooldown: 7, reach: 5, threat: 1, crowd: 99 },
+    beak: { damage: 120, cooldown: 6, reach: 7, threat: 1, crowd: 99 },
+    chain: { damage: 90, cooldown: 4, reach: 8, threat: 1, crowd: 99 },
+    grave: { damage: 160, cooldown: 8, reach: 4.4, threat: 1, crowd: 99 },
+    bell: { damage: 100, cooldown: 8, reach: 6.5, threat: 1, crowd: 99 },
   } satisfies Record<Weapon, { damage: number; cooldown: number; reach: number; threat: number; crowd: number }>,
   partBonus: 2,
+  cageHeal: 20,
+  /** How much faster the grave chain tears wounds. */
+  chainTear: 3,
+  /** Seconds the funeral bell takes off the cooldown of all other loot nearby. */
+  bellCut: 1.5,
   lantern: { radius: 5, heal: 2, buff: 1.15, buffTime: 4 },
   /** Seconds until half of a player's drawn attention is gone. */
   threatHalfLife: 8,
@@ -72,10 +83,14 @@ export const CFG = {
     grasp: { r: 1.7, windup: 1.1, damage: 25, repeat: 0.8 },
     /** Rings that spread outward, one after another. */
     toll: { rings: [[0, 3.6], [3.6, 6.4], [6.4, 9.4]], windup: 1.3, damage: 30, repeat: 0.8 },
+    /** Drops chase the hunters while others land at random. Rows sweep the arena, each with a gap to stand in. Drops are indexed by player count - 1. */
+    hail: { r: 1.7, windup: 1, damage: 16, drops: [4, 6, 8, 10], rageDrops: [6, 9, 12, 14], step: 0.3, strays: 2, rows: 6, rowStep: 0.55, rowGap: 3.6, spacing: 3 },
     /** Does no damage, but stuns. */
     roar: { r: 7, windup: 1.1, damage: 0 },
     bite: { r: 0.95, windup: 0.7, damage: 8 },
-  } satisfies Record<AttackKind, { windup: number; damage: number; [k: string]: number | number[][] }>,
+  } satisfies Record<AttackKind, { windup: number; damage: number; [k: string]: number | number[] | number[][] }>,
+  /** After a part breaks, some bosses rest less, wind up faster, and walk faster for a while. Time is indexed by player count - 1. */
+  frenzy: { time: [4, 6, 10, 12],  gap: 0.2, windup: 0.75, walk: 1.6 },
   stun: {
     roar: 1,
     down: 1,
@@ -122,10 +137,21 @@ export const STUNS: Partial<Record<AttackKind, 'roar' | 'down'>> = { roar: 'roar
 /** Starting weapons, in the order the lobby lists them. */
 export const STARTERS: Starter[] = ['longsword', 'hammer', 'flail', 'lantern']
 /** Damage types of loot, which the boss can learn to resist. */
-export const TYPE_OF: Record<Exclude<Weapon, Starter>, DamageType> = { whip: 'slash', shield: 'blunt', lance: 'pierce' }
+export const TYPE_OF: Record<Exclude<Weapon, Starter>, DamageType> = {
+  whip: 'slash', shield: 'blunt', lance: 'pierce',
+  fan: 'slash', cage: 'blunt', beak: 'pierce',
+  chain: 'slash', grave: 'blunt', bell: 'pierce',
+}
 /** The damage type that breaks each part twice as fast. */
 export const WEAK_TO: Record<Part, DamageType> = { tail: 'slash', shell: 'blunt', horn: 'blunt' }
-export const DROP: Record<Part, Exclude<ItemKind, 'charm' | 'heart'>> = { tail: 'whip', shell: 'shield', horn: 'lance' }
+const CRUSTJAW: Record<Part, LootKind> = { tail: 'whip', shell: 'shield', horn: 'lance' }
+/** What each monster's parts turn into. */
+export const DROPS: Record<MonsterKind, Record<Part, LootKind>> = {
+  crustjaw: CRUSTJAW,
+  cursed: CRUSTJAW,
+  mourngale: { tail: 'fan', shell: 'cage', horn: 'beak' },
+  tollkeeper: { tail: 'chain', shell: 'grave', horn: 'bell' },
+}
 
 export type Monster = {
   name: string
@@ -143,6 +169,8 @@ export type Monster = {
   roars: number[]
   /** Below this part of its health, it rests less and winds up faster. */
   rage?: { at: number; gap: number; windup: number }
+  /** Goes wild after a part breaks. */
+  temper?: true
   /** How many of an attack come in a row, normally and in a rage. */
   chain?: Partial<Record<AttackKind, [number, number]>>
   /** Calls small monsters at these parts of its health. */
@@ -161,14 +189,16 @@ export const MONSTERS: Record<MonsterKind, Monster> = {
   },
   mourngale: {
     name: 'Mourngale', hp: 2.8, damage: 1.2, walk: 3.8, turn: 1.8, gap: 0.8,
-    moves: [['dive', 0.4], ['volley', 0.3], ['shriek', 0.3]],
+    moves: [['dive', 0.3], ['volley', 0.2], ['shriek', 0.2], ['hail', 0.3]],
+    temper: true,
     roars: [0.65, 0.3],
     rage: { at: 0.5, gap: 0.45, windup: 0.85 },
     chain: { dive: [2, 3] },
   },
   tollkeeper: {
     name: 'The Tollkeeper', hp: 3.8, damage: 1.3, walk: 1.7, turn: 1, gap: 0.9,
-    moves: [['grasp', 0.35], ['toll', 0.4], ['slam', 0.25]],
+    moves: [['grasp', 0.3], ['toll', 0.3], ['slam', 0.1], ['hail', 0.3]],
+    temper: true,
     roars: [0.65, 0.4],
     rage: { at: 0.5, gap: 0.5, windup: 0.85 },
     chain: { grasp: [3, 4], toll: [3, 3] },

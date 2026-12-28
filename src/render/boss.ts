@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { CFG, MONSTERS } from '../game/config'
+import { CFG, MONSTERS, TYPE_OF } from '../game/config'
 import { ahead, angleTo, dist, turn } from '../game/geometry'
 import type { Attack, AttackKind, Game, GameEvent, MonsterKind, Phase, Vec, Zone } from '../game/types'
 import type { Sound } from '../audio'
@@ -13,11 +13,12 @@ const PALE = 0xdfe4ff
 const CURSE = 0xd040ff
 const GHOST = 0x50f0ff
 const FEATHER = 0xa8b4ff
+const RISK_BLUE = 0x7fe8ff
 const HANDS = 0xb8b0c8
 const BRONZE = 0xffd890
 const STRIKES: Record<AttackKind, [Sound, number]> = {
   slam: ['slam', 0.35], glitch: ['slam', 0.35], charge: ['slam', 0.4], sweep: ['whoosh', 0.12], dive: ['slam', 0.45],
-  volley: ['whoosh', 0.15], shriek: ['shriek', 0.35], grasp: ['slam', 0.25], toll: ['toll', 0.3], bite: ['snap', 0], roar: ['roar', 0],
+  volley: ['whoosh', 0.15], shriek: ['shriek', 0.35], grasp: ['slam', 0.25], toll: ['toll', 0.3], bite: ['snap', 0], roar: ['roar', 0], hail: ['crunch', 0.14],
 }
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const clamp = (t: number) => Math.min(1, Math.max(0, t))
@@ -66,6 +67,8 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
   let stride = 0
   let walking = 0
   let steamAt = 0
+  /** Hail that's still in the air. */
+  let falling: { attack: Attack; lands: number }[] = []
   let prey: Vec = { x: 0, z: 0 }
 
   /** Runs something a single time per phase or attack. */
@@ -89,6 +92,12 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
   function impact(attack: Attack, zone: Zone, repeat: boolean) {
     const { kind } = attack
     if (zone.shape === 'many') return zone.zones.forEach((z) => impact(attack, z, repeat))
+    if (zone.shape === 'circle' && kind === 'hail') {
+      effects.crack(zone.at, zone.r)
+      effects.dust(zone.at, 3, zone.r * 0.6)
+      effects.rocks(zone.at, 3, look === 'tollkeeper' ? 0x8088a0 : 0x59608c)
+      return
+    }
     if (zone.shape === 'circle') {
       const cursed = kind === 'glitch' || repeat
       effects.crack(zone.at, zone.r)
@@ -307,6 +316,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         kind = b.kind
         changed = now
         act = null
+        falling = []
         done = new Set()
         if (phase === 'fight') {
           Object.assign(pose, REST)
@@ -461,6 +471,38 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         }
       }
       if (!act) for (const m of eyes) m.emissiveIntensity = 0.9
+      for (const f of falling) {
+        if (now < f.lands) continue
+        impact(f.attack, f.attack.zone, false)
+        sound(STRIKES.hail[0])
+        shake(STRIKES.hail[1])
+      }
+      falling = falling.filter((f) => now < f.lands)
+      if (alive && falling.length) {
+        // Calls the hail down with its arms or wings spread wide.
+        to.reach = 1.5 + Math.sin(now * (look === 'mourngale' ? 16 : 6)) * 0.35
+        to.rear = -0.3
+        to.headX = -0.55
+        to.jaw = 0.7
+        if (look === 'mourngale') root.position.y = 1.1 + Math.sin(now * 5) * 0.2
+        light.color.setHex(look === 'mourngale' ? FEATHER : BRONZE)
+        light.intensity = 9
+      }
+      // Wild: it shakes, steams, and burns pink until it calms down.
+      if (alive && g.time < b.enragedUntil && g.time >= b.toppledUntil) {
+        once('snap', () => {
+          roar(now)
+          effects.ring(here(), 0xff60e0, 0.5, 7, 0.6, 0.8)
+        })
+        for (const m of eyes) m.emissiveIntensity = 2.4
+        light.color.setHex(0xff50d0)
+        light.intensity = 11 + Math.sin(now * 14) * 4
+        if (!reducedMotion) to.roll += Math.sin(now * 38) * 0.035
+        if (now > steamAt) {
+          steamAt = now + 0.18
+          effects.steam(mouth())
+        }
+      }
       const after = now - landed.at
       if (alive && !act && after < 0.75) {
         followThrough(to, after)
@@ -491,7 +533,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         steamAt = now + 0.35
         effects.steam(mouth())
       }
-      if (cursed && !act && alive) {
+      if (cursed && !act && alive && !falling.length && g.time >= b.enragedUntil) {
         light.color.setHex(CURSE)
         light.intensity = 8 + Math.sin(now * 3) * 3
         // The curse tugs it sideways now and then.
@@ -510,18 +552,29 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
     },
 
     onEvent(e: GameEvent, now: number) {
-      if (e.e === 'attack') {
+      if (e.e === 'attack' && e.attack.kind === 'hail') {
+        act = null
+        if (!falling.length) roar(now)
+        falling.push({ attack: e.attack, lands: now + e.attack.windup })
+      } else if (e.e === 'enrage') {
+        done.delete('snap')
+        effects.sparks(mouth(), 0xff60e0, 30, 9, 0.24)
+      } else if (e.e === 'calm') {
+        effects.steam(mouth())
+        effects.ring(here(), RISK_BLUE, 0.5, 4, 0.6, 1)
+      } else if (e.e === 'attack') {
         if (act) act = null
         for (const key of ['tremor', 'curse', 'leap', 'paw0', 'paw1', 'paw2']) done.delete(key)
         act = { attack: e.attack, start: now, repeat: !!e.attack.echo && e.attack.kind === 'slam' }
       } else if (e.e === 'hit') {
-        const heavy = e.weapon === 'whip' || e.weapon === 'shield' || e.weapon === 'lance'
+        const heavy = Object.hasOwn(TYPE_OF, e.weapon)
         flinch = { at: now, side: -flinch.side, power: heavy ? 0.3 : e.strong ? 0.16 : 0.07 }
       } else if (e.e === 'swarm') {
         roar(now)
         effects.sparks(mouth(), CURSE, 24, 7, 0.2)
       } else if (e.e === 'topple') {
         act = null
+        falling = []
         landed.at = -9
         toppledAt = now
         done.delete('crash')

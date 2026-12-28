@@ -1,12 +1,12 @@
 import * as THREE from 'three'
-import { CFG, STARTERS } from '../game/config'
+import { CFG, STARTERS, TYPE_OF } from '../game/config'
 import { ahead, angleTo, dist, tailPoint, turn } from '../game/geometry'
 import { fighting, reachOf } from '../game/sim'
 import type { Attack, Game, GameEvent, HitPart, Item, MonsterKind, Player, Vec, Weapon, Zone } from '../game/types'
 import { COLORS, ORANGE, crustlingModel, dispose, hunterModel, lootModel, scenery } from './models'
 import type { Sound } from '../audio'
 import { type BossHooks, createBoss } from './boss'
-import { mournerModel } from './monsters'
+import { fallingModel, mournerModel } from './monsters'
 import { createEffects } from './effects'
 import { FOG, createRetroRenderer } from './retro'
 
@@ -25,6 +25,7 @@ const WARM = 0xffd890
 /** Effect colors avoid red and orange, which mean "move" and "break this part". */
 const SWING: Record<Weapon, number> = {
   longsword: 0xd8f0ff, hammer: 0xb8c0ff, flail: 0xfff0a0, lantern: 0xffe8a0, whip: 0x9dff8a, shield: 0xc8a0ff, lance: 0xf4f0d0,
+  fan: 0xa8b4ff, cage: 0x8dffe0, beak: 0xe8ffb0, chain: 0xc8d0f0, grave: 0xa8c0c8, bell: 0xffe0a0,
 }
 const ease = (dt: number) => 1 - Math.exp(-dt / 0.08)
 const flat = (color: number, opacity: number) =>
@@ -75,6 +76,26 @@ function zoneModel(z: Zone): { group: THREE.Group; grow(t: number): void } {
     if (z.shape === 'arc') g.rotation.y = z.angle
   }
   return { group: g, grow: (t) => void fill.scale.set(t, 1, t) }
+}
+
+/** Hangs something above every spot of a hail zone and drops it as the attack lands. */
+function rain(z: ReturnType<typeof zoneModel>, zone: Zone, look: 'quill' | 'grave'): ReturnType<typeof zoneModel> {
+  const things = (zone.shape === 'many' ? zone.zones : []).flatMap((spot, i) => {
+    if (spot.shape !== 'circle') return []
+    const m = fallingModel(look)
+    m.position.set(spot.at.x, 14, spot.at.z)
+    m.rotation.set(0.12, i * 1.7, 0.1)
+    z.group.add(m)
+    return [m]
+  })
+  return {
+    group: z.group,
+    grow(t) {
+      z.grow(t)
+      const drop = Math.max(0, (t - 0.5) / 0.5)
+      for (const m of things) m.position.y = 14 * (1 - drop ** 1.6)
+    },
+  }
 }
 
 export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, sound: (s: Sound) => void = () => {}) {
@@ -339,7 +360,17 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     const { at, aim } = from ?? s
     const color = cursed ? CURSED : SWING[weapon]
     if (weapon === 'whip') effects.whip(at, aim, color, reachOf('whip', cursed))
-    else if (weapon === 'lance') effects.streak(at, aim, color, CFG.lanceDash.distance)
+    else if (weapon === 'chain') effects.whip(at, aim, color, CFG.weapons.chain.reach)
+    else if (weapon === 'fan') for (const i of [-2, -1, 0, 1, 2]) effects.streak(at, aim + i * 0.12, color, CFG.weapons.fan.reach - 1.5)
+    else if (weapon === 'grave') {
+      effects.slash(at, aim, color, 3, 1.4, 0.36)
+      effects.crack(ahead(at, aim, 2.2), 1.8)
+      effects.rocks(ahead(at, aim, 2.2), 10, 0x8088a0)
+      if (!reducedMotion) shake = Math.max(shake, 0.2)
+    } else if (weapon === 'cage' || weapon === 'bell') {
+      for (const i of [0, 1, 2]) effects.ring(at, color, 0.4, CFG.weapons[weapon].reach - 1, 0.55, 0.2 + i * 0.5, i * 0.09)
+      if (weapon === 'cage') effects.rise(at, color, 12)
+    } else if (weapon === 'lance' || weapon === 'beak') effects.streak(at, aim, color, CFG.lanceDash.distance)
     else if (weapon === 'shield') {
       effects.ring(at, color, 0.5, 3.6, 0.5)
       effects.ring(at, color, 0.3, 2.4, 0.5, 0.6, 0.06)
@@ -352,7 +383,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
 
   function showHit(e: GameEvent & { e: 'hit' }) {
     const at = impact(e.by, e.part)
-    const loot = e.weapon === 'whip' || e.weapon === 'shield' || e.weapon === 'lance'
+    const loot = Object.hasOwn(TYPE_OF, e.weapon)
     effects.sparks(at, e.resisted || e.wound === 'tough' ? 0x8088a0 : e.wound ? FLESH : e.cursed ? CURSED : SWING[e.weapon], loot ? 18 : e.strong ? 12 : 6, loot || e.strong ? 7 : 4.5, e.strong || loot ? 0.17 : 0.12)
     if (loot || e.weapon === 'hammer') {
       effects.ring({ x: at.x, z: at.z }, SWING[e.weapon], 0.3, loot ? 2.2 : 1.3, 0.35, 1.2)
@@ -443,7 +474,8 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     event(e: GameEvent, now: number) {
       rig.onEvent(e, now)
       if (e.e === 'attack' || e.e === 'bite') {
-        const z = zoneModel(e.attack.zone)
+        const ground = zoneModel(e.attack.zone)
+        const z = e.attack.kind === 'hail' ? rain(ground, e.attack.zone, rig === rigs.tollkeeper ? 'grave' : 'quill') : ground
         scene.add(z.group)
         warnings.push({ attack: e.attack, start: now, ...z })
       } else if (e.e === 'stun' || e.e === 'rescue') {
@@ -492,7 +524,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
         else effects.rise(s.at, CURSED, 8)
       } else if (e.e === 'heal') {
         const by = spot(e.by)
-        if (by && e.weapon === 'lantern') effects.ring(by.at, HEAL, 0.6, CFG.lantern.radius, 0.5)
+        if (by && e.weapon !== 'charm') effects.ring(by.at, HEAL, 0.6, CFG.lantern.radius, 0.5)
         for (const id of e.ids) {
           const s = spot(id)
           if (s) effects.rise(s.at, HEAL, e.weapon === 'charm' ? 14 : 6)

@@ -1,6 +1,6 @@
 import { CFG, MONSTERS, STUNS } from './config'
 import { ahead, angleTo, dist, inZone, turn } from './geometry'
-import type { Attack, AttackKind, Game, GameEvent, Player, Rng, Zone } from './types'
+import type { Attack, AttackKind, Game, GameEvent, Player, Rng, Vec, Zone } from './types'
 
 function chooseTarget(g: Game): Player | undefined {
   const b = g.boss
@@ -21,7 +21,7 @@ function chooseLoner(g: Game, target: Player): Player {
   return up.length < 2 ? target : up.reduce((a, b) => (apart(b) > apart(a) ? b : a))
 }
 
-type Move = Exclude<AttackKind, 'bite'>
+type Move = Exclude<AttackKind, 'bite' | 'hail'>
 
 /** Where an attack lands. `left` is how many follow-ups are still to come. */
 function aimAt(g: Game, kind: Move, target: Player, raging: boolean, left: number): Zone {
@@ -62,7 +62,7 @@ function aimAt(g: Game, kind: Move, target: Player, raging: boolean, left: numbe
   }
 }
 
-function chooseMove(g: Game, rng: Rng): Move {
+function chooseMove(g: Game, rng: Rng): Move | 'hail' {
   const b = g.boss
   // Never twice in a row. Otherwise anyone standing behind would block every other attack.
   const swept = b.recent.at(-1)?.kind === 'sweep'
@@ -78,15 +78,42 @@ function begin(g: Game, kind: AttackKind, zone: Zone, windup: number, echo = fal
   const attack: Attack = { id: g.nextId++, kind, zone, windup, damage, ...(echo && { echo }) }
   g.boss.attack = attack
   g.boss.attackEnds = g.time + windup
-  g.boss.recent = [...g.boss.recent, attack].slice(-5)
+  g.boss.recent = [...g.boss.recent, attack].slice(-20)
   return { e: 'attack', attack }
+}
+
+/** What falls next: a drop on a hunter with strays around it, or a row of graves with a gap. */
+function hailZone(g: Game, rng: Rng): Zone {
+  const b = g.boss
+  const { r, rows, rowGap, spacing, strays } = CFG.attacks.hail
+  const { left, angle } = b.hail!
+  let spots: Vec[]
+  if (b.kind === 'tollkeeper') {
+    const line = ahead({ x: 0, z: 0 }, angle, (rows - left - (rows - 1) / 2) * rowGap)
+    const gap = 2 + Math.floor(rng() * 4)
+    spots = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => i !== gap).map((i) => ahead(line, angle + Math.PI / 2, (i - 3.5) * spacing))
+    spots = spots.filter((at) => Math.hypot(at.x, at.z) < CFG.arena + 0.5)
+  } else {
+    const up = Object.values(g.players).filter((p) => !p.statue)
+    spots = Array.from({ length: strays }, () => ahead({ x: 0, z: 0 }, rng() * Math.PI * 2, Math.sqrt(rng()) * (CFG.arena - 1)))
+    if (up.length) spots.unshift({ ...up[left % up.length].pos })
+  }
+  return { shape: 'many', zones: spots.map((at) => ({ shape: 'circle', at, r })) }
 }
 
 export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
   const b = g.boss
   if (g.time < b.toppledUntil) return []
   const monster = MONSTERS[b.kind]
-  const rage = monster.rage && b.hp < b.maxHp * monster.rage.at ? monster.rage : null
+  const wild = g.time < b.enragedUntil
+  const rage = wild ? CFG.frenzy : monster.rage && b.hp < b.maxHp * monster.rage.at ? monster.rage : null
+  if (b.hail) {
+    if (g.time < b.hail.nextAt) return []
+    const event = begin(g, 'hail', hailZone(g, rng), CFG.attacks.hail.windup)
+    b.hail.nextAt = g.time + (b.kind === 'tollkeeper' ? CFG.attacks.hail.rowStep : CFG.attacks.hail.step) * (rage?.windup ?? 1)
+    if (--b.hail.left <= 0) b.hail = null
+    return [event]
+  }
   const done = b.attack
   if (done) {
     if (g.time < b.attackEnds) return []
@@ -112,11 +139,17 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
     const passed = monster.roars.filter((at) => b.hp <= b.maxHp * at).length
     const kind = passed > b.roars ? 'roar' : chooseMove(g, rng)
     b.roars = passed
+    if (kind === 'hail') {
+      const { rows, drops, rageDrops } = CFG.attacks.hail
+      b.hail = { left: b.kind === 'tollkeeper' ? rows : (rage ? rageDrops : drops)[Object.keys(g.players).length - 1], nextAt: g.time, angle: angleTo(b.pos, target.pos) }
+      b.chain = 0
+      return stepBoss(g, 0, rng)
+    }
     b.chain = (monster.chain?.[kind]?.[rage ? 1 : 0] ?? 1) - 1
     return [begin(g, kind, aimAt(g, kind, target, !!rage, b.chain), CFG.attacks[kind].windup * (rage?.windup ?? 1))]
   }
   const t = turn(angleTo(b.pos, target.pos), b.angle)
   b.angle = turn(b.angle + Math.sign(t) * Math.min(Math.abs(t), monster.turn * dt), 0)
-  if (dist(b.pos, target.pos) > CFG.bossStop) b.pos = ahead(b.pos, angleTo(b.pos, target.pos), monster.walk * dt)
+  if (dist(b.pos, target.pos) > CFG.bossStop) b.pos = ahead(b.pos, angleTo(b.pos, target.pos), monster.walk * (wild ? CFG.frenzy.walk : 1) * dt)
   return []
 }

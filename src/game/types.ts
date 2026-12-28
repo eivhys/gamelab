@@ -5,10 +5,12 @@ export type MonsterKind = 'crustjaw' | 'cursed' | 'mourngale' | 'tollkeeper'
 export type DamageType = 'slash' | 'blunt' | 'pierce'
 export type Part = 'tail' | 'shell' | 'horn'
 export type HitPart = Part | 'weak' | 'body'
-export type ItemKind = 'whip' | 'shield' | 'lance' | 'charm' | 'heart'
+/** Loot that hits things, by the monster that drops it. */
+export type LootKind = 'whip' | 'shield' | 'lance' | 'fan' | 'cage' | 'beak' | 'chain' | 'grave' | 'bell'
+export type ItemKind = LootKind | 'charm' | 'heart'
 export type UpgradeKind = 'tough' | 'strong' | 'savage' | 'quick' | 'light' | 'breaker' | 'caretaker' | 'daredevil'
 export type Starter = 'longsword' | 'hammer' | 'flail' | 'lantern'
-export type Weapon = Starter | 'whip' | 'shield' | 'lance'
+export type Weapon = Starter | LootKind
 export type Look = { name: string; hat: number; outfit: number; weapon: number }
 export type Rng = () => number
 
@@ -55,7 +57,7 @@ export type Zone =
   | { shape: 'many'; zones: Zone[] }
   | { shape: 'arc'; at: Vec; angle: number; half: number; r: number }
 
-export type AttackKind = 'slam' | 'charge' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'roar' | 'bite'
+export type AttackKind = 'slam' | 'charge' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'hail' | 'roar' | 'bite'
 export type Attack = {
   id: number
   kind: AttackKind
@@ -87,6 +89,10 @@ export type Boss = {
   toppleReadyAt: number
   /** Follow-up attacks still to come in the current chain. */
   chain: number
+  /** Things still to fall from the sky, one after another. `angle` is where rows of them sweep. */
+  hail: { left: number; nextAt: number; angle: number } | null
+  /** A broken part makes some bosses go wild until this time. */
+  enragedUntil: number
   /** Roar points passed so far. */
   roars: number
   /** Swarms called so far. */
@@ -133,8 +139,8 @@ export type GameEvent =
   | { e: 'hit'; by: string; weapon: Weapon; part: HitPart; amount: number; resisted: boolean; strong: boolean; wound: 'open' | 'tough' | 'burst' | null; cursed?: true }
   | { e: 'wound'; by: string; part: Part; state: 'open' | 'burst' }
   /** The boss falls over, which calls off its attack. */
-  | { e: 'topple' }
-  | { e: 'heal'; by: string; weapon: 'lantern' | 'charm'; amount: number; ids: string[] }
+  | { e: 'topple' | 'enrage' | 'calm' }
+  | { e: 'heal'; by: string; weapon: 'lantern' | 'charm' | 'cage'; amount: number; ids: string[] }
   /** A risk that took `cut` seconds off this player's item cooldowns. */
   | { e: 'risk'; id: string; kind: 'dodge' | 'greed'; cut: number }
   /** A perk took `cut` seconds off one item's cooldown. */

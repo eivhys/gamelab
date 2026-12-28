@@ -141,7 +141,7 @@ Boss health scales with player count. Each part has its own health, and breaking
 
 ### Cursed loot and upgrades
 
-- From the cursed Crustjaw on, broken parts drop cursed loot: 40% more damage and a perk. With full hands, it replaces plain loot, which stays on the ground.
+- The cursed Crustjaw's parts drop cursed loot: 40% more damage and a perk. With full hands, picking up better loot replaces the weakest worse loot, which stays on the ground. The order is plain, cursed, Mourngale's, the Tollkeeper's.
   - Tail whip: reaches 6.5 instead of 5, and drags in small monsters that survive it.
   - Shell shield: each blocked hit adds 50% to the next bash, up to three times.
   - Horn lance: a kill or an open wound halves its cooldown.
@@ -154,6 +154,14 @@ Boss health scales with player count. Each part has its own health, and breaking
 - **Mourngale** (plume, ribs, beak): dives at the hunter farthest from teammates and chains dives, fires 3 lanes of feathers (5 below half health), and shrieks in a ring that is safe up close.
 - **The Tollkeeper** (chain, graves, bell): hands under every hunter 3 or 4 times in a row, three rings that spread outward, slams, and mourners with 100 health.
 - Each monster resists the loot damage type used most in the fight before it.
+
+### Hail, rage, and later loot
+
+- **Hail:** Mourngale drops quills every 0.3 seconds. One always aims at where a hunter stands right then, and two land at random. The Tollkeeper drops six rows of graves that sweep the arena, each with a gap. Dodging hail isn't a close call, because there's so much of it.
+- **Rage:** breaking a part off either of them topples it, and then it goes wild (`frenzy` in `CFG`): almost no rest, faster wind-ups, and faster walking. Bursting a wound calms it, unless that same hit broke the part. Any topple stops the hail.
+- Hail drops and rage time grow with team size, because a lone hunter faces all of it.
+- **Mourngale's loot:** feather fan (ranged line), soul cage (hits all around and heals the team for 20), gale beak (a dash that nothing can hurt you during).
+- **The Tollkeeper's loot:** grave chain (tears wounds three times as fast), gravestone (double damage to any part), funeral bell (takes 1.5 seconds off all other loot nearby). It only helps in the last fight, so it drops as soon as a part breaks.
 
 ### Stuns
 

@@ -24,10 +24,12 @@ A run goes like this:
 |---|---|
 | Old Crustjaw | Slams, charges, and a tail that sweeps behind it |
 | Cursed Crustjaw | Resists the loot you used most, chains charges, and calls crustlings |
-| Mourngale | Dives at whoever stands alone, fires fans of feathers, and shrieks. Run in close to escape the shriek |
-| The Tollkeeper | Hands that burst up under everyone, tolls that spread in rings, and mourners |
+| Mourngale | Dives at whoever stands alone, fires fans of feathers, shrieks, and rains quills that chase you |
+| The Tollkeeper | Hands that burst up under everyone, tolls that spread in rings, rows of falling graves with a gap in each, and mourners |
 
-From the cursed Crustjaw on, parts drop cursed loot, which hits harder and has a perk. Between fights, everyone picks one of three upgrades for the rest of the run.
+Breaking a part off Mourngale or the Tollkeeper enrages it. Burst a wound with loot to calm it down.
+
+The cursed Crustjaw drops cursed loot, which hits harder and has a perk. Mourngale and the Tollkeeper each drop three items of their own. Between fights, everyone picks one of three upgrades for the rest of the run.
 
 Every monster roars twice per fight, which stuns everyone in the red circle for a second. Dodge through it, block it, or swing next to a stunned teammate to snap them out of it. Tail sweeps, charges, and dives knock you down.
 

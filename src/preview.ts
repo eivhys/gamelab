@@ -1,4 +1,4 @@
-import { RUN, CFG } from './game/config'
+import { CFG, DROPS, RUN } from './game/config'
 import { addItem } from './game/loot'
 import { addPlayer, newGame, startRun } from './game/sim'
 import { createScene } from './render/scene'
@@ -35,7 +35,12 @@ export function preview(canvas: HTMLCanvasElement, which: string) {
     if (later > 0) {
       g.stage = later
       g.boss.kind = RUN[later]
-      for (const i of Object.values(g.items)) if (i.kind !== 'charm') i.cursed = true
+      const parts = { whip: 'tail', shield: 'shell', lance: 'horn' } as const
+      for (const i of Object.values(g.items)) {
+        if (i.kind !== 'whip' && i.kind !== 'shield' && i.kind !== 'lance') continue
+        if (later > 1) i.kind = DROPS[RUN[later]][parts[i.kind]]
+        else i.cursed = true
+      }
       if (params.has('broken')) g.boss.parts = { tail: 0, shell: 0, horn: 0 }
     }
     if (which === 'cursed') {

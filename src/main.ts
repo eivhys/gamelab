@@ -70,7 +70,7 @@ async function play() {
   const sounds: Partial<Record<string, Sound>> = { attack: 'warn', hit: 'hit', break: 'break', fall: 'fall', revive: 'revive', swing: 'swing', heal: 'heal' }
   me.onSwing = (weapon, cursed) => {
     scene.mySwing(session.myId, weapon, { at: me.pos, aim: me.aim }, seconds(), cursed)
-    audio.play('swing')
+    audio.play(weapon === 'bell' ? 'toll' : 'swing')
   }
   session.onEvents((list) => {
     const now = seconds()
@@ -121,6 +121,12 @@ async function play() {
         audio.play('risk')
         ui.pop('Rescued!', scene.screenPos(e.id), 'heal')
         if (e.id === session.myId) me.onRescue()
+      }
+      if (e.e === 'swing' && e.weapon === 'bell') audio.play('toll')
+      if (e.e === 'enrage') ui.pop('Enraged!', scene.toScreen(session.game().boss.pos, 3), 'burst')
+      if (e.e === 'calm') {
+        audio.play('risk')
+        ui.pop('Calmed down', scene.toScreen(session.game().boss.pos, 3), 'dodge')
       }
       if (e.e === 'topple') me.onTopple()
       if (e.e === 'wound') {

@@ -1,4 +1,4 @@
-import { CFG, RUN, TYPE_OF } from './config'
+import { CFG, DROPS, RUN, TYPE_OF } from './config'
 import type { Game, Item, ItemKind, Player, Rng, UpgradeKind, Vec } from './types'
 
 export function addItem(g: Game, kind: ItemKind, pos: Vec | null, cursed = false): string {
@@ -25,13 +25,18 @@ export function pickUpgrade(g: Game, id: string, upgrade: UpgradeKind): void {
   if (g.phase === 'loot' && p?.offers.includes(upgrade)) p.pick = upgrade
 }
 
-/** Where an item from the ground would go: a free slot, or for cursed loot, in place of plain loot. -1 means nowhere. */
+/** Loot from later monsters is better: 0 for plain, 1 for cursed, then Mourngale's and the Tollkeeper's. */
+function tier(i: Item): number {
+  if (i.cursed) return 1
+  return Math.max(0, RUN.findLastIndex((m) => Object.values<ItemKind>(DROPS[m]).includes(i.kind) && m !== 'cursed'))
+}
+
+/** Where an item from the ground would go: a free slot, or in place of the weakest worse loot. -1 means nowhere. */
 export function slotFor(g: Game, p: Player, item: Item): number {
   if (p.items.length < CFG.maxItems) return p.items.length
-  if (!item.cursed) return -1
-  const plain = (i: string) => !!g.items[i] && !g.items[i].cursed && Object.hasOwn(TYPE_OF, g.items[i].kind)
-  const same = p.items.findIndex((i) => plain(i) && g.items[i].kind === item.kind)
-  return same >= 0 ? same : p.items.findIndex(plain)
+  const worse = p.items.filter((i) => g.items[i] && Object.hasOwn(TYPE_OF, g.items[i].kind) && tier(g.items[i]) < tier(item))
+  const [old] = worse.sort((a, b) => tier(g.items[a]) - tier(g.items[b]) || +(g.items[b].kind === item.kind) - +(g.items[a].kind === item.kind))
+  return old ? p.items.indexOf(old) : -1
 }
 
 export function toggleClaim(g: Game, id: string, itemId: string): void {

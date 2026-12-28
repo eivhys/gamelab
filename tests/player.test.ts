@@ -393,3 +393,24 @@ test('being thrown out of a zone is not a close call, but bites still land', () 
   run(0.2)
   expect(sent).toContainEqual({ t: 'hurt', attack: 2 })
 })
+
+test('nothing hurts you during the gale beak\'s dash, unlike the horn lance\'s', () => {
+  const hits = (kind: 'beak' | 'lance') => {
+    g = fight('a', 'b')
+    g.players.a.pos = { x: 0, z: 8 }
+    give(g, 'a', kind)
+    const { p, run, now } = player()
+    p.onAttack({ ...slamAt(0, 0), zone: { shape: 'circle', at: { x: 0, z: 0 }, r: 50 }, windup: 0.15 }, now())
+    run(0.25, { q: true })
+    expect(sent).toContainEqual(expect.objectContaining({ t: 'hit', weapon: kind }))
+    return types().includes('hurt')
+  }
+  expect([hits('lance'), hits('beak')]).toEqual([true, false])
+})
+
+test('a feather fan reaches the boss from across the arena', () => {
+  const item = give(g, 'a', 'fan')
+  g.players.a.pos = { x: 0, z: 10 }
+  player().run(0.05, { q: true })
+  expect(sent).toMatchObject([{ t: 'hit', weapon: 'fan', part: 'horn', item }])
+})

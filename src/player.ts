@@ -13,13 +13,13 @@ export type Input = { x: number; z: number; aim: Vec | null; attack: boolean; do
 const STICK = 46
 
 /** Half-angle in front of the player that each weapon covers. */
-const SPREAD = { longsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8 }
+const SPREAD = { longsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8, fan: 0.6, cage: Math.PI, chain: 0.6, grave: 1.2, bell: Math.PI }
 
 /** Your own hunter: moves instantly on your screen and decides whether attacks hit you. */
 export function createLocalPlayer(session: Session) {
   let phase: Phase | undefined
   let pending: { attack: Attack; lands: number; inside: number }[] = []
-  let dash: { angle: number; speed: number; until: number; lance: string | null; hit: boolean; from: Vec } | null = null
+  let dash: { angle: number; speed: number; until: number; lance: string | null; weapon?: 'lance' | 'beak'; hit: boolean; from: Vec } | null = null
   let dodgeReady = 0
   let askedForLoot = 0
   /** When each item (by id) or starting weapon (by name) can be used again. */
@@ -120,7 +120,7 @@ export function createLocalPlayer(session: Session) {
         const lane = { shape: 'lane', from: d.from, to: ahead(d.from, d.angle, CFG.lanceDash.distance), w: 2.4 } as const
         const mobs = Object.values(g.mobs).filter((m) => g.time >= m.emergesAt && inZone(m.pos, lane)).map((m) => m.id)
         d.hit = true
-        if (part || mobs.length) session.send({ t: 'hit', weapon: 'lance', part, ...(mobs.length && { mobs }), item: d.lance! })
+        if (part || mobs.length) session.send({ t: 'hit', weapon: d.weapon!, part, ...(mobs.length && { mobs }), item: d.lance! })
       }
       const announce = (weapon: Weapon, key: string) => {
         ready[key] = now + cooldownOf(self, weapon)
@@ -156,10 +156,10 @@ export function createLocalPlayer(session: Session) {
         if (kind === 'charm') {
           if (pressed(k)) session.send({ t: 'charm' })
         } else if (kind !== 'shield' && pressed(k) && me.cooldown(id, now) === 0) {
-          if (kind === 'whip') swing('whip', id)
+          if (kind !== 'lance' && kind !== 'beak') swing(kind, id)
           else if (!dash) {
-            announce('lance', id)
-            dash = { angle: me.aim, speed: CFG.lanceDash.distance / CFG.lanceDash.time, until: now + CFG.lanceDash.time, lance: id, hit: false, from: me.pos }
+            announce(kind, id)
+            dash = { angle: me.aim, speed: CFG.lanceDash.distance / CFG.lanceDash.time, until: now + CFG.lanceDash.time, lance: id, weapon: kind, hit: false, from: me.pos }
           }
         }
       })
@@ -176,7 +176,8 @@ export function createLocalPlayer(session: Session) {
         }
         dodgeReady = now + dodgeCooldown(self)
       }
-      me.dodging = !!dash && !dash.lance
+      // The gale beak carries you through attacks.
+      me.dodging = !!dash && dash.weapon !== 'lance'
 
       if (stun && now < stun.slideUntil) me.pos = ahead(me.pos, stun.angle, (CFG.stun.push / CFG.stun.pushTime) * dt)
       else if (dash) {
@@ -206,7 +207,7 @@ export function createLocalPlayer(session: Session) {
         if (inside && !me.dodging) {
           if (!sheltered()) session.send({ t: 'hurt', attack: id })
           else if (raised && g.items[raised]?.cursed) session.send({ t: 'blocked', attack: id, item: raised })
-        } else if (!stun && hit.attack.kind !== 'bite' && now - hit.inside <= CFG.risk.window) session.send({ t: 'closecall', attack: id })
+        } else if (!stun && hit.attack.kind !== 'bite' && hit.attack.kind !== 'hail' && now - hit.inside <= CFG.risk.window) session.send({ t: 'closecall', attack: id })
         return false
       })
 

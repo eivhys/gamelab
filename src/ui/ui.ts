@@ -40,6 +40,12 @@ const ITEMS: Record<ItemKind, { name: string; text: string }> = {
   whip: { name: 'Tail whip', text: 'Slash. A wide sweep that clears a whole crowd and makes the boss come after you. Good against tails.' },
   shield: { name: 'Shell shield', text: 'Blunt. Hold to block for everyone behind you, release to bash everything in front of you. Good against horns and shells.' },
   lance: { name: 'Horn lance', text: 'Pierce. A long dash that stabs everything in the way.' },
+  fan: { name: 'Feather fan', text: 'Slash. Throws razor feathers that hit everything in a line, from almost anywhere. Good against tails.' },
+  cage: { name: 'Soul cage', text: 'Blunt. Lets the souls out: they hit everything around you and heal every hunter nearby for 20.' },
+  beak: { name: 'Gale beak', text: 'Pierce. A stabbing dash that nothing can hurt you during.' },
+  chain: { name: 'Grave chain', text: 'Slash. A long lash that tears wounds open three times as fast.' },
+  grave: { name: 'Gravestone', text: 'Blunt. One huge, slow blow that does double damage to any part.' },
+  bell: { name: 'Funeral bell', text: 'Pierce. Rings out in all directions. Takes 1.5 seconds off the cooldown of all other loot nearby, including your teammates\'.' },
   charm: { name: 'Healing charm', text: 'Restores 60 health. Works once.' },
   heart: { name: "Crustjaw's heart", text: 'Beats for you once. When you would turn to stone, you get back up with 50 health instead.' },
 }
@@ -73,8 +79,8 @@ const PART_NAMES: Record<MonsterKind, Record<Part, string>> = {
   tollkeeper: { tail: 'Chain', shell: 'Graves', horn: 'Bell' },
 }
 const TIPS: Partial<Record<MonsterKind, string>> = {
-  mourngale: 'It dives at whoever stands alone. When it shrieks, run in close.',
-  tollkeeper: 'Its tolls spread outward. Step back into the ring that just rang. Keep moving when hands reach up.',
+  mourngale: 'Run in close when it shrieks. Keep running when quills rain down.',
+  tollkeeper: 'Step into the ring that just rang. Find the gap in each row of falling graves.',
 }
 
 type Attrs = { class?: string; type?: string; label?: string; onclick?: () => void }
@@ -220,7 +226,8 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
         health.set(b.hp / b.maxHp)
         const swarm = Object.values(g.mobs).filter((m) => g.time >= m.emergesAt).length
         if (swarm && swarmed < 0) swarmed = now
-        text(resist, swarm ? `${swarm} ${monster.swarm?.name ?? 'crustling'}${swarm > 1 ? 's' : ''} shielding it: ${Math.round((1 - unshielded(g)) * 100)}% less damage` : !b.resist ? '' : cursed ? `Resists ${b.resist}` : `Resistance down for ${Math.ceil(b.resistOffUntil - g.time)} s`)
+        const rage = g.time < b.toppledUntil ? 0 : Math.ceil(b.enragedUntil - g.time)
+        text(resist, rage > 0 ? `Enraged for ${rage} s` : swarm ? `${swarm} ${monster.swarm?.name ?? 'crustling'}${swarm > 1 ? 's' : ''} shielding it: ${Math.round((1 - unshielded(g)) * 100)}% less damage` : !b.resist ? '' : cursed ? `Resists ${b.resist}` : `Resistance down for ${Math.ceil(b.resistOffUntil - g.time)} s`)
         for (const p of parts) {
           p.b.set(b.parts[p.key] / b.partMax)
           const spot = b.wounds[p.key]
@@ -271,9 +278,10 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
           ? self.autoRevive ? "You're a statue. The curse lets go of you once." : "You're a statue. A teammate can stand next to you to revive you."
           : self && g.time < self.stun.until && self.stun.kind === 'roar' && Object.keys(g.players).length > 1 ? 'The roar stuns you! A teammate can swing next to you to snap you out of it.'
           : b.attack?.kind === 'roar' ? "It's about to roar! Dodge through it, block it, or get out of the red."
-          : early ? `${TIPS[b.kind] ?? 'It learned from you.'} It resists ${b.resist}. Hit the orange growth on its side to break that.`
+          : early ? TIPS[b.kind] ?? `It learned from you. It resists ${b.resist}. Hit the orange growth on its side to break that.`
           : swarmed >= 0 && now - swarmed < 7 ? `${monster.swarm?.name === 'mourner' ? 'Mourners' : 'Crustlings'}! Each one shields the boss. Clear them with wide attacks, like the tail whip.`
           : g.time < b.toppledUntil ? "It's down! Hit it with everything!"
+          : rage > 0 ? 'Breaking that part made it furious! Dodge until it calms down, or burst a wound with loot to calm it.'
           : wounded && now - wounded.at < 7 ? `${names[wounded.part]} wounded! Hits there do 60% more damage. Use loot on it${touch ? '' : ' (Q or E)'} to knock the boss over.` : '')
         // One message at a time.
         if (notice.textContent) help.hidden = true

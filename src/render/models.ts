@@ -312,6 +312,26 @@ export function lootModel({ kind, cursed }: Pick<Item, 'kind' | 'cursed'>, m: (c
       return group(kind, ball([0, 0, 0], [0.4, 0.46, 0.14], m(0x6d5a86), 8), ...([[0, 0, 0], [0.2, 0.2, -0.02], [-0.2, 0.2, -0.02], [0, -0.26, -0.02]] as P[]).map((p) => limb([p[0], p[1], 0.08], [p[0] * 1.2, p[1] * 1.2, 0.32], 0.07, 0.01, m(BONE), 4)))
     case 'lance':
       return group(kind, limb([0, -0.55, 0], [0, 0.2, 0], 0.04, 0.05, m(0x6a4a3a), 5), limb([0, 0.2, 0], [0, 1.1, 0], 0.13, 0.01, m(BONE), 6))
+    case 'fan':
+      return group(kind, ...[-2, -1, 0, 1, 2].flatMap((i) => [limb([0, 0, 0], [i * 0.2, 0.75 - Math.abs(i) * 0.09, 0], 0.03, 0.02, m(BONE), 4), limb([i * 0.07, 0.25, 0], [i * 0.24, 0.95 - Math.abs(i) * 0.1, 0], 0.11, 0.01, m(i % 2 ? 0x2a2c48 : 0x7a84c0), 3)]), ball([0, 0, 0], 0.07, m(0x9fffe8, 0x58ffd0), 5))
+    case 'cage':
+      return group(kind, ball([0, 0, 0], [0.15, 0.19, 0.15], m(0x9fffe8, 0x58ffd0), 6), ...[0, 1, 2, 3, 4, 5].flatMap((i) => {
+        const [x, z] = [Math.sin((i * Math.PI) / 3) * 0.26, Math.cos((i * Math.PI) / 3) * 0.26]
+        return [limb([0, 0.34, 0], [x, 0.05, z], 0.03, 0.035, m(BONE), 4), limb([x, 0.05, z], [x * 0.3, -0.3, z * 0.3], 0.035, 0.02, m(BONE), 4)]
+      }))
+    case 'beak':
+      return group(kind, limb([0, -0.55, 0], [0, 0.2, 0], 0.045, 0.05, m(0x39405e), 5), limb([0, 0.15, 0], [0.03, 0.65, 0], 0.17, 0.1, m(BONE), 5), limb([0.03, 0.65, 0], [0.24, 1.15, 0], 0.1, 0.01, m(BONE), 5), ball([0, 0.25, 0.14], 0.05, m(0xe0ff70, 0xc0ff30), 4))
+    case 'chain':
+      return group(kind, ...[0, 1, 2, 3, 4].map((i) => {
+        const link = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.04, 4, 6), m(0x8a90a8))
+        link.position.set(Math.sin(i * 1.3) * 0.12, i * 0.17, 0)
+        link.rotation.y = i % 2 ? Math.PI / 2 : 0
+        return link
+      }), limb([0, -0.05, 0], [0, -0.35, 0], 0.07, 0.19, m(0xb08a4c), 6))
+    case 'grave':
+      return group(kind, box([0, 0.15, 0], [0.55, 0.75, 0.14], m(0x8088a0)), ball([0, 0.52, 0], [0.275, 0.24, 0.07], m(0x8088a0), 8), box([0, -0.2, 0.01], [0.6, 0.14, 0.18], m(0x5c7a66)), box([0, 0.3, 0.08], [0.07, 0.34, 0.03], m(DARK)), box([0, 0.35, 0.08], [0.24, 0.07, 0.03], m(DARK)))
+    case 'bell':
+      return group(kind, limb([0, -0.2, 0], [0, 0.18, 0], 0.27, 0.13, m(0x6f9478), 8), limb([0, -0.25, 0], [0, -0.18, 0], 0.3, 0.29, m(0xb08a4c), 8), ball([0, 0.2, 0], [0.14, 0.09, 0.14], m(0x6f9478), 7), ball([0, -0.29, 0], 0.08, m(0xffd070, 0xffa830), 5))
     case 'heart':
       return group(kind, ...[-1, 1].map((s) => ball([s * 0.09, 0.05, 0], [0.14, 0.15, 0.12], m(0xc03890, 0xa01870), 6)), limb([0, 0.04, 0], [0, -0.24, 0], 0.17, 0.01, m(0xc03890, 0xa01870), 6), limb([0.05, 0.15, 0], [0.1, 0.32, 0], 0.05, 0.04, m(0x6d5a86), 5))
     case 'charm':
@@ -331,6 +351,15 @@ export function hunterModel(look: Look, colorIndex: number, items: Pick<Item, 'k
     if (kind === 'lance') {
       g.position.set(-0.1, 0.65, -0.3)
       g.rotation.z = 0.6
+    }
+    if (kind === 'fan' || kind === 'grave' || kind === 'chain') g.position.set(kind === 'fan' ? 0 : -0.1, 0.5, -0.34)
+    if (kind === 'beak') {
+      g.position.set(0.1, 0.65, -0.32)
+      g.rotation.z = -0.6
+    }
+    if (kind === 'cage' || kind === 'bell') {
+      g.position.set(-0.42, 0.42, 0.1)
+      g.scale.setScalar(0.75)
     }
     if (kind === 'charm' || kind === 'heart') g.position.set(-0.25, 0.32, 0.22)
     return g

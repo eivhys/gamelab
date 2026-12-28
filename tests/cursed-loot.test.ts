@@ -80,7 +80,7 @@ test('each fight teaches the boss anew', () => {
   expect(g.dealt).toEqual({ slash: 0, blunt: 0, pierce: 0 })
 })
 
-test.each([['crustjaw', undefined], ['cursed', true], ['mourngale', true], ['tollkeeper', true]] as const)('parts broken off %s drop loot with cursed: %s', (kind, cursed) => {
+test.each([['crustjaw', undefined], ['cursed', true]] as const)('parts broken off %s drop loot with cursed: %s', (kind, cursed) => {
   const g = facing(kind)
   g.boss.parts.horn = 1
   hitBoss(g, 'a', 'longsword', 'horn')
@@ -344,8 +344,8 @@ function rollFor(kind: MonsterKind, move: string) {
 test('every monster has its own moves, and their odds add up', () => {
   for (const kind of RUN) expect(MONSTERS[kind].moves.reduce((sum, [, odds]) => sum + odds, 0)).toBeCloseTo(1)
   const moves = (kind: MonsterKind) => MONSTERS[kind].moves.map(([k]) => k)
-  expect(moves('mourngale')).toEqual(['dive', 'volley', 'shriek'])
-  expect(moves('tollkeeper')).toEqual(['grasp', 'toll', 'slam'])
+  expect(moves('mourngale')).toEqual(['dive', 'volley', 'shriek', 'hail'])
+  expect(moves('tollkeeper')).toEqual(['grasp', 'toll', 'slam', 'hail'])
 })
 
 test('the toll sends rings outward, each starting where the last one ended', () => {

@@ -220,3 +220,11 @@ export function mournerModel(fx: Pick<RetroOptions, 'glitch' | 'flash'>): THREE.
     ...both((s) => [group(`claw${s}`, limb([s * 0.22, 0.6, 0.1], [s * 0.3, 0.5, 0.45], 0.09, 0.06, hood, 4), ...[-0.06, 0, 0.06].map((t) => limb([s * 0.3 + t, 0.5, 0.45], [s * 0.3 + t * 1.6, 0.42, 0.68], 0.03, 0.005, pale, 3)))]),
     limb([0.3, 0.5, 0.52], [0.3, 0.78, 0.52], 0.06, 0.055, pale, 5), ball([0.3, 0.88, 0.52], [0.055, 0.1, 0.055], flame, 5))
 }
+
+/** What Mourngale and the Tollkeeper rain on the arena. */
+export function fallingModel(look: 'quill' | 'grave'): THREE.Group {
+  const bone = retro(BONE, {})
+  if (look === 'quill') return group('quill', limb([0, 0, 0], [0, 1.7, 0], 0.02, 0.13, bone, 4), ...both((s) => [limb([0, 0.7, 0], [s * 0.35, 2.3, 0], 0.16, 0.02, retro(0x59608c, {}), 3)]))
+  const stone = retro(0x8088a0, {})
+  return group('grave', box([0, 0.75, 0], [1.2, 1.5, 0.35], stone), ball([0, 1.5, 0], [0.6, 0.45, 0.17], stone, 8), box([0, 0.95, 0.19], [0.14, 0.7, 0.05], retro(0x120e1c, {})), box([0, 1.1, 0.19], [0.5, 0.14, 0.05], retro(0x120e1c, {})))
+}
