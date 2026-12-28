@@ -17,7 +17,7 @@ const HANDS = 0xb8b0c8
 const BRONZE = 0xffd890
 const STRIKES: Record<AttackKind, [Sound, number]> = {
   slam: ['slam', 0.35], glitch: ['slam', 0.35], charge: ['slam', 0.4], sweep: ['whoosh', 0.12], dive: ['slam', 0.45],
-  volley: ['whoosh', 0.15], shriek: ['shriek', 0.35], grasp: ['slam', 0.25], toll: ['toll', 0.3], bite: ['snap', 0],
+  volley: ['whoosh', 0.15], shriek: ['shriek', 0.35], grasp: ['slam', 0.25], toll: ['toll', 0.3], bite: ['snap', 0], roar: ['roar', 0],
 }
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const clamp = (t: number) => Math.min(1, Math.max(0, t))
@@ -124,6 +124,11 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
     const { attack, repeat } = act!
     const { kind } = attack
     landed = { at: now, kind }
+    if (kind === 'roar') {
+      roar(now)
+      if (attack.zone.shape === 'circle') for (const i of [0, 1, 2]) effects.ring(attack.zone.at, PALE, 1, attack.zone.r, 0.55, 0.3 + i * 0.6, i * 0.1)
+      return
+    }
     const [noise, power] = STRIKES[kind]
     sound(noise)
     shake(power)
@@ -157,7 +162,8 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       to.rear = -0.35 * smooth(t)
       to.headX = 0.3 * t
       to.yaw = reducedMotion ? 0 : Math.sin(now * 30) * 0.05 * t
-    } else if (kind === 'shriek') {
+    } else if (kind === 'shriek' || kind === 'roar') {
+      // Rears back and breathes in.
       to.headX = -0.75 * smooth(t)
       to.rear = -0.2 * smooth(t)
       to.jaw = 0.25 * t

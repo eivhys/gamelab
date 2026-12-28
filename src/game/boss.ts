@@ -1,4 +1,4 @@
-import { CFG, MONSTERS } from './config'
+import { CFG, MONSTERS, STUNS } from './config'
 import { ahead, angleTo, dist, inZone, turn } from './geometry'
 import type { Attack, AttackKind, Game, GameEvent, Player, Rng, Zone } from './types'
 
@@ -47,6 +47,8 @@ function aimAt(g: Game, kind: Move, target: Player, raging: boolean, left: numbe
       const lanes = raging ? a.volley.rageLanes : a.volley.lanes
       return { shape: 'many', zones: Array.from({ length: lanes }, (_, i) => ({ shape: 'lane', from: at, to: ahead(at, b.angle + (i - (lanes - 1) / 2) * a.volley.gap, a.volley.length), w: a.volley.w })) }
     }
+    case 'roar':
+      return { shape: 'circle', at, r: a.roar.r }
     case 'shriek':
       return { shape: 'ring', at, inner: a.shriek.inner, r: a.shriek.r }
     case 'grasp':
@@ -99,14 +101,17 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
       b.target = next.id
       return [begin(g, done.kind, aimAt(g, done.kind, next, !!rage, b.chain), CFG.attacks[done.kind].repeat, true)]
     }
-    b.nextAttackAt = g.time + (rage ?? monster).gap
+    // Stunned hunters get to move again before the next attack starts.
+    b.nextAttackAt = g.time + Math.max((rage ?? monster).gap, STUNS[done.kind] === 'roar' ? CFG.stun.roar + 0.2 : 0)
   }
 
   const target = chooseTarget(g)
   if (!target) return []
   b.target = target.id
   if (g.time >= b.nextAttackAt) {
-    const kind = chooseMove(g, rng)
+    const passed = monster.roars.filter((at) => b.hp <= b.maxHp * at).length
+    const kind = passed > b.roars ? 'roar' : chooseMove(g, rng)
+    b.roars = passed
     b.chain = (monster.chain?.[kind]?.[rage ? 1 : 0] ?? 1) - 1
     return [begin(g, kind, aimAt(g, kind, target, !!rage, b.chain), CFG.attacks[kind].windup * (rage?.windup ?? 1))]
   }

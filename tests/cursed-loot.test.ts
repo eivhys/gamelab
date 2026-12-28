@@ -402,7 +402,7 @@ test('a taunt beats the urge to dive at loners', () => {
 
 test('feathers fan out toward the target, with more of them below half health', () => {
   const lanes = (part: number) => {
-    const [a] = attacks('mourngale', rollFor('mourngale', 'volley'), (g) => void (g.boss.hp = g.boss.maxHp * part))
+    const [a] = attacks('mourngale', rollFor('mourngale', 'volley'), (g) => void Object.assign(g.boss, { hp: g.boss.maxHp * part, roars: 1 }))
     if (a.zone.shape !== 'many') throw new Error('expected many zones')
     expect(inZone({ x: 0, z: 6 }, a.zone)).toBe(true)
     return a.zone.zones.length

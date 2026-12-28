@@ -27,6 +27,7 @@ export function createLocalPlayer(session: Session) {
   /** The shield item that's raised, if any. */
   let raised: string | undefined
   let held: Input | undefined
+  let stun: { until: number; slideUntil: number; angle: number } | null = null
 
   const me = {
     pos: { x: 0, z: 0 } as Vec,
@@ -59,6 +60,18 @@ export function createLocalPlayer(session: Session) {
       pending = pending.filter((p) => p.attack.kind === 'bite')
     },
 
+    onStun(kind: 'roar' | 'down', from: Vec, now: number) {
+      stun = { until: now + CFG.stun[kind], slideUntil: kind === 'down' ? now + CFG.stun.pushTime : 0, angle: angleTo(from, me.pos) }
+      dash = null
+      raised = undefined
+      me.blocking = me.dodging = false
+    },
+
+    /** A teammate snapped you out of it. */
+    onRescue() {
+      stun = null
+    },
+
     onKill(mob: string) {
       pending = pending.filter((p) => p.attack.mob !== mob)
     },
@@ -75,7 +88,11 @@ export function createLocalPlayer(session: Session) {
         ready = {}
         raised = undefined
         me.blocking = false
+        stun = null
       }
+      if (stun && (now >= stun.until || self.statue)) stun = null
+      // Keys held through a stun count again when it ends.
+      if (stun) input = { ...input, x: 0, z: 0, attack: false, dodge: false, q: false, e: false }
       const before = held
       held = input
       if (!fighting(g)) return
@@ -120,7 +137,7 @@ export function createLocalPlayer(session: Session) {
         if (dash.lance && !dash.hit) lance(dash, true)
         dash = null
       }
-      if (!dash) me.aim = angleTo(me.pos, input.aim ?? autoAim(boss, me.pos, Object.values(g.mobs).filter((m) => g.time >= m.emergesAt)))
+      if (!dash && !stun) me.aim = angleTo(me.pos, input.aim ?? autoAim(boss, me.pos, Object.values(g.mobs).filter((m) => g.time >= m.emergesAt)))
 
       const starter = STARTERS[self.look.weapon]
       const heldShields = (['q', 'e'] as const).flatMap((k, slot) => (input[k] && g.items[self.items[slot]]?.kind === 'shield' ? [self.items[slot]] : []))
@@ -161,7 +178,8 @@ export function createLocalPlayer(session: Session) {
       }
       me.dodging = !!dash && !dash.lance
 
-      if (dash) {
+      if (stun && now < stun.slideUntil) me.pos = ahead(me.pos, stun.angle, (CFG.stun.push / CFG.stun.pushTime) * dt)
+      else if (dash) {
         me.pos = ahead(me.pos, dash.angle, dash.speed * dt)
         if (dash.lance && !dash.hit) lance(dash, false)
       } else {
@@ -188,7 +206,7 @@ export function createLocalPlayer(session: Session) {
         if (inside && !me.dodging) {
           if (!sheltered()) session.send({ t: 'hurt', attack: id })
           else if (raised && g.items[raised]?.cursed) session.send({ t: 'blocked', attack: id, item: raised })
-        } else if (hit.attack.kind !== 'bite' && now - hit.inside <= CFG.risk.window) session.send({ t: 'closecall', attack: id })
+        } else if (!stun && hit.attack.kind !== 'bite' && now - hit.inside <= CFG.risk.window) session.send({ t: 'closecall', attack: id })
         return false
       })
 

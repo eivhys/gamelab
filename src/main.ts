@@ -112,6 +112,16 @@ async function play() {
         audio.play('revive')
         ui.pop('Saved by the heart!', scene.screenPos(e.id), 'burst')
       }
+      if (e.e === 'stun') {
+        audio.play(e.kind === 'down' ? 'heavy' : 'stun')
+        ui.pop(e.kind === 'down' ? 'Knocked down' : 'Stunned', scene.screenPos(e.id), 'resisted')
+        if (e.id === session.myId) me.onStun(e.kind, e.from, now)
+      }
+      if (e.e === 'rescue') {
+        audio.play('risk')
+        ui.pop('Rescued!', scene.screenPos(e.id), 'heal')
+        if (e.id === session.myId) me.onRescue()
+      }
       if (e.e === 'topple') me.onTopple()
       if (e.e === 'wound') {
         audio.play(e.state === 'burst' ? 'burst' : 'tear')

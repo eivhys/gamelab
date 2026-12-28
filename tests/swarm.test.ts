@@ -187,6 +187,7 @@ test('the cursed boss chains 2 charges, or 3 below half health, each aimed again
   expect(calm.map((a) => a.kind)).toEqual(['charge', 'charge'])
   const g = cursed()
   g.boss.hp = g.boss.maxHp * 0.4
+  g.boss.roars = 1 // Already roared.
   const angry = chain(g)
   expect(angry.map((a) => a.kind)).toEqual(['charge', 'charge', 'charge'])
   for (const next of angry.slice(1)) expect(next.windup).toBeLessThan(angry[0].windup)

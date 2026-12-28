@@ -155,6 +155,14 @@ Boss health scales with player count. Each part has its own health, and breaking
 - **The Tollkeeper** (chain, graves, bell): hands under every hunter 3 or 4 times in a row, three rings that spread outward, slams, and mourners with 100 health.
 - Each monster resists the loot damage type used most in the fight before it.
 
+### Stuns
+
+- **Roar:** at two health points per monster (`roars` in `MONSTERS`), it does no damage but makes everyone in 7 units cower for 1 second. The shriek does this too, on top of its damage. The monster waits for the stun to end before it starts another attack.
+- **Knockdown:** sweeps, charges, and dives throw a hunter 3 units back for 1 second. Nothing hurts them until 1 second after they get up. A sweep without a tail only does damage.
+- After any stun, a hunter can't be stunned again for 5 seconds.
+- Any swing close to a cowering teammate, in any direction, ends their stun. The direction doesn't matter, because touch players can't aim at teammates.
+- The host decides who is stunned. Each player's own computer stops their hunter from moving.
+
 ### Adaptation
 
 - The rematch resists whichever loot damage type did the most damage in fight one. Starting weapons don't count and are never resisted. If nobody dealt loot damage, the boss resists the type of the first part broken, or blunt if none broke. Resisted hits do a quarter of the damage.

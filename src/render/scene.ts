@@ -160,6 +160,17 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     h.walk = moved > 0.005 && !p.statue ? h.walk + dt * 13 : 0
     m.position.y = p.statue ? 0 : lobby ? Math.abs(Math.sin(now * 2 + p.color)) * 0.04 : Math.abs(Math.sin(h.walk)) * 0.12
     m.rotation.x = me?.dodging ? 0.7 : 0
+    // Thrown on their back, or cowering with their head down.
+    const left = g.phase === 'fight' && !p.statue ? p.stun.until - g.time : 0
+    if (left > 0 && p.stun.kind === 'down') {
+      const s = CFG.stun.down - left
+      m.rotation.x = -1.45 * Math.min(1, s / 0.15, left / 0.2)
+      m.position.y = 0.25 + Math.sin(Math.min(1, s / CFG.stun.pushTime) * Math.PI) * 0.7
+    } else if (left > 0) {
+      m.rotation.x = 0.55
+      if (!reducedMotion) m.position.x += Math.sin(now * 55) * 0.05
+    }
+    m.scale.y = left > 0 && p.stun.kind === 'roar' ? 0.8 : 1
 
     const swing = (now - Math.max(h.swungAt, me?.swungAt ?? -9)) / { longsword: 0.22, hammer: 0.34, flail: 0.26, lantern: 0.22 }[STARTERS[p.look.weapon]]
     const weapon = m.getObjectByName('weapon')
@@ -435,6 +446,14 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
         const z = zoneModel(e.attack.zone)
         scene.add(z.group)
         warnings.push({ attack: e.attack, start: now, ...z })
+      } else if (e.e === 'stun' || e.e === 'rescue') {
+        const s = spot(e.id)
+        if (!s) return
+        if (e.e === 'rescue') effects.ring(s.at, 0x8dffb0, 0.3, 1.8, 0.35, 0.8)
+        else if (e.kind === 'down') {
+          effects.dust(s.at, 10, 1)
+          effects.sparks(new THREE.Vector3(s.at.x, 0.9, s.at.z), 0xffffff, 12, 7, 0.18)
+        } else for (const i of [0, 1, 2]) effects.ring(s.at, 0xffe890, 0.9, 0.3, 0.3, 1.5, i * 0.3)
       } else if (e.e === 'topple') {
         dropWarnings((w) => w.attack.kind !== 'bite')
       } else if (e.e === 'mobhit') {

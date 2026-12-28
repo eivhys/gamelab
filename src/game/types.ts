@@ -31,6 +31,8 @@ export type Player = {
   threat: number
   /** Deals extra damage until this game time. */
   buffUntil: number
+  /** A roar makes a hunter cower, and heavy blows knock them down. */
+  stun: { kind: 'roar' | 'down'; until: number }
   autoRevive: boolean
   /** Game time at which each item (by id) or starting weapon (by name) can hit again. */
   cooldowns: Record<string, number>
@@ -53,7 +55,7 @@ export type Zone =
   | { shape: 'many'; zones: Zone[] }
   | { shape: 'arc'; at: Vec; angle: number; half: number; r: number }
 
-export type AttackKind = 'slam' | 'charge' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'bite'
+export type AttackKind = 'slam' | 'charge' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'roar' | 'bite'
 export type Attack = {
   id: number
   kind: AttackKind
@@ -85,6 +87,8 @@ export type Boss = {
   toppleReadyAt: number
   /** Follow-up attacks still to come in the current chain. */
   chain: number
+  /** Roar points passed so far. */
+  roars: number
   /** Swarms called so far. */
   waves: number
   weakHp: number
@@ -136,5 +140,8 @@ export type GameEvent =
   /** A perk took `cut` seconds off one item's cooldown. */
   | { e: 'recharge'; id: string; item: string; cut: number }
   | { e: 'block'; id: string; charge: number }
+  /** `from` is where the blow came from. */
+  | { e: 'stun'; id: string; kind: 'roar' | 'down'; from: Vec }
+  | { e: 'rescue'; id: string; by: string }
   | { e: 'fall' | 'revive' | 'heart'; id: string }
   | { e: 'phase'; phase: Phase }

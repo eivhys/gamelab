@@ -29,6 +29,8 @@ A run goes like this:
 
 From the cursed Crustjaw on, parts drop cursed loot, which hits harder and has a perk. Between fights, everyone picks one of three upgrades for the rest of the run.
 
+Every monster roars twice per fight, which stuns everyone in the red circle for a second. Dodge through it, block it, or swing next to a stunned teammate to snap them out of it. Tail sweeps, charges, and dives knock you down.
+
 Pick a starting weapon in the lobby:
 
 | Weapon | Good for |

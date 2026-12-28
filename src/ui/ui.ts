@@ -269,6 +269,8 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
         if (early) help.hidden = true
         text(notice, self?.statue
           ? self.autoRevive ? "You're a statue. The curse lets go of you once." : "You're a statue. A teammate can stand next to you to revive you."
+          : self && g.time < self.stun.until && self.stun.kind === 'roar' && Object.keys(g.players).length > 1 ? 'The roar stuns you! A teammate can swing next to you to snap you out of it.'
+          : b.attack?.kind === 'roar' ? "It's about to roar! Dodge through it, block it, or get out of the red."
           : early ? `${TIPS[b.kind] ?? 'It learned from you.'} It resists ${b.resist}. Hit the orange growth on its side to break that.`
           : swarmed >= 0 && now - swarmed < 7 ? `${monster.swarm?.name === 'mourner' ? 'Mourners' : 'Crustlings'}! Each one shields the boss. Clear them with wide attacks, like the tail whip.`
           : g.time < b.toppledUntil ? "It's down! Hit it with everything!"

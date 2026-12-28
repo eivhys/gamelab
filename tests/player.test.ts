@@ -342,3 +342,54 @@ test('quicken shortens one item only', () => {
   p.quicken(a, 2)
   expect(p.cooldown(b, now()) - p.cooldown(a, now())).toBeCloseTo(2, 1)
 })
+
+test('a roar holds you in place, and your keys work again afterward', () => {
+  const { p, run, now } = player()
+  p.onStun('roar', { x: 0, z: 0 }, now())
+  run(0.9, { x: 1, attack: true, dodge: true })
+  expect(p.pos).toEqual({ x: 0, z: 8 })
+  expect(swings).toEqual([])
+  run(0.3, { x: 1 })
+  expect(p.pos.x).toBeGreaterThan(0.5)
+})
+
+test('a knockdown throws you away from the blow', () => {
+  const { p, run, now } = player()
+  p.pos = { x: 0, z: 5 }
+  p.onStun('down', { x: 0, z: 0 }, now())
+  run(0.9, { z: -1 })
+  expect(p.pos.x).toBeCloseTo(0)
+  expect(p.pos.z).toBeCloseTo(8, 0)
+})
+
+test('a stun interrupts a raised shield without a bash', () => {
+  give(g, 'a', 'shield')
+  const { p, run, now } = player()
+  run(0.2, { q: true })
+  expect(p.blocking).toBe(true)
+  p.onStun('roar', { x: 0, z: 0 }, now())
+  run(0.5, { q: true })
+  expect(p.blocking).toBe(false)
+  expect(swings).toEqual([])
+})
+
+test('a rescue ends the stun early', () => {
+  const { p, run, now } = player()
+  p.onStun('roar', { x: 0, z: 0 }, now())
+  run(0.2, { x: 1 })
+  p.onRescue()
+  run(0.2, { x: 1 })
+  expect(p.pos.x).toBeGreaterThan(0.5)
+})
+
+test('being thrown out of a zone is not a close call, but bites still land', () => {
+  const { p, run, now } = player()
+  p.onAttack(slamAt(0, 8), now())
+  run(1.1)
+  p.onStun('down', { x: 0, z: 5.5 }, now())
+  run(0.5)
+  expect(types()).not.toContain('closecall')
+  p.onAttack({ ...slamAt(0, 11), id: 2, kind: 'bite', windup: 0.1 }, now())
+  run(0.2)
+  expect(sent).toContainEqual({ t: 'hurt', attack: 2 })
+})

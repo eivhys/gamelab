@@ -72,8 +72,21 @@ export const CFG = {
     grasp: { r: 1.7, windup: 1.1, damage: 25, repeat: 0.8 },
     /** Rings that spread outward, one after another. */
     toll: { rings: [[0, 3.6], [3.6, 6.4], [6.4, 9.4]], windup: 1.3, damage: 30, repeat: 0.8 },
+    /** Does no damage, but stuns. */
+    roar: { r: 7, windup: 1.1, damage: 0 },
     bite: { r: 0.95, windup: 0.7, damage: 8 },
   } satisfies Record<AttackKind, { windup: number; damage: number; [k: string]: number | number[][] }>,
+  stun: {
+    roar: 1,
+    down: 1,
+    /** Seconds after getting up in which nothing hurts you. */
+    safe: 1,
+    /** Seconds after a stun before the next one. */
+    immune: 5,
+    /** How far a knockdown throws you, and how quickly. */
+    push: 3,
+    pushTime: 0.3,
+  },
   /** Small monsters that some bosses call. Each one shields its boss. */
   swarm: {
     // Indexed by player count - 1.
@@ -103,6 +116,9 @@ export const CFG = {
   lootTime: 45,
 }
 
+/** Attacks that stun, and how. */
+export const STUNS: Partial<Record<AttackKind, 'roar' | 'down'>> = { roar: 'roar', shriek: 'roar', sweep: 'down', charge: 'down', dive: 'down' }
+
 /** Starting weapons, in the order the lobby lists them. */
 export const STARTERS: Starter[] = ['longsword', 'hammer', 'flail', 'lantern']
 /** Damage types of loot, which the boss can learn to resist. */
@@ -122,7 +138,9 @@ export type Monster = {
   /** Seconds of rest between attacks. */
   gap: number
   /** Attacks and their odds. All of them also sweep their tail at anyone behind. */
-  moves: [Exclude<AttackKind, 'bite' | 'sweep'>, number][]
+  moves: [Exclude<AttackKind, 'bite' | 'sweep' | 'roar'>, number][]
+  /** Roars at these parts of its health. */
+  roars: number[]
   /** Below this part of its health, it rests less and winds up faster. */
   rage?: { at: number; gap: number; windup: number }
   /** How many of an attack come in a row, normally and in a rage. */
@@ -132,10 +150,11 @@ export type Monster = {
 }
 
 export const MONSTERS: Record<MonsterKind, Monster> = {
-  crustjaw: { name: 'Old Crustjaw', hp: 1, damage: 1, walk: 2, turn: 1.1, gap: 1.6, moves: [['slam', 0.6], ['charge', 0.4]] },
+  crustjaw: { name: 'Old Crustjaw', hp: 1, damage: 1, walk: 2, turn: 1.1, gap: 1.6, moves: [['slam', 0.6], ['charge', 0.4]], roars: [0.66, 0.33] },
   cursed: {
     name: 'Cursed Crustjaw', hp: 1.5, damage: 1, walk: 3, turn: 1.5, gap: 0.8,
     moves: [['slam', 0.35], ['charge', 0.3], ['glitch', 0.35]],
+    roars: [0.6, 0.3],
     rage: { at: 0.5, gap: 0.45, windup: 0.85 },
     chain: { charge: [2, 3] },
     swarm: { name: 'crustling', at: [0.75, 0.5, 0.25], hp: CFG.swarm.hp },
@@ -143,12 +162,14 @@ export const MONSTERS: Record<MonsterKind, Monster> = {
   mourngale: {
     name: 'Mourngale', hp: 2.8, damage: 1.2, walk: 3.8, turn: 1.8, gap: 0.8,
     moves: [['dive', 0.4], ['volley', 0.3], ['shriek', 0.3]],
+    roars: [0.65, 0.3],
     rage: { at: 0.5, gap: 0.45, windup: 0.85 },
     chain: { dive: [2, 3] },
   },
   tollkeeper: {
     name: 'The Tollkeeper', hp: 3.8, damage: 1.3, walk: 1.7, turn: 1, gap: 0.9,
     moves: [['grasp', 0.35], ['toll', 0.4], ['slam', 0.25]],
+    roars: [0.65, 0.4],
     rage: { at: 0.5, gap: 0.5, windup: 0.85 },
     chain: { grasp: [3, 4], toll: [3, 3] },
     swarm: { name: 'mourner', at: [0.8, 0.55, 0.3], hp: 100 },

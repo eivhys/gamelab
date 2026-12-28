@@ -1,9 +1,9 @@
 import { stepBoss } from './boss'
-import { CFG, DROP, MONSTERS, RUN, STARTERS, TYPE_OF, WEAK_TO } from './config'
+import { CFG, DROP, MONSTERS, RUN, STARTERS, STUNS, TYPE_OF, WEAK_TO } from './config'
 import { ahead, angleTo, clampToArena, dist, inZone, mobReach, tailInReach } from './geometry'
 import { spawnSwarm, stepMobs } from './mobs'
 import { addItem, openSplit, settleLoot, slotFor } from './loot'
-import type { Boss, DamageType, Game, GameEvent, HitPart, Item, ItemKind, Look, Player, Rng, Vec, Weapon } from './types'
+import type { Attack, Boss, DamageType, Game, GameEvent, HitPart, Item, ItemKind, Look, Player, Rng, Vec, Weapon } from './types'
 import { cooldownOf, damageBoost, dodgeReward, healBoost, maxHp, partBoost, reviveSpeed } from './upgrades'
 
 const TYPES: DamageType[] = ['blunt', 'slash', 'pierce']
@@ -32,6 +32,7 @@ function newBoss(players: number, stage: number, resist: DamageType | null): Bos
     toppledUntil: 0,
     toppleReadyAt: 0,
     chain: 0,
+    roars: 0,
     waves: 0,
     weakHp: stage ? CFG.weakHp : 0,
     weakBackAt: 0,
@@ -83,6 +84,7 @@ export function addPlayer(g: Game, id: string, look: Look): boolean {
     ready: false,
     threat: 0,
     buffUntil: 0,
+    stun: { kind: 'roar', until: 0 },
     autoRevive: false,
     cooldowns: {},
     hurtBy: [],
@@ -119,6 +121,7 @@ function startFight(g: Game, stage: number, resist: DamageType | null): GameEven
       ready: false,
       threat: 0,
       buffUntil: 0,
+      stun: { kind: 'roar', until: 0 },
       autoRevive: players.length === 1,
       cooldowns: {},
       hurtBy: [],
@@ -142,10 +145,17 @@ const isLoot = (w: Weapon): w is keyof typeof TYPE_OF => Object.hasOwn(TYPE_OF, 
 const canUse = (g: Game, p: Player | undefined, w: Weapon): p is Player =>
   fighting(g) && !!p && !p.statue && (isLoot(w) ? holds(g, p, w) : STARTERS[p.look.weapon] === w)
 
-/** Lets everyone see a swing, whether or not it hits. */
+/** Lets everyone see a swing, whether or not it hits. Swinging next to teammates who cower snaps them out of it. */
 export function swing(g: Game, id: string, weapon: Weapon, item?: string): GameEvent[] {
   const p = g.players[id]
-  return canUse(g, p, weapon) ? [{ e: 'swing', by: id, weapon, ...marked(held(g, p, item)) }] : []
+  if (!canUse(g, p, weapon)) return []
+  const events: GameEvent[] = [{ e: 'swing', by: id, weapon, ...marked(held(g, p, item)) }]
+  for (const o of standing(g)) {
+    if (o === p || o.stun.kind !== 'roar' || g.time >= o.stun.until || dist(p.pos, o.pos) > mobReach(CFG.weapons[weapon].reach) + CFG.lagReach) continue
+    o.stun.until = g.time
+    events.push({ e: 'rescue', id: o.id, by: id })
+  }
+  return events
 }
 
 /** The lantern's light: heals everyone near its holder and strengthens teammates. */
@@ -333,13 +343,24 @@ export function movePlayer(g: Game, id: string, pos: Vec, aim: number, blocking:
   p.blocking = blocking && holds(g, p, 'shield')
 }
 
+/** Stuns a player, unless another stun only just ended. */
+function stun(g: Game, p: Player, attack: Attack): GameEvent[] {
+  const kind = STUNS[attack.kind]
+  // Without a tail, a sweep has little weight behind it.
+  if (!kind || g.time < p.stun.until + (p.stun.until && CFG.stun.immune) || (attack.kind === 'sweep' && g.boss.parts.tail <= 0)) return []
+  p.stun = { kind, until: g.time + CFG.stun[kind] }
+  p.blocking = false
+  return [{ e: 'stun', id: p.id, kind, from: { ...(attack.zone.shape === 'circle' ? attack.zone.at : g.boss.pos) } }]
+}
+
 export function hurt(g: Game, id: string, attackId: number): GameEvent[] {
   const p = g.players[id]
   const attack = [...g.boss.recent, ...g.bites].find((a) => a.id === attackId)
   if (!fighting(g) || !p || p.statue || !attack || p.hurtBy.includes(attackId)) return []
+  if (p.stun.kind === 'down' && g.time < p.stun.until + (p.stun.until && CFG.stun.safe)) return []
   p.hurtBy = [...p.hurtBy, attackId].slice(-20)
   p.hp = Math.max(0, p.hp - attack.damage)
-  if (p.hp > 0) return []
+  if (p.hp > 0) return stun(g, p, attack)
   const heart = p.items.find((i) => g.items[i]?.kind === 'heart')
   if (heart) {
     p.hp = CFG.revive.hp
