@@ -1,5 +1,5 @@
 import { CFG } from './config'
-import type { Boss, HitPart, Vec, Zone } from './types'
+import type { Boss, Game, HitPart, Mob, Vec, Zone } from './types'
 
 export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z)
 export const angleTo = (from: Vec, to: Vec) => Math.atan2(to.x - from.x, to.z - from.z)
@@ -55,8 +55,19 @@ export function struck(boss: Boss, from: Vec, aim: number, reach: number, spread
   return tail < body ? 'tail' : partAt(boss, from, rematch)
 }
 
-/** Where a touch player aims: the body or the tail, whichever is closer. */
-export function autoAim(boss: Boss, from: Vec): Vec {
+/** Reach is measured to the boss's center, so trade its body for a crustling's. */
+export const mobReach = (reach: number) => reach - CFG.bossBody + CFG.swarm.r
+
+/** The crustlings a swing could hit, closest first. */
+export const mobsInReach = (g: Game, from: Vec, aim: number, reach: number, spread: number): string[] =>
+  Object.values(g.mobs)
+    .filter((m) => g.time >= m.emergesAt && dist(from, m.pos) <= mobReach(reach) && Math.abs(turn(angleTo(from, m.pos), aim)) <= spread)
+    .sort((a, b) => dist(from, a.pos) - dist(from, b.pos))
+    .map((m) => m.id)
+
+/** Where a touch player aims: the body, the tail, or a crustling, whichever is closest. */
+export function autoAim(boss: Boss, from: Vec, mobs: Mob[] = []): Vec {
   const tail = tailPoint(boss, from)
-  return boss.parts.tail > 0 && dist(from, tail) - CFG.tail.r < dist(from, boss.pos) - CFG.bossBody ? tail : boss.pos
+  const spots = [{ at: boss.pos, r: CFG.bossBody }, ...(boss.parts.tail > 0 ? [{ at: tail, r: CFG.tail.r }] : []), ...mobs.map((m) => ({ at: m.pos, r: CFG.swarm.r }))]
+  return spots.reduce((best, s) => (dist(from, s.at) - s.r < dist(from, best.at) - best.r ? s : best)).at
 }

@@ -1,5 +1,6 @@
 import './style.css'
 import { CFG, STARTERS } from '../game/config'
+import { unshielded } from '../game/sim'
 import type { Game, ItemKind, Look, Part, Player, Starter } from '../game/types'
 import { HATS, OUTFITS, WEAPONS, type Refusal, cleanLook } from '../net/protocol'
 import type { JoinError } from '../net/transport'
@@ -34,15 +35,15 @@ const PROBLEMS: Record<Problem, string> = {
   failed: "Couldn't connect. A strict network might be blocking direct connections.",
 }
 const ITEMS: Record<ItemKind, { name: string; text: string }> = {
-  whip: { name: 'Tail whip', text: 'Slash. A wide sweep that makes the boss come after you. Good against tails.' },
-  shield: { name: 'Shell shield', text: 'Blunt. Hold to block for everyone behind you, release to bash. Good against horns and shells.' },
-  lance: { name: 'Horn lance', text: 'Pierce. A long dash that stabs whatever is in the way.' },
+  whip: { name: 'Tail whip', text: 'Slash. A wide sweep that clears a whole crowd and makes the boss come after you. Good against tails.' },
+  shield: { name: 'Shell shield', text: 'Blunt. Hold to block for everyone behind you, release to bash everything in front of you. Good against horns and shells.' },
+  lance: { name: 'Horn lance', text: 'Pierce. A long dash that stabs everything in the way.' },
   charm: { name: 'Healing charm', text: 'Restores 60 health. Works once.' },
 }
 const STARTER_TEXT: Record<Starter, string> = {
-  longsword: 'Fast, flowing cuts. Breaks the tail twice as fast.',
-  hammer: 'Slow and blunt. Breaks the horn and shell twice as fast.',
-  flail: 'For tanks. Weaker hits, but the boss comes after you.',
+  longsword: 'Fast, flowing cuts that hit 2 crustlings at once. Breaks the tail twice as fast.',
+  hammer: 'Slow and blunt, one target at a time. Breaks the horn and shell twice as fast.',
+  flail: 'For tanks. Weaker hits on up to 3 crustlings, and the boss comes after you.',
   lantern: 'For healers. Hits heal everyone nearby and strengthen teammates.',
 }
 const PART_NAMES: Record<Part, string> = { tail: 'Tail', shell: 'Shell', horn: 'Horn' }
@@ -176,6 +177,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       notice, team, h('div', { class: 'bottom' }, help, h('div', { class: 'slots' }, ...slots.map((s) => s.el))), ...pads)
     let began = -1
     let armed = -1
+    let swarmed = -1
     let wounded: { part: Part; at: number } | null = null
     return {
       el,
@@ -185,7 +187,9 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
         const cursed = g.phase === 'rematch' && g.time >= b.resistOffUntil
         text(name, cursed ? garble(BOSS, reducedMotion ? 1 : Math.floor(now * 3)) : BOSS)
         health.set(b.hp / b.maxHp)
-        text(resist, !b.resist ? '' : cursed ? `Resists ${b.resist}` : `Resistance down for ${Math.ceil(b.resistOffUntil - g.time)} s`)
+        const swarm = Object.values(g.mobs).filter((m) => g.time >= m.emergesAt).length
+        if (swarm && swarmed < 0) swarmed = now
+        text(resist, swarm ? `${swarm} crustling${swarm > 1 ? 's' : ''} shielding it: ${Math.round((1 - unshielded(g)) * 100)}% less damage` : !b.resist ? '' : cursed ? `Resists ${b.resist}` : `Resistance down for ${Math.ceil(b.resistOffUntil - g.time)} s`)
         const full = CFG.partHp.map((p) => p * (g.phase === 'rematch' ? CFG.rematchHp : 1))
         const max = full[CFG.bossHp.findIndex((p) => Math.abs(p * (g.phase === 'rematch' ? CFG.rematchHp : 1) - b.maxHp) < 1)] ?? 1
         for (const p of parts) {
@@ -235,6 +239,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
         text(notice, self?.statue
           ? self.autoRevive ? "You're a statue. The curse lets go of you once." : "You're a statue. A teammate can stand next to you to revive you."
           : early ? `It learned from you. It resists ${b.resist}. Hit the orange growth on its side to break that.`
+          : swarmed >= 0 && now - swarmed < 7 ? 'Crustlings! Each one shields the boss. Clear them with wide attacks, like the tail whip.'
           : g.time < b.toppledUntil ? "It's down! Hit it with everything!"
           : wounded && now - wounded.at < 7 ? `${PART_NAMES[wounded.part]} wounded! Hits there do 60% more damage. Use loot on it${touch ? '' : ' (Q or E)'} to knock the boss over.` : '')
         // One message at a time.

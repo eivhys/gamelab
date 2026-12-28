@@ -8,12 +8,13 @@ test.each([
   { ...move, pos: { x: NaN, z: 0 } }, { ...move, pos: { x: 1e9, z: 0 } }, { ...move, pos: null },
   { ...move, aim: Infinity }, { ...move, seq: '1' }, { ...move, blocking: 1 }, { ...move, phase: 'moon' },
   { t: 'hit', weapon: 'nuke', part: 'tail' }, { t: 'hit', weapon: 'longsword', part: 'toString' },
-  { t: 'swing', weapon: 'toString' }, { t: 'hurt', attack: 1.5 }, { t: 'closecall', attack: -1 }, { t: 'claim', item: {} }, { t: 'pickup', item: 'x'.repeat(100) },
+  { t: 'hit', weapon: 'whip', part: null }, { t: 'hit', weapon: 'whip', part: null, mobs: [] }, { t: 'hit', weapon: 'whip', part: 'tail', mobs: [7] },
+  { t: 'hit', weapon: 'whip', part: 'tail', mobs: Array(99).fill('m1') }, { t: 'swing', weapon: 'toString' }, { t: 'hurt', attack: 1.5 }, { t: 'closecall', attack: -1 }, { t: 'claim', item: {} }, { t: 'pickup', item: 'x'.repeat(100) },
   { t: 'ready', ready: 'yes' }, { t: 'hello', v: 1 }, { t: 'hello', look: {} },
 ])('rejects %j', (m) => expect(parseGuestMsg(m)).toBeNull())
 
 test.each([
-  move, { t: 'hit', weapon: 'longsword', part: 'weak' }, { t: 'hurt', attack: 4 }, { t: 'closecall', attack: 4 }, { t: 'pickup', item: 'i4' },
+  move, { t: 'hit', weapon: 'whip', part: null, mobs: ['m1', 'm2'] }, { t: 'hit', weapon: 'whip', part: 'tail', mobs: ['m1'] }, { t: 'hit', weapon: 'longsword', part: 'weak' }, { t: 'hurt', attack: 4 }, { t: 'closecall', attack: 4 }, { t: 'pickup', item: 'i4' },
   { t: 'claim', item: 'i4' }, { t: 'charm' }, { t: 'swing', weapon: 'whip' }, { t: 'ready', ready: true },
   { t: 'hello', v: 1, look: { name: 'Bo', hat: 5, outfit: 3, weapon: 3 } }, { t: 'look', look: { name: 'Bo', hat: 0, outfit: 0, weapon: 0 } },
 ])('accepts %j', (m) => expect(parseGuestMsg(m)).toEqual(m))

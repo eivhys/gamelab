@@ -441,6 +441,26 @@ export function bossModel(fx: Pick<RetroOptions, 'glitch' | 'flash' | 'dissolve'
   return group('boss', torso, leg('leg2', -1, -0.95), leg('leg3', 1, -0.95))
 }
 
+/** A crustling: a small, big-clawed copy of its parent, facing +z. */
+export function crustlingModel(fx: Pick<RetroOptions, 'glitch' | 'flash'>): THREE.Group {
+  const shell = retro(0x8a62b8, fx)
+  const skin = retro(HIDE, fx)
+  const bone = retro(BONE, fx)
+  const eye = retro(0xffd23c, { ...fx, glow: 0xffb020, glowPower: 1 })
+  return group(
+    'crustling',
+    ball([0, 0.36, -0.06], [0.42, 0.33, 0.46], shell, 7),
+    ball([0, 0.26, 0.3], [0.26, 0.17, 0.24], skin, 6),
+    ...[[0, 0.66, -0.05], [-0.2, 0.58, -0.2], [0.2, 0.58, -0.2]].map(([x, y, z]) => limb([x, y - 0.04, z], [x * 1.5, y + 0.24, z - 0.1], 0.08, 0.005, bone, 4)),
+    ...[-0.1, 0, 0.1].map((x) => limb([x, 0.27, 0.5], [x, 0.15, 0.55], 0.035, 0.005, bone, 4)),
+    ...[-1, 1].flatMap((s) => [
+      ball([s * 0.14, 0.42, 0.42], 0.075, eye, 5),
+      group(`claw${s}`, limb([s * 0.3, 0.26, 0.2], [s * 0.48, 0.24, 0.5], 0.08, 0.1, skin, 5), ball([s * 0.47, 0.25, 0.62], [0.13, 0.11, 0.18], shell, 5), limb([s * 0.4, 0.25, 0.7], [s * 0.36, 0.25, 0.92], 0.06, 0.005, bone, 4), limb([s * 0.54, 0.25, 0.7], [s * 0.48, 0.25, 0.94], 0.06, 0.005, bone, 4)),
+      ...[-0.25, 0.02].map((z) => limb([s * 0.3, 0.24, z], [s * 0.56, 0.02, z - 0.06], 0.06, 0.02, skin, 4)),
+    ]),
+  )
+}
+
 export function scenery(arena: number): THREE.Group {
   const g = group('scenery')
   const noise = (n: number) => Math.abs(Math.sin(n * 127.1) * 43758.5) % 1

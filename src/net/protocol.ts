@@ -1,7 +1,7 @@
 import { CFG } from '../game/config'
 import type { Game, GameEvent, HitPart, Look, Phase, Vec, Weapon } from '../game/types'
 
-export const VERSION = 5
+export const VERSION = 6
 export const HATS = ['None', 'Wizard hat', 'Bucket', 'Traffic cone', "Chef's hat", 'Crown', 'Knight helm', 'Samurai helm', 'Crustjaw helm', 'Bone helm', 'Ranger hood']
 /** In the same order as STARTERS. */
 export const WEAPONS = ['Longsword', 'Hammer', 'Flail', 'Lantern']
@@ -12,7 +12,7 @@ export type GuestMsg =
   | { t: 'look'; look: Look }
   | { t: 'move'; seq: number; phase: Phase; pos: Vec; aim: number; blocking: boolean }
   | { t: 'swing'; weapon: Weapon }
-  | { t: 'hit'; weapon: Weapon; part: HitPart }
+  | { t: 'hit'; weapon: Weapon; part: HitPart | null; mobs?: string[] }
   | { t: 'hurt' | 'closecall'; attack: number }
   | { t: 'pickup' | 'claim'; item: string }
   | { t: 'charm' }
@@ -67,9 +67,11 @@ export function parseGuestMsg(raw: unknown): GuestMsg | null {
     case 'swing':
       return isWeapon(m.weapon) ? { t: 'swing', weapon: m.weapon } : null
     case 'hit':
-      return isWeapon(m.weapon) && PARTS.includes(m.part)
-        ? { t: 'hit', weapon: m.weapon, part: m.part as HitPart }
-        : null
+      if (!isWeapon(m.weapon)) return null
+      if (m.mobs !== undefined && !(Array.isArray(m.mobs) && m.mobs.length <= CFG.swarm.max && m.mobs.every((id) => typeof id === 'string' && id.length <= 20))) return null
+      // A swing has to hit something.
+      if (!PARTS.includes(m.part) && !(m.part === null && (m.mobs as string[] | undefined)?.length)) return null
+      return { t: 'hit', weapon: m.weapon, part: m.part as HitPart | null, ...(m.mobs !== undefined && { mobs: m.mobs as string[] }) }
     case 'hurt':
     case 'closecall':
       return int(m.attack) ? { t: m.t, attack: m.attack } : null

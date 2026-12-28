@@ -3,7 +3,7 @@ import { CFG, STARTERS } from '../game/config'
 import { ahead, angleTo, dist, tailPoint, turn } from '../game/geometry'
 import { fighting } from '../game/sim'
 import type { Attack, Game, GameEvent, HitPart, Item, Player, Vec, Weapon, Zone } from '../game/types'
-import { COLORS, ORANGE, dispose, hunterModel, lootModel, scenery } from './models'
+import { COLORS, ORANGE, crustlingModel, dispose, hunterModel, lootModel, scenery } from './models'
 import type { Sound } from '../audio'
 import { createBoss } from './boss'
 import { createEffects } from './effects'
@@ -73,6 +73,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
 
   const hunters = new Map<string, Hunter>()
   const items = new Map<string, THREE.Group>()
+  const mobs = new Map<string, { model: THREE.Group; flash: { value: number }; hitAt: number; up: boolean; biteAt: number; bite: number | null }>()
   const debris: Debris[] = []
   let warnings: Warning[] = []
   const effects = createEffects(scene, reducedMotion)
@@ -165,6 +166,54 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     }
   }
 
+  function updateMobs(g: Game, now: number, dt: number) {
+    for (const [id, m] of mobs) {
+      if (g.mobs[id]) continue
+      dispose(m.model)
+      mobs.delete(id)
+    }
+    for (const mob of Object.values(g.mobs)) {
+      let m = mobs.get(mob.id)
+      if (!m) {
+        const flash = { value: 0 }
+        m = { model: crustlingModel({ flash, glitch: { value: 0.35 } }), flash, hitAt: -9, up: false, biteAt: -9, bite: null }
+        m.model.scale.setScalar(1.25)
+        m.model.position.set(mob.pos.x, -1, mob.pos.z)
+        m.model.rotation.y = mob.angle
+        scene.add(m.model)
+        mobs.set(mob.id, m)
+        effects.crack(mob.pos, 0.8)
+      }
+      const o = m.model
+      const wait = mob.emergesAt - g.time
+      if (wait <= 0 && !m.up) {
+        m.up = true
+        effects.dust(mob.pos, 6, 0.8)
+        effects.rocks(mob.pos, 6, 0x5a5f7c)
+      }
+      if (mob.bite !== m.bite) {
+        m.bite = mob.bite
+        if (mob.bite) m.biteAt = now
+      }
+      const x = mob.pos.x - o.position.x
+      const z = mob.pos.z - o.position.z
+      const moving = Math.hypot(x, z) > 0.02
+      o.position.x += x * ease(dt)
+      o.position.z += z * ease(dt)
+      o.rotation.y += turn(mob.angle, o.rotation.y) * ease(dt)
+      // Crouch back, then snap forward as the bite lands.
+      const t = (now - m.biteAt) / CFG.attacks.bite.windup
+      const lunge = t < 0.85 ? -Math.max(0, t) * 0.4 : t < 1.25 ? Math.sin(((t - 0.85) / 0.4) * Math.PI) : 0
+      o.position.y = wait > 0 ? -1 + (reducedMotion ? 0 : Math.sin(now * 40) * 0.03) : moving ? Math.abs(Math.sin(now * 16 + mob.pos.x)) * 0.1 : Math.max(0, lunge) * 0.3
+      o.rotation.x = wait > 0 ? 0 : lunge * 0.5
+      o.rotation.z = moving && !reducedMotion ? Math.sin(now * 16 + mob.pos.x) * 0.12 : 0
+      const snap = Math.sin(now * (mob.bite ? 26 : 5)) * 0.22
+      o.getObjectByName('claw1')!.rotation.y = snap
+      o.getObjectByName('claw-1')!.rotation.y = -snap
+      m.flash.value = reducedMotion ? 0 : Math.max(0, 1 - (now - m.hitAt) / 0.12) * 0.7
+    }
+  }
+
   function updateItems(list: Record<string, Item>, now: number) {
     for (const [id, m] of items) {
       if (list[id]?.pos) continue
@@ -201,6 +250,13 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       if (w.attack.zone.shape === 'lane') w.fill.scale.z = s
       else w.fill.scale.set(s, 1, s)
       return true
+    })
+  }
+
+  function dropWarnings(which: (w: Warning) => boolean) {
+    warnings = warnings.filter((w) => {
+      if (which(w)) dispose(w.group)
+      return !which(w)
     })
   }
 
@@ -338,6 +394,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       for (const p of Object.values(g.players)) updateHunter(p, g, p.id === myId ? me : null, now, dt)
       rig.update(g, now, dt)
       updateItems(g.items, now)
+      updateMobs(g, now, dt)
       updateDebris(now, dt)
       effects.update(now, dt)
       updateCamera(g, me?.pos ?? g.players[myId]?.pos, dt)
@@ -345,13 +402,22 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     },
     event(e: GameEvent, now: number) {
       rig.onEvent(e, now)
-      if (e.e === 'attack') {
+      if (e.e === 'attack' || e.e === 'bite') {
         const z = zoneModel(e.attack.zone)
         scene.add(z.group)
         warnings.push({ attack: e.attack, start: now, ...z })
       } else if (e.e === 'topple') {
-        warnings.forEach((w) => dispose(w.group))
-        warnings = []
+        dropWarnings((w) => w.attack.kind !== 'bite')
+      } else if (e.e === 'mobhit') {
+        const m = mobs.get(e.id)
+        if (m) m.hitAt = now
+        const at = new THREE.Vector3(e.pos.x, 0.6, e.pos.z)
+        effects.sparks(at, SWING[e.weapon], e.killed ? 10 : 5, 5, 0.13)
+        if (!e.killed) return
+        dropWarnings((w) => w.attack.mob === e.id)
+        effects.sparks(at, 0xb070ff, 20, 7, 0.2)
+        effects.ring(e.pos, 0xb070ff, 0.2, 1.5, 0.35)
+        effects.rocks(e.pos, 5, 0x8a62b8)
       } else if (e.e === 'wound') {
         const at = impact(e.by, e.part)
         const burst = e.state === 'burst'

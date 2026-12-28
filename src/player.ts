@@ -1,5 +1,5 @@
 import { CFG, STARTERS } from './game/config'
-import { ahead, angleTo, autoAim, clampToArena, dist, inZone, struck } from './game/geometry'
+import { ahead, angleTo, autoAim, clampToArena, dist, inZone, mobsInReach, struck } from './game/geometry'
 import { fighting } from './game/sim'
 import type { Attack, Phase, Vec, Weapon } from './game/types'
 import type { Session } from './net/session'
@@ -17,7 +17,7 @@ const SPREAD = { longsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 
 export function createLocalPlayer(session: Session) {
   let phase: Phase | undefined
   let pending: { attack: Attack; lands: number; inside: number }[] = []
-  let dash: { angle: number; speed: number; until: number; lance: boolean; hit: boolean } | null = null
+  let dash: { angle: number; speed: number; until: number; lance: boolean; hit: boolean; from: Vec } | null = null
   let dodgeReady = 0
   let askedForLoot = 0
   /** When each item (by id) or starting weapon (by name) can be used again. */
@@ -50,7 +50,11 @@ export function createLocalPlayer(session: Session) {
 
     /** The boss fell over, so nothing it started will land. */
     onTopple() {
-      pending = []
+      pending = pending.filter((p) => p.attack.kind === 'bite')
+    },
+
+    onKill(mob: string) {
+      pending = pending.filter((p) => p.attack.mob !== mob)
     },
 
     update(dt: number, now: number, input: Input) {
@@ -79,11 +83,20 @@ export function createLocalPlayer(session: Session) {
 
       const boss = g.boss
       const pressed = (k: 'dodge' | 'q' | 'e') => input[k] && !before?.[k]
-      /** Hits whatever is in reach. Returns whether anything was. */
+      /** Hits whatever is in reach. */
       const strike = (weapon: Weapon, reach: number, spread: number) => {
         const part = struck(boss, me.pos, me.aim, reach, spread, g.phase === 'rematch')
-        if (part) session.send({ t: 'hit', weapon, part })
-        return !!part
+        const mobs = mobsInReach(g, me.pos, me.aim, reach, spread).slice(0, CFG.weapons[weapon].crowd)
+        if (part || mobs.length) session.send({ t: 'hit', weapon, part, ...(mobs.length && { mobs }) })
+      }
+      /** The dash stabs the boss on contact, in any direction, and every crustling along the way. */
+      const lance = (d: NonNullable<typeof dash>, ending: boolean) => {
+        const part = struck(boss, me.pos, me.aim, CFG.weapons.hammer.reach, Math.PI, g.phase === 'rematch')
+        if (!part && !ending) return
+        const lane = { shape: 'lane', from: d.from, to: ahead(d.from, d.angle, CFG.lanceDash.distance), w: 2.4 } as const
+        const mobs = Object.values(g.mobs).filter((m) => g.time >= m.emergesAt && inZone(m.pos, lane)).map((m) => m.id)
+        d.hit = true
+        if (part || mobs.length) session.send({ t: 'hit', weapon: 'lance', part, ...(mobs.length && { mobs }) })
       }
       const announce = (weapon: Weapon, key: string) => {
         ready[key] = now + CFG.weapons[weapon].cooldown
@@ -96,8 +109,11 @@ export function createLocalPlayer(session: Session) {
         strike(weapon, CFG.weapons[weapon].reach, SPREAD[weapon])
       }
 
-      if (dash && now >= dash.until - 1e-9) dash = null
-      if (!dash) me.aim = angleTo(me.pos, input.aim ?? autoAim(boss, me.pos))
+      if (dash && now >= dash.until - 1e-9) {
+        if (dash.lance && !dash.hit) lance(dash, true)
+        dash = null
+      }
+      if (!dash) me.aim = angleTo(me.pos, input.aim ?? autoAim(boss, me.pos, Object.values(g.mobs).filter((m) => g.time >= m.emergesAt)))
 
       const starter = STARTERS[self.look.weapon]
       const heldShields = (['q', 'e'] as const).flatMap((k, slot) => (input[k] && g.items[self.items[slot]]?.kind === 'shield' ? [self.items[slot]] : []))
@@ -118,7 +134,7 @@ export function createLocalPlayer(session: Session) {
           if (kind === 'whip') swing('whip', id)
           else if (!dash) {
             announce('lance', id)
-            dash = { angle: me.aim, speed: CFG.lanceDash.distance / CFG.lanceDash.time, until: now + CFG.lanceDash.time, lance: true, hit: false }
+            dash = { angle: me.aim, speed: CFG.lanceDash.distance / CFG.lanceDash.time, until: now + CFG.lanceDash.time, lance: true, hit: false, from: me.pos }
           }
         }
       })
@@ -131,6 +147,7 @@ export function createLocalPlayer(session: Session) {
           until: now + CFG.dodge.time,
           lance: false,
           hit: false,
+          from: me.pos,
         }
         dodgeReady = now + CFG.dodge.cooldown
       }
@@ -138,8 +155,7 @@ export function createLocalPlayer(session: Session) {
 
       if (dash) {
         me.pos = ahead(me.pos, dash.angle, dash.speed * dt)
-        // The dash stabs anything it passes, in any direction.
-        if (dash.lance && !dash.hit) dash.hit = strike('lance', CFG.weapons.hammer.reach, Math.PI)
+        if (dash.lance && !dash.hit) lance(dash, false)
       } else {
         const length = Math.hypot(input.x, input.z)
         const speed = CFG.walk * (me.blocking ? 0.5 : 1) * dt
@@ -163,7 +179,7 @@ export function createLocalPlayer(session: Session) {
         const { id } = hit.attack
         if (inside && !me.dodging) {
           if (!sheltered()) session.send({ t: 'hurt', attack: id })
-        } else if (now - hit.inside <= CFG.risk.window) session.send({ t: 'closecall', attack: id })
+        } else if (hit.attack.kind !== 'bite' && now - hit.inside <= CFG.risk.window) session.send({ t: 'closecall', attack: id })
         return false
       })
 

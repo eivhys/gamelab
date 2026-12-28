@@ -43,8 +43,21 @@ export type Zone =
   | { shape: 'lane'; from: Vec; to: Vec; w: number }
   | { shape: 'arc'; at: Vec; angle: number; half: number; r: number }
 
-export type AttackKind = 'slam' | 'charge' | 'sweep' | 'glitch'
-export type Attack = { id: number; kind: AttackKind; zone: Zone; windup: number; damage: number }
+export type AttackKind = 'slam' | 'charge' | 'sweep' | 'glitch' | 'bite'
+export type Attack = {
+  id: number
+  kind: AttackKind
+  zone: Zone
+  windup: number
+  damage: number
+  /** Follows straight after another attack. */
+  echo?: boolean
+  /** The crustling that's biting. */
+  mob?: string
+}
+
+/** A crustling. Its bite is the id of the attack it's winding up. */
+export type Mob = { id: string; pos: Vec; angle: number; hp: number; emergesAt: number; readyAt: number; bite: number | null }
 
 export type Boss = {
   pos: Vec
@@ -58,6 +71,10 @@ export type Boss = {
   tearAt: number
   toppledUntil: number
   toppleReadyAt: number
+  /** Charges still to come in the current chain. */
+  chain: number
+  /** Swarms called so far. */
+  waves: number
   weakHp: number
   weakBackAt: number
   resist: DamageType | null
@@ -78,6 +95,9 @@ export type Game = {
   players: Record<string, Player>
   boss: Boss
   items: Record<string, Item>
+  mobs: Record<string, Mob>
+  /** Recent bites, so late "hurt" reports still find their damage. */
+  bites: Attack[]
   dealt: Record<DamageType, number>
   firstBroken: Part | null
   won: boolean
@@ -86,6 +106,9 @@ export type Game = {
 
 export type GameEvent =
   | { e: 'attack'; attack: Attack }
+  | { e: 'bite'; attack: Attack }
+  | { e: 'swarm' }
+  | { e: 'mobhit'; by: string; weapon: Weapon; id: string; pos: Vec; amount: number; killed: boolean }
   | { e: 'break'; part: HitPart }
   | { e: 'swing'; by: string; weapon: Weapon }
   /** `strong` means the weapon's type suits the part, which takes double damage. */

@@ -104,6 +104,9 @@ On touch screens, dragging moves, on-screen buttons attack, dodge, and use loot,
   - Closed: the spot is tough for 12 seconds. Hits there deal 30% less and can't tear it.
   - A broken horn or shell can still be wounded. A severed tail can't.
 - **Topples:** bursting a wound or breaking a part knocks the boss down for 3 seconds and calls off its attack. It can't fall again until 8 seconds after it gets up.
+- **The cursed boss** walks and turns faster, rests less between attacks, and chains 2 charges with a shorter warning on each follow-up. Below half health, it winds up faster still and chains 3. A topple breaks the chain.
+- **Crustlings:** the cursed boss calls a swarm at 75%, 50%, and 25% of its health (3, 5, 6, or 8 of them for 1 to 4 players). They chase the closest hunter and bite for 8 after a 0.7-second warning. Each living one lowers damage to the boss by 10%, up to 60%.
+  - Crustlings hit per swing: tail whip, shell shield, and horn lance all in range; flail 3; longsword 2; hammer and lantern 1.
 - The boss turns slowly enough that one player can run around to its side.
 - The tail can be hit along its whole length, until it breaks off.
 - Double damage applies to the part's health, not the boss's health. Loot follows the same rule: slash breaks tails, blunt breaks horns and shells.

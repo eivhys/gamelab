@@ -33,6 +33,8 @@ Keep hitting one spot to tear it open. An open wound takes 60% more damage for 1
 
 On a phone or tablet, drag anywhere to move, and use the buttons on the right to attack, dodge, and use loot. Your hunter aims at whatever is closest.
 
+In the rematch, crustlings dig up at 75%, 50%, and 25% of the boss's health. Each one shields it, so bring wide attacks: the tail whip, the shell shield, and the horn lance hit a whole group, the flail hits three, the longsword hits two, and the hammer and lantern hit one.
+
 Each item has its own cooldown. To recharge items faster, escape a red zone at the last moment, or keep hitting the boss from inside one.
 
 Attack from the front to break the horn, from behind to break the tail, and from the side to break the shell.

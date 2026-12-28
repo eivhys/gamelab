@@ -63,7 +63,7 @@ export async function hostSession(transport: Transport, code: string, look: Look
         publish(swing(g, id, m.weapon))
         break
       case 'hit':
-        publish(hitBoss(g, id, m.weapon, m.part))
+        publish(hitBoss(g, id, m.weapon, m.part, m.mobs))
         break
       case 'hurt':
         publish(hurt(g, id, m.attack))

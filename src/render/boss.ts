@@ -373,7 +373,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       if (hurt > 0) to.roll += flinch.side * flinch.power * hurt
 
       // Below 30% health it seethes.
-      if (alive && b.hp / b.maxHp < 0.3 && now > steamAt) {
+      if (alive && b.hp / b.maxHp < (phase === 'rematch' ? CFG.cursed.rage : 0.3) && now > steamAt) {
         steamAt = now + 0.35
         effects.steam(mouth())
       }
@@ -399,10 +399,13 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       if (e.e === 'attack') {
         if (act) act = null
         for (const key of ['tremor', 'curse', 'paw0', 'paw1', 'paw2']) done.delete(key)
-        act = { attack: e.attack, start: now, repeat: e.attack.windup === CFG.attacks.glitch.repeat }
+        act = { attack: e.attack, start: now, repeat: !!e.attack.echo && e.attack.kind === 'slam' }
       } else if (e.e === 'hit') {
         const heavy = e.weapon === 'whip' || e.weapon === 'shield' || e.weapon === 'lance'
         flinch = { at: now, side: -flinch.side, power: heavy ? 0.3 : e.strong ? 0.16 : 0.07 }
+      } else if (e.e === 'swarm') {
+        roar(now)
+        effects.sparks(mouth(), CURSE, 24, 7, 0.2)
       } else if (e.e === 'topple') {
         act = null
         landed.at = -9

@@ -90,7 +90,13 @@ async function play() {
       }
       const sound = e.e === 'hit' && e.strong ? 'heavy' : sounds[e.e]
       if (sound) audio.play(sound)
-      if (e.e === 'attack') me.onAttack(e.attack, now)
+      if (e.e === 'attack' || e.e === 'bite') me.onAttack(e.attack, now)
+      if (e.e === 'bite') audio.play('snap')
+      if (e.e === 'mobhit') {
+        ui.pop(String(Math.round(e.amount)), scene.toScreen(e.pos, 1.2), '')
+        audio.play(e.killed ? 'crunch' : 'hit')
+        if (e.killed) me.onKill(e.id)
+      }
       if (e.e === 'topple') me.onTopple()
       if (e.e === 'wound') {
         audio.play(e.state === 'burst' ? 'burst' : 'tear')

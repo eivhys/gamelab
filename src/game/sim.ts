@@ -1,6 +1,7 @@
 import { stepBoss } from './boss'
 import { CFG, DROP, STARTERS, TYPE_OF, WEAK_TO } from './config'
-import { ahead, angleTo, clampToArena, dist, inZone, tailInReach } from './geometry'
+import { ahead, angleTo, clampToArena, dist, inZone, mobReach, tailInReach } from './geometry'
+import { spawnSwarm, stepMobs } from './mobs'
 import { addItem, openSplit, settleLoot } from './loot'
 import type { Boss, DamageType, Game, GameEvent, HitPart, ItemKind, Look, Player, Rng, Vec, Weapon } from './types'
 
@@ -25,6 +26,8 @@ function newBoss(players: number, rematch: boolean, resist: DamageType | null): 
     tearAt: CFG.wound.tear[players - 1],
     toppledUntil: 0,
     toppleReadyAt: 0,
+    chain: 0,
+    waves: 0,
     weakHp: rematch ? CFG.weakHp : 0,
     weakBackAt: 0,
     resist,
@@ -46,6 +49,8 @@ export function newGame(): Game {
     players: {},
     boss: newBoss(1, false, null),
     items: {},
+    mobs: {},
+    bites: [],
     dealt: { slash: 0, blunt: 0, pierce: 0 },
     firstBroken: null,
     won: false,
@@ -86,6 +91,8 @@ function startFight(g: Game, phase: 'fight' | 'rematch', resist: DamageType | nu
   const players = Object.values(g.players)
   g.phase = phase
   g.phaseEnds = null
+  g.mobs = {}
+  g.bites = []
   g.boss = newBoss(Math.max(1, players.length), phase === 'rematch', resist)
   g.boss.nextAttackAt = g.time + 2.5
   for (const p of players) {
@@ -138,13 +145,15 @@ function topple(g: Game): GameEvent[] {
   if (g.time < b.toppleReadyAt) return []
   b.recent = b.recent.filter((a) => a.id !== b.attack?.id)
   b.attack = null
+  b.chain = 0
   b.toppledUntil = g.time + CFG.wound.topple
   b.toppleReadyAt = b.toppledUntil + CFG.wound.steady
   b.nextAttackAt = b.toppledUntil + 1
   return [{ e: 'topple' }]
 }
 
-export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): GameEvent[] {
+/** The boss and any crustlings that one swing hits. */
+export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart | null, mobIds: string[] = []): GameEvent[] {
   const p = g.players[id]
   const b = g.boss
   const w = CFG.weapons[weapon]
@@ -154,8 +163,43 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): 
   const tool = isLoot(weapon) ? p.items.find((i) => g.items[i]?.kind === weapon && ready(i)) : ready(weapon) ? weapon : undefined
   if (!tool) return []
   const reach = w.reach + CFG.lagReach
-  if (dist(p.pos, b.pos) > reach && !(claimed === 'tail' && tailInReach(b, p.pos, reach))) return []
+  const inReach = dist(p.pos, b.pos) <= reach || (claimed === 'tail' && tailInReach(b, p.pos, reach))
+  const prey = [...new Set(mobIds)]
+    .flatMap((i) => (Object.hasOwn(g.mobs, i) ? [g.mobs[i]] : []))
+    .filter((m) => g.time >= m.emergesAt && dist(p.pos, m.pos) <= mobReach(reach))
+    .slice(0, w.crowd)
+  if (!(claimed && inReach) && !prey.length) return []
   p.cooldowns[tool] = g.time + w.cooldown
+
+  // Count the shield before anything dies, so the order doesn't matter.
+  const events = claimed && inReach ? strikeBoss(g, p, weapon, claimed) : []
+  for (const m of prey) {
+    const amount = Math.min(m.hp, w.damage * buff(g, p))
+    m.hp -= amount
+    p.stats.damage += amount
+    if (m.hp <= 0) {
+      delete g.mobs[m.id]
+      g.bites = g.bites.filter((a) => a.mob !== m.id)
+    }
+    events.push({ e: 'mobhit', by: id, weapon, id: m.id, pos: m.pos, amount, killed: m.hp <= 0 })
+  }
+  if (weapon === 'lantern') events.push(shine(g, p))
+  if (!isLoot(weapon) && b.attack && inZone(p.pos, b.attack.zone)) events.push(...reward(g, p, 'greed', w.cooldown * CFG.risk.greed))
+  return events
+}
+
+const buff = (g: Game, p: Player) => (g.time < p.buffUntil ? CFG.lantern.buff : 1)
+
+/** How much of the damage gets past the crustlings that shield the boss. */
+export function unshielded(g: Game): number {
+  const up = Object.values(g.mobs).filter((m) => g.time >= m.emergesAt).length
+  return 1 - Math.min(CFG.swarm.shieldMax, up * CFG.swarm.shield)
+}
+
+function strikeBoss(g: Game, p: Player, weapon: Weapon, claimed: HitPart): GameEvent[] {
+  const { id } = p
+  const b = g.boss
+  const w = CFG.weapons[weapon]
 
   const loot = isLoot(weapon) ? TYPE_OF[weapon] : null
   const type = loot ?? (weapon === 'longsword' ? 'slash' : weapon === 'hammer' ? 'blunt' : null)
@@ -165,7 +209,7 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): 
   const spot = zone && b.wounds[zone]
   const wound = !spot ? null : g.time < spot.openUntil ? (loot ? 'burst' : 'open') : g.time < spot.toughUntil ? 'tough' : null
   const depth = wound === 'burst' ? CFG.wound.burst : wound === 'open' ? CFG.wound.bonus : wound === 'tough' ? CFG.wound.toughness : 1
-  const amount = Math.min(b.hp, w.damage * (resisted ? CFG.resist : 1) * (g.time < p.buffUntil ? CFG.lantern.buff : 1) * depth)
+  const amount = Math.min(b.hp, w.damage * (resisted ? CFG.resist : 1) * buff(g, p) * unshielded(g) * depth)
   b.hp -= amount
   p.stats.damage += amount
   p.threat += amount * w.threat
@@ -210,8 +254,6 @@ export function hitBoss(g: Game, id: string, weapon: Weapon, claimed: HitPart): 
       }
     }
   }
-  if (weapon === 'lantern') events.push(shine(g, p))
-  if (!loot && b.attack && inZone(p.pos, b.attack.zone)) events.push(...reward(g, p, 'greed', w.cooldown * CFG.risk.greed))
   return [{ e: 'hit', by: id, weapon, part, amount, resisted, strong, wound }, ...events]
 }
 
@@ -252,9 +294,9 @@ export function movePlayer(g: Game, id: string, pos: Vec, aim: number, blocking:
 
 export function hurt(g: Game, id: string, attackId: number): GameEvent[] {
   const p = g.players[id]
-  const attack = g.boss.recent.find((a) => a.id === attackId)
+  const attack = [...g.boss.recent, ...g.bites].find((a) => a.id === attackId)
   if (!fighting(g) || !p || p.statue || !attack || p.hurtBy.includes(attackId)) return []
-  p.hurtBy = [...p.hurtBy, attackId].slice(-5)
+  p.hurtBy = [...p.hurtBy, attackId].slice(-20)
   p.hp = Math.max(0, p.hp - attack.damage)
   if (p.hp > 0) return []
   p.statue = true
@@ -277,7 +319,7 @@ function reward(g: Game, p: Player, kind: 'dodge' | 'greed', cut: number): GameE
 export function closeCall(g: Game, id: string, attackId: number): GameEvent[] {
   const p = g.players[id]
   if (!fighting(g) || !p || p.statue || p.hurtBy.includes(attackId) || !g.boss.recent.some((a) => a.id === attackId)) return []
-  p.hurtBy = [...p.hurtBy, attackId].slice(-5)
+  p.hurtBy = [...p.hurtBy, attackId].slice(-20)
   return reward(g, p, 'dodge', CFG.risk.dodge)
 }
 
@@ -294,6 +336,7 @@ function finish(g: Game, won: boolean): GameEvent[] {
   g.phaseEnds = null
   g.won = won
   g.boss.attack = null
+  g.mobs = {}
   return [{ e: 'phase', phase: 'result' }]
 }
 
@@ -341,6 +384,7 @@ export function step(g: Game, dt: number, rng: Rng): GameEvent[] {
   if (b.hp <= 0) {
     if (g.phase === 'rematch') return finish(g, true)
     openSplit(g)
+    g.mobs = {}
     b.attack = null
     g.phase = 'loot'
     g.phaseEnds = g.time + CFG.lootTime
@@ -350,7 +394,12 @@ export function step(g: Game, dt: number, rng: Rng): GameEvent[] {
   if (!players.some((p) => !p.statue || p.autoRevive)) return finish(g, false)
 
   if (g.phase === 'rematch' && b.weakHp === 0 && g.time >= b.weakBackAt) b.weakHp = CFG.weakHp
-  return [...stepRevives(g, dt), ...stepBoss(g, dt, rng)]
+  const events = [...stepRevives(g, dt), ...stepBoss(g, dt, rng), ...stepMobs(g, dt)]
+  if (g.phase === 'rematch' && b.hp <= b.maxHp * (CFG.swarm.at[b.waves] ?? -1)) {
+    b.waves++
+    events.push(...spawnSwarm(g, rng))
+  }
+  return events
 }
 
 export function backToLobby(g: Game): void {

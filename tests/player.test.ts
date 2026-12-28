@@ -267,3 +267,37 @@ test('without an aim, swings go at the closest part of the boss', () => {
   run(0.1, { attack: true, aim: null })
   expect(sent).toEqual([{ t: 'hit', weapon: 'longsword', part: 'tail' }])
 })
+
+const crustling = (id: string, x: number, z: number) => (g.mobs[id] = { id, pos: { x, z }, angle: 0, hp: 30, emergesAt: 0, readyAt: 0, bite: null })
+
+test('a swing reports the crustlings it hits, even with the boss out of reach', () => {
+  const { run } = player()
+  crustling('m1', 0, 7)
+  run(0.1, { attack: true })
+  expect(sent).toEqual([{ t: 'hit', weapon: 'longsword', part: null, mobs: ['m1'] }])
+})
+
+test('a lance skewers every crustling along its dash', () => {
+  give(g, 'a', 'lance')
+  const { run } = player()
+  crustling('m1', 1, 8)
+  crustling('m2', 4, 8.3)
+  crustling('m3', 3, 11)
+  run(0.5, { q: true, aim: { x: 9, z: 8 } })
+  expect(sent).toEqual([{ t: 'hit', weapon: 'lance', part: null, mobs: ['m1', 'm2'] }])
+})
+
+test('bites hurt, never count as close calls, survive a topple, and die with the crustling', () => {
+  const bite = (id: number, mob: string): Attack => ({ id, kind: 'bite', mob, zone: { shape: 'circle', at: { x: 0, z: 8 }, r: 0.95 }, windup: 0.7, damage: 8 })
+  const { p, run, now } = player()
+  p.onAttack(bite(1, 'm1'), now())
+  p.onAttack(bite(2, 'm2'), now())
+  p.onTopple()
+  p.onKill('m2')
+  run(0.8)
+  expect(sent).toEqual([{ t: 'hurt', attack: 1 }])
+  p.onAttack(bite(3, 'm1'), now())
+  run(0.55)
+  run(0.3, { dodge: true, x: 1 })
+  expect(sent).toHaveLength(1)
+})

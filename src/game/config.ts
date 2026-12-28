@@ -34,15 +34,16 @@ export const CFG = {
   /** Radians per second. Slow enough that you can run around it. */
   bossTurn: 1.1,
   bossStop: 2.6,
+  // `crowd` is how many crustlings one swing hits.
   weapons: {
-    longsword: { damage: 10, cooldown: 0.5, reach: 3.6, threat: 1 },
-    hammer: { damage: 20, cooldown: 1, reach: 3.6, threat: 1 },
-    flail: { damage: 7, cooldown: 0.5, reach: 3.6, threat: 4 },
-    lantern: { damage: 5, cooldown: 0.5, reach: 3.6, threat: 1 },
-    whip: { damage: 60, cooldown: 4, reach: 5, threat: 1 },
-    shield: { damage: 50, cooldown: 5, reach: 3.6, threat: 1 },
-    lance: { damage: 80, cooldown: 6, reach: 7, threat: 1 },
-  } satisfies Record<Weapon, { damage: number; cooldown: number; reach: number; threat: number }>,
+    longsword: { damage: 10, cooldown: 0.5, reach: 3.6, threat: 1, crowd: 2 },
+    hammer: { damage: 20, cooldown: 1, reach: 3.6, threat: 1, crowd: 1 },
+    flail: { damage: 7, cooldown: 0.5, reach: 3.6, threat: 4, crowd: 3 },
+    lantern: { damage: 5, cooldown: 0.5, reach: 3.6, threat: 1, crowd: 1 },
+    whip: { damage: 60, cooldown: 4, reach: 5, threat: 1, crowd: 99 },
+    shield: { damage: 50, cooldown: 5, reach: 3.6, threat: 1, crowd: 99 },
+    lance: { damage: 80, cooldown: 6, reach: 7, threat: 1, crowd: 99 },
+  } satisfies Record<Weapon, { damage: number; cooldown: number; reach: number; threat: number; crowd: number }>,
   partBonus: 2,
   lantern: { radius: 5, heal: 2, buff: 1.15, buffTime: 4 },
   /** Seconds until half of a player's drawn attention is gone. */
@@ -65,8 +66,27 @@ export const CFG = {
     charge: { w: 2.4, length: 9, windup: 1.5, damage: 45 },
     sweep: { r: 5, half: rad(60), windup: 1.1, damage: 30 },
     glitch: { r: 2.5, windup: 1.3, damage: 35, repeat: 0.9 },
+    bite: { r: 0.95, windup: 0.7, damage: 8 },
   } satisfies Record<AttackKind, { windup: number; damage: number; [k: string]: number }>,
-  gap: { fight: 1.6, rematch: 1.1 },
+  gap: { fight: 1.6, rematch: 0.8 },
+  /** The cursed boss. Below `rage` of its health, it winds up faster, rests less, and charges once more. */
+  cursed: { walk: 3, turn: 1.5, rage: 0.5, gap: 0.45, windup: 0.85, chain: 2, rageChain: 3, chainWindup: 0.75 },
+  /** Crustlings, called at these parts of the cursed boss's health. */
+  swarm: {
+    at: [0.75, 0.5, 0.25],
+    // Indexed by player count - 1.
+    count: [3, 5, 6, 8],
+    max: 12,
+    hp: 30,
+    r: 0.5,
+    walk: 3,
+    near: 1.1,
+    emerge: 1.2,
+    rest: 1,
+    /** How much less damage the boss takes for each living crustling, and at most. */
+    shield: 0.1,
+    shieldMax: 0.6,
+  },
   resist: 0.25,
   resistOff: 10,
   weakReturn: 15,
