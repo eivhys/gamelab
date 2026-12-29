@@ -34,7 +34,8 @@ export async function hostSession(transport: Transport, code: string, look: Look
   const listeners: ((l: GameEvent[]) => void)[] = []
   let seq = 0
 
-  const state = (): HostMsg => ({ t: 'state', seq: ++seq, game: g })
+  // Only the host checks hits against `recent`, and it's most of the message.
+  const state = (): HostMsg => ({ t: 'state', seq: ++seq, game: { ...g, boss: { ...g.boss, recent: [] } } })
   const broadcast = (m: HostMsg, fast = false) => guests.forEach(({ link }) => link.send(m, fast))
   function publish(list: GameEvent[]) {
     if (!list.length) return

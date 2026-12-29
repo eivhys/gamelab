@@ -8,7 +8,7 @@ export const CFG = {
   maxItems: 2,
   arena: 12,
   walk: 5,
-  dodge: { distance: 4, time: 0.25, cooldown: 1 },
+  dodge: { distance: 4, time: 0.25, cooldown: 1, minCooldown: 0.5 },
   hp: 100,
   revive: { radius: 1.8, time: 3, hp: 50, autoDelay: 2 },
   pickupRadius: 1.2,
@@ -130,7 +130,7 @@ export const CFG = {
     flame: { r: 7, windup: 0.7, damage: 35, ring: 5 },
     bite: { r: 0.95, windup: 0.7, damage: 8 },
     /** Covers the arena, and hurts only hunters who did anything since the warning appeared. */
-    sonar: { windup: 1.6, damage: 30 },
+    sonar: { windup: 1.6, damage: 30, grace: 0.5 },
     /** A searchlight: a lane from the monster outward that turns `step` radians at a time. */
     beam: { w: 2, windup: 1.2, damage: 30, repeat: 0.45, step: 0.5, steps: 8, rageSteps: 10 },
     /** Left behind while tunneling, one every `every` seconds. */

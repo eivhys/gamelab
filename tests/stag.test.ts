@@ -263,3 +263,15 @@ test('its attacks hit harder in a later fight', () => {
   expect(at(1)).toBe(Math.round(CFG.attacks.stampede.damage * STAGES[1].damage))
   expect(at(2)).toBeGreaterThan(at(1))
 })
+
+test('a cursed cloak burns 40% harder', () => {
+  const g = stag('a')
+  g.boss.toppledUntil = 99
+  g.players.a.pos = { x: 0, z: 1.8 }
+  const cloak = give(g, 'a', 'cloak')
+  g.items[cloak].cursed = true
+  swing(g, 'a', 'cloak', cloak)
+  const before = g.boss.hp
+  burn(g, 1)
+  expect(g.boss.hp).toBeCloseTo(before - 2 * CFG.weapons.cloak.damage * CFG.cursedLoot.damage)
+})

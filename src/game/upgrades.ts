@@ -9,7 +9,8 @@ export const maxHp = (p: Player) => CFG.hp + picks(p, 'tough') * CFG.upgrades.to
 export const damageBoost = (p: Player, w: Weapon) => boost(p, isLoot(w) ? 'savage' : 'strong')
 export const cooldownOf = (p: Player, w: Weapon) => CFG.weapons[w].cooldown / (isLoot(w) ? boost(p, 'quick') : 1)
 export const walkSpeed = (p: Player) => CFG.walk * boost(p, 'light')
-export const dodgeCooldown = (p: Player) => CFG.dodge.cooldown / (1 + picks(p, 'light') * CFG.lightDodge)
+// Capped, because a dodge that recharges as fast as it lasts can't be hit at all.
+export const dodgeCooldown = (p: Player) => Math.max(CFG.dodge.minCooldown, CFG.dodge.cooldown / (1 + picks(p, 'light') * CFG.lightDodge))
 export const partBoost = (p: Player) => boost(p, 'breaker')
 export const healBoost = (p: Player) => boost(p, 'caretaker')
 export const reviveSpeed = (p: Player) => 1 + picks(p, 'caretaker') * CFG.caretakerRevive

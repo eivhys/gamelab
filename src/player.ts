@@ -248,7 +248,8 @@ export function createLocalPlayer(session: Session) {
       pending = pending.filter((hit) => {
         const inside = inZone(me.pos, hit.attack.zone)
         if (inside) hit.inside = now
-        if (hit.attack.kind === 'sonar') hit.loud ||= loud
+        // Its first moment is for stopping.
+        if (hit.attack.kind === 'sonar' && now >= hit.lands - hit.attack.windup + CFG.attacks.sonar.grace) hit.loud ||= loud
         if (now < hit.lands) return true
         const { id } = hit.attack
         if (hit.attack.kind === 'sonar') {

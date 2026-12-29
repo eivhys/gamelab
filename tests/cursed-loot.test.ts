@@ -457,3 +457,12 @@ test('the cursed version of something you hold replaces it by itself, but only t
   g.items[twin].cursed = true
   expect(pickUp(g, 'a', twin)).toBe(false)
 })
+
+test('Light feet never makes the dodge recharge faster than half a second', () => {
+  const g = fight('a')
+  g.players.a.upgrades = Array(3).fill('light')
+  expect(dodgeCooldown(g.players.a)).toBeCloseTo(1 / 1.75)
+  g.players.a.upgrades = Array(20).fill('light')
+  expect(dodgeCooldown(g.players.a)).toBe(0.5)
+  expect(dodgeCooldown(g.players.a)).toBeGreaterThan(CFG.dodge.time)
+})

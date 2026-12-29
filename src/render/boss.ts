@@ -537,11 +537,11 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       for (const f of falling) {
         if (now < f.lands) continue
         impact(f.attack, f.attack.zone, false)
-        sound(STRIKES.hail[0])
-        shake(STRIKES.hail[1])
+        sound(STRIKES[f.attack.kind][0])
+        shake(STRIKES[f.attack.kind][1])
       }
       falling = falling.filter((f) => now < f.lands)
-      if (alive && falling.length) {
+      if (alive && falling.some((f) => f.attack.kind === 'hail')) {
         // Calls the hail down with its arms or wings spread wide, or by tossing its head.
         to.reach = 1.5 + Math.sin(now * (look === 'mourngale' ? 16 : 6)) * 0.35
         to.rear = -0.3

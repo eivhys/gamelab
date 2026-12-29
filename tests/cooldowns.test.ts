@@ -79,3 +79,13 @@ test('risk without loot is not announced, and swings never get faster', () => {
   expect(closeCall(g, 'a', 7)).toEqual([])
   expect(g.players.a.cooldowns.longsword).toBe(0.5)
 })
+
+test('a searchlight is no close call, because it comes eight times in a row', () => {
+  const g = fight('a')
+  give(g, 'a', 'lance')
+  hitBoss(g, 'a', 'lance', 'horn')
+  g.boss.recent = [{ id: 7, kind: 'slam', zone: { shape: 'circle', at: { x: 0, z: 0 }, r: 1 }, windup: 1, damage: 1 }]
+  expect(closeCall(g, 'a', 7)).not.toEqual([])
+  g.boss.recent = [{ id: 8, kind: 'beam', zone: { shape: 'circle', at: { x: 0, z: 0 }, r: 1 }, windup: 1, damage: 1 }]
+  expect(closeCall(g, 'a', 8)).toEqual([])
+})

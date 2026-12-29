@@ -342,7 +342,11 @@ function strikeBoss(g: Game, p: Player, weapon: Weapon, claimed: HitPart, power:
       g.firstBroken ??= zone
       const side = zone === 'horn' ? 0 : zone === 'tail' ? Math.PI : angleTo(b.pos, p.pos) - b.angle
       // Charges end at the arena edge, so keep the drop where players can walk.
-      addItem(g, DROPS[b.kind][zone], clampToArena(ahead(b.pos, b.angle + side, 3), arenaOf(g) - 1), b.kind === 'cursed' || b.mecha)
+      const drop = DROPS[b.kind][zone]
+      // A curse is more damage, and the skull does none.
+      addItem(g, drop, clampToArena(ahead(b.pos, b.angle + side, 3), arenaOf(g) - 1), (b.kind === 'cursed' || b.mecha) && drop !== 'skull')
+      // A mecha weapon stops the moment its part breaks, so the break knocks a mecha monster over even when it has only just got up.
+      if (b.mecha && g.time >= b.toppledUntil) b.toppleReadyAt = 0
       events.push({ e: 'break', part }, ...topple(g))
       if (monsterOf(b).temper) {
         b.enragedUntil = Math.max(g.time, b.toppledUntil) + CFG.frenzy.time[Object.keys(g.players).length - 1]
@@ -480,7 +484,7 @@ function reward(g: Game, p: Player, kind: 'dodge' | 'greed', cut: number): GameE
 /** Rewards a player who escaped an attack at the last moment. */
 export function closeCall(g: Game, id: string, attackId: number): GameEvent[] {
   const p = g.players[id]
-  if (!fighting(g) || !p || p.statue || p.hurtBy.includes(attackId) || !g.boss.recent.some((a) => a.id === attackId && a.kind !== 'hail')) return []
+  if (!fighting(g) || !p || p.statue || p.hurtBy.includes(attackId) || !g.boss.recent.some((a) => a.id === attackId && a.kind !== 'hail' && a.kind !== 'beam')) return []
   p.hurtBy = [...p.hurtBy, attackId].slice(-20)
   return reward(g, p, 'dodge', dodgeReward(p))
 }
@@ -552,7 +556,8 @@ export function stepFires(g: Game): GameEvent[] {
     const own = lit.filter((f) => f.by === p.id)
     if (!own.length || !due(key)) continue
     const touches = (at: Vec, r: number) => own.some((f) => dist(f.pos, at) <= f.r + r)
-    const power = CFG.weapons.cloak.damage * damageBoost(p, 'cloak') * buff(g, p)
+    const cursed = p.items.some((i) => g.items[i]?.kind === 'cloak' && g.items[i].cursed)
+    const power = CFG.weapons.cloak.damage * (cursed ? CFG.cursedLoot.damage : 1) * damageBoost(p, 'cloak') * buff(g, p)
     const burnt = [
       ...(g.boss.hp > 0 && g.boss.under === null && touches(g.boss.pos, CFG.bossBody) ? strikeBoss(g, p, 'cloak', 'body', power) : []),
       ...Object.values(g.mobs).filter((m) => g.time >= m.emergesAt && touches(m.pos, CFG.swarm.r)).map((m) => strikeMob(g, p, 'cloak', m, power)),

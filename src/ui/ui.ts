@@ -1,6 +1,6 @@
 import './style.css'
 import { CFG, MONSTERS, STARTERS, baseOf, nameOf } from '../game/config'
-import { bestFight, recordFight } from '../record'
+import { bestFight, runRecord } from '../record'
 import { unshielded } from '../game/sim'
 import type { Game, Item, ItemKind, Look, MonsterKind, Part, Player, Starter, UpgradeKind } from '../game/types'
 import { maxHp } from '../game/upgrades'
@@ -56,12 +56,15 @@ const ITEMS: Record<ItemKind, { name: string; text: string }> = {
   charm: { name: 'Healing charm', text: 'Restores 60 health. Works once.' },
   heart: { name: 'Beating heart', text: 'Beats for you once. When you would turn to stone, you get back up with 50 health instead.' },
 }
+/** Each fight is saved as it starts, so a dropped host costs nobody their record. */
+const reach = runRecord()
+let fresh = false
 const PERKS: Partial<Record<ItemKind, string>> = {
   whip: 'Slash. Reaches farther, hits 40% harder, and drags whatever survives to your feet. The boss still comes after you.',
   shield: 'Blunt. Hits 40% harder. Each hit you block makes your next bash 50% stronger, up to three times.',
   lance: 'Pierce. Hits 40% harder. Killing a small monster or stabbing an open wound halves its cooldown.',
 }
-const about = (i: Item) => (i.cursed ? { name: `Cursed ${ITEMS[i.kind].name.toLowerCase()}`, text: PERKS[i.kind] ?? '' } : ITEMS[i.kind])
+const about = (i: Item) => (i.cursed ? { name: `Cursed ${ITEMS[i.kind].name.toLowerCase()}`, text: PERKS[i.kind] ?? `${ITEMS[i.kind].text} Cursed: 40% more damage.` } : ITEMS[i.kind])
 const UPGRADES: Record<UpgradeKind, { name: string; text: string }> = {
   tough: { name: 'Tough', text: '+30 health' },
   strong: { name: 'Strong', text: '+20% starting weapon damage' },
@@ -89,11 +92,11 @@ const PART_NAMES: Record<MonsterKind, Record<Part, string>> = {
 }
 /** What's new about each mecha variant. The cursed Crustjaw's is the Crustjaw's. */
 const MECHA_TIPS: Partial<Record<MonsterKind, string>> = {
-  mourngale: "Stay off the line it dives along, because it burns. Its feathers come three fans in a row, each further around, so don't stop where the first one missed.",
-  stag: 'Its saws come back along the same two lanes, so step out and stay out. Its stampede bounces off the wall once. A tree stops either leg.',
-  gnawdeep: 'When the pale blue pulse spreads, stand still and do nothing until it passes. It leaves mines where it tunnels, so get off its path.',
-  tollkeeper: "Walk ahead of the searchlight as it turns, or dodge through it. When the bell drags you in, get out of the first ring at once.",
-  crustjaw: 'Find the gap in each row of missiles. Its roar ends in flames, so dodge it. Break the shell and horn to tear the weapons off.',
+  mourngale: 'Stay off the line it dives along, because it burns. Its feathers come three fans in a row, each further around. Break the plume to stop the fire, and the ribs to stop the extra fans.',
+  stag: 'Its saws come back along the same two lanes. Its stampede bounces off the wall once, and a tree stops either leg. Break the antlers to stop the saws, and the hind legs to stop the bounce.',
+  gnawdeep: 'When the pale blue pulse appears, stop at once and do nothing until it passes. It leaves mines where it tunnels. Break the snout to stop the pulse, and the tail claw to stop the mines.',
+  tollkeeper: 'Walk ahead of the searchlight as it turns, or dodge through it. When the bell drags you in, get out of the first ring. Break the chain to stop the light, and the bell to stop the pull.',
+  crustjaw: 'Find the gap in each row of missiles. Its roar ends in flames, so dodge away from it. Break the shell to stop the missiles, and the horn to stop the flames.',
 }
 const TIPS: Partial<Record<MonsterKind, string>> = {
   mourngale: 'Run in close when it shrieks. Keep running when quills rain down.',
@@ -252,6 +255,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
         const cursed = !!b.resist && g.time >= b.resistOffUntil
         const called = nameOf(b)
         text(depth, `Fight ${g.stage + 1}`)
+        fresh = reach(g.stage + 1)
         name.setAttribute('aria-label', called)
         text(name, cursed && b.kind === 'cursed' ? garble(called, reducedMotion ? 1 : Math.floor(now * 3)) : called)
         health.set(b.hp / b.maxHp)
@@ -388,8 +392,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     const head = h('tr', {}, ...['Hunter', 'Damage', 'Revives', 'Times petrified'].map((t) => h('th', {}, t)))
     const rows = Object.values(v.game.players).map((p) => h('tr', {}, ...cell(p).map((t) => h('td', {}, t))))
     const fight = v.game.stage + 1
-    // This screen is built once per run, so the record is saved once.
-    const record = recordFight(fight) ? 'New record' : `Best: fight ${bestFight() || fight}`
+    const record = fresh ? 'New record' : `Best: fight ${bestFight() || fight}`
     return {
       el: h('main', { class: 'result panel' },
         h('h1', {}, `Fell in fight ${fight} to ${nameOf(v.game.boss)}`),

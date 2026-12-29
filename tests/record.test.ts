@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { bestFight, recordFight } from '../src/record'
+import { bestFight, recordFight, runRecord } from '../src/record'
 
 function memory() {
   const data: Record<string, string> = {}
@@ -29,4 +29,18 @@ test('a damaged record counts as none', () => {
 test('blocked storage means no record and no error', () => {
   expect(bestFight(broken)).toBe(0)
   expect(recordFight(3, broken)).toBe(false)
+})
+
+test('a run saves each fight as it starts, so a dropped host costs nobody their record', () => {
+  const store = memory()
+  recordFight(2, store)
+  const reach = runRecord(store)
+  expect([reach(1), reach(2)]).toEqual([false, false])
+  expect(reach(3)).toBe(true)
+  expect(bestFight(store)).toBe(3)
+  // The same fight again, every frame.
+  expect(reach(3)).toBe(true)
+  // The next run starts over.
+  expect(reach(1)).toBe(false)
+  expect(bestFight(store)).toBe(3)
 })

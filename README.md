@@ -19,7 +19,7 @@ One player hosts from their browser and everyone else connects directly to it. T
 | Q, E | Use loot |
 | 1, 2 | Swap your first or second loot for the loot you stand on |
 
-A run has no end. It's over when every hunter is a statue, and the fight you reached is your score. The lobby shows the deepest fight this browser has reached.
+A run has no end. It's over when every hunter is a statue, and the fight you reached is your score. The lobby shows the deepest fight this browser has reached. Each fight is saved as it starts, so a dropped connection doesn't cost you the record.
 
 The first four fights always start with Old Crustjaw and end with the Tollkeeper. The two in between are drawn at random from the other four:
 
@@ -36,17 +36,17 @@ From fight 5, you meet variants: the five mecha monsters, and the cursed Crustja
 
 ### Mecha monsters
 
-A mecha monster is faster and more aggressive than the plain one, keeps all its attacks, and carries two weapons. Each weapon is bolted onto a part. Break the part to tear the weapon off, but expect a rage: breaking a part enrages every mecha monster. Mecha monsters drop cursed loot.
+A mecha monster is faster and more aggressive than the plain one, keeps all its attacks, and carries two weapons. Each weapon is bolted onto a part. Break the part to tear the weapon off, but expect a rage: breaking a part knocks a mecha monster over and enrages it. Mecha monsters drop cursed loot: the same item with 40% more damage. The echo skull does no damage, so it's never cursed.
 
 | Mecha monster | Weapon | On its | What to do |
 |---|---|---|---|
 | Crustjaw | Missile barrage: rows of missiles sweep the arena | Shell | Find the gap in each row |
-| Crustjaw | Flame roar: flames follow every roar before the stun ends, and leave a ring of fire | Horn | Dodge or block the roar, or snap a stunned teammate out of it |
+| Crustjaw | Flame roar: flames follow every roar before the stun ends, and leave a ring of fire | Horn | Dodge away from the roar or block it, or snap a stunned teammate out of it |
 | Mourngale | Afterburner: every dive leaves a burning lane along its flight path | Plume | Stay off the line between it and its prey |
 | Mourngale | Feather gatling: three fans of feathers in a row, each further around | Ribs | Move with the sweep |
 | Hollow Stag | Saw antlers: the antlers fly out along two lanes and come back | Antlers | Step out of the lanes and stay out |
 | Hollow Stag | Rocket stampede: it bounces off the wall and comes back once | Hind legs | Lure either leg into a tree |
-| The Gnawdeep | Sonar: a pale blue pulse that hurts anyone who moved, swung, dodged, or used loot since it appeared | Snout | Stand still and do nothing, or hide behind a boulder |
+| The Gnawdeep | Sonar: a pale blue pulse that hurts anyone who moves, swings, dodges, or uses loot after its first half second | Snout | Stop at once and do nothing, or hide behind a boulder |
 | The Gnawdeep | Mines: it leaves mines along its tunnel, and they blow up after 2.5 seconds | Tail claw | Get off its path |
 | The Tollkeeper | Searchlight: a beam that turns around it like a clock hand | Chain | Walk ahead of it, or dodge through it |
 | The Tollkeeper | Magnet toll: the bell drags everyone toward it before the rings spread | Bell | Get out of the first ring at once |
@@ -55,7 +55,7 @@ Cursed Mecha Crustjaw has everything Mecha Crustjaw has, plus the chained charge
 
 Breaking a part off Mourngale, the Hollow Stag, the Gnawdeep, or the Tollkeeper enrages it. Every monster can also end an attack with a second one, more often in a rage. Burst a wound with loot to calm it down.
 
-The cursed Crustjaw drops cursed loot, which hits harder and has a perk. Mourngale, the Hollow Stag, the Gnawdeep, and the Tollkeeper each drop three items of their own. Between fights, everyone picks one of three upgrades for the rest of the run.
+The cursed Crustjaw drops cursed loot, which hits harder and has a perk. Mourngale, the Hollow Stag, the Gnawdeep, and the Tollkeeper each drop three items of their own. Between fights, everyone picks one of three upgrades for the rest of the run. Upgrades stack without a limit, with one exception: the dodge never recharges faster than every half second.
 
 Every monster roars twice per fight, which stuns everyone in the red circle for a second. Dodge through it, block it, or swing next to a stunned teammate to snap them out of it. Tail sweeps, charges, stampedes, rampages, bursts from below, antler tosses, and dives knock you down.
 

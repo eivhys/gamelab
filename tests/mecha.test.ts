@@ -368,3 +368,64 @@ test('a cursed mecha Crustjaw fires its missiles in rows', () => {
   expect(first.kind).toBe('hail')
   expect(g.boss.hail?.left).toBe(CFG.attacks.hail.rows - 1)
 })
+
+/** A monster that has only just got up, which a plain break can't knock over. */
+function steady(g: Game) {
+  g.boss.toppleReadyAt = Infinity
+  return g
+}
+
+test('breaking the shell ends a barrage, even when the monster has only just got up', () => {
+  const g = steady(mecha(fight('a'), 'crustjaw'))
+  g.boss.nextAttackAt = 0
+  run(g, 0.05, () => 0.75)
+  expect(g.boss.hail).not.toBeNull()
+  expect(snap(g, 'shell')).toContainEqual({ e: 'topple' })
+  expect(g.boss.hail).toBeNull()
+  expect(run(g, 8, () => 0.75).filter((a) => a.kind === 'hail')).toEqual([])
+})
+
+test('breaking the ribs ends the gatling between bursts, even when it has only just got up', () => {
+  const g = steady(mecha(fight('a'), 'mourngale'))
+  g.boss.nextAttackAt = 0
+  expect([...run(g, 0.05, volley), ...run(g, 1.25, volley)].length).toBe(2)
+  snap(g, 'shell')
+  expect(run(g, 8, () => 0.1).filter((a) => a.kind === 'volley' && !a.finisher)).toEqual([])
+})
+
+test('breaking the chain ends the searchlight, even when it has only just got up', () => {
+  const g = steady(mecha(fight('a'), 'tollkeeper'))
+  g.boss.nextAttackAt = 0
+  run(g, 0.05, beam)
+  run(g, 1.3, beam)
+  snap(g, 'tail')
+  expect(run(g, 8, beam).filter((a) => a.kind === 'beam')).toEqual([])
+})
+
+test('breaking the horn calls off flames that are already on their way', () => {
+  const g = steady(mecha(fight('a'), 'crustjaw'))
+  const roar = roared(g)
+  expect(run(g, roar.windup + 0.05)[0].kind).toBe('flame')
+  snap(g, 'horn')
+  run(g, 2)
+  expect(g.fires).toEqual([])
+})
+
+test('a break leaves a plain monster on its feet when it has only just got up, and a mecha one down no longer', () => {
+  expect(snap(steady(fight('a')), 'shell')).not.toContainEqual({ e: 'topple' })
+  const g = mecha(fight('a'), 'crustjaw')
+  topple(g)
+  const until = g.boss.toppledUntil
+  g.time += 1
+  expect(snap(g, 'shell')).not.toContainEqual({ e: 'topple' })
+  expect(g.boss.toppledUntil).toBe(until)
+})
+
+test('a mecha monster drops cursed loot, except the skull, which does no damage to curse', () => {
+  const drops = (['horn', 'shell'] as const).flatMap((part) => {
+    const g = mecha(fight('a'), 'gnawdeep')
+    snap(g, part)
+    return Object.values(g.items).filter((i) => i.pos).map((i) => [i.kind, !!i.cursed])
+  })
+  expect(drops).toEqual([['skull', false], ['plate', true]])
+})

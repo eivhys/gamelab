@@ -557,11 +557,19 @@ for (const [what, input] of [['walks', { x: 1 }], ['swings', { attack: true }], 
   test(`sonar hurts a hunter who ${what} during its warning`, () => {
     const { p, run, now } = player()
     p.onAttack(sonar, now())
-    run(0.5)
+    run(0.8)
     run(0.1, input)
-    run(1.5)
+    run(1.2)
     expect(sent.filter((m) => m.t === 'hurt')).toEqual([{ t: 'hurt', attack: 5 }])
   })
+
+test('sonar gives a hunter half a second to stop', () => {
+  const { p, run, now } = player()
+  p.onAttack(sonar, now())
+  run(0.4, { x: 1, attack: true })
+  run(1.7)
+  expect(types()).not.toContain('hurt')
+})
 
 test('a dodge does not carry a loud hunter through sonar', () => {
   const { p, run, now } = player()

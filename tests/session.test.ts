@@ -201,3 +201,15 @@ test('playing again starts guests at the start line, not where they fell', async
   guest.tick(0.05)
   expect(host.game().players[guest.myId].pos.z).toBe(6)
 })
+
+test('guests get the game, but not the list the host checks hits against', async () => {
+  const { host, guests } = await room(1)
+  host.startRun()
+  const attack = { id: 7, kind: 'slam' as const, zone: { shape: 'circle' as const, at: { x: 0, z: 0 }, r: 1 }, windup: 9, damage: 1 }
+  host.game().boss.recent = [attack]
+  host.game().boss.nextAttackAt = Infinity
+  host.tick(0.05)
+  expect(guests[0].game().stage).toBe(0)
+  expect(guests[0].game().boss.recent).toEqual([])
+  expect(host.game().boss.recent).toEqual([attack])
+})
