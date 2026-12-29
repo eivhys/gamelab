@@ -118,3 +118,13 @@ test('twenty picks of any upgrade keep a hunter playable', () => {
     }
   }
 })
+
+test('with every variant built, the cursed mecha Crustjaw waits for the second pool', () => {
+  const all: MonsterKind[] = ['crustjaw', 'mourngale', 'stag', 'gnawdeep', 'tollkeeper']
+  expect(MECHAS).toEqual(all)
+  for (const roll of [0, 0.3, 0.6, 0.99]) {
+    const got = draw(['crustjaw', 'mourngale', 'stag', 'tollkeeper'], all, 12, () => roll)
+    expect(got.slice(0, 6).sort()).toEqual(['cursed', 'mecha crustjaw', 'mecha gnawdeep', 'mecha mourngale', 'mecha stag', 'mecha tollkeeper'])
+    expect(got.slice(6).sort()).toEqual(['mecha crustjaw', 'mecha cursed', 'mecha gnawdeep', 'mecha mourngale', 'mecha stag', 'mecha tollkeeper'])
+  }
+})

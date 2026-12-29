@@ -343,3 +343,28 @@ test('without its bell, a mecha Tollkeeper tolls without the pull', () => {
   g.boss.nextAttackAt = 0
   expect(watch(g, 0.05, toll).map((e) => e.e)).toEqual(['attack'])
 })
+
+test('a cursed mecha Crustjaw has both kits at once', () => {
+  const g = mecha(fight('a'), 'cursed')
+  const monster = monsterOf(g.boss)
+  expect(kinds(g)).toEqual(['slam', 'charge', 'glitch', 'hail', 'roar'])
+  expect(monster.chain?.charge).toEqual([2, 3])
+  expect(monster.swarm?.name).toBe('crustling')
+  expect([monster.walk, monster.gap]).toEqual([MONSTERS.cursed.walk, MONSTERS.cursed.gap])
+  expect([armed(g.boss, 'missiles'), armed(g.boss, 'flame')]).toEqual([true, true])
+  // Its roars come at 60% and 30% of its health.
+  g.boss.hp = g.boss.maxHp * 0.55
+  g.boss.nextAttackAt = 0
+  const [roar] = run(g, 0.05)
+  expect(roar.kind).toBe('roar')
+  expect(run(g, roar.windup + 0.05)[0].kind).toBe('flame')
+})
+
+test('a cursed mecha Crustjaw fires its missiles in rows', () => {
+  const g = mecha(fight('a'), 'cursed')
+  g.boss.nextAttackAt = 0
+  // Odds are slam 0.24, charge 0.21, glitch 0.24, hail 0.21, and roar 0.10.
+  const [first] = run(g, 0.05, () => 0.8)
+  expect(first.kind).toBe('hail')
+  expect(g.boss.hail?.left).toBe(CFG.attacks.hail.rows - 1)
+})

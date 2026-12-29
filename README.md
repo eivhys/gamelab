@@ -32,7 +32,7 @@ The first four fights always start with Old Crustjaw and end with the Tollkeeper
 | The Gnawdeep | Blind, so it hunts whoever makes the most noise. It tunnels after you, bounces off walls, and brings down rocks. At 70% health, it smashes the ground, and the fight moves to a small, dark cave. Boulders stop its charge and its roar, and mushrooms give light when you hit them |
 | The Tollkeeper | Hands that burst up under everyone, tolls that spread in rings, rows of falling graves with a gap in each, and mourners |
 
-From fight 5, you meet variants. Every monster after the fourth has 15% more health and hits 8% harder than the one before it, and your upgrades keep stacking. A beating heart comes with the split after fights 2, 6, 10, and so on.
+From fight 5, you meet variants: the five mecha monsters, and the cursed Crustjaw if you haven't met it yet, in a random order. After that, the order is drawn again, with Cursed Mecha Crustjaw in the cursed Crustjaw's place. Every monster after the fourth has 15% more health and hits 8% harder than the one before it, and your upgrades keep stacking. A beating heart comes with the split after fights 2, 6, 10, and so on.
 
 ### Mecha monsters
 
@@ -50,6 +50,8 @@ A mecha monster is faster and more aggressive than the plain one, keeps all its 
 | The Gnawdeep | Mines: it leaves mines along its tunnel, and they blow up after 2.5 seconds | Tail claw | Get off its path |
 | The Tollkeeper | Searchlight: a beam that turns around it like a clock hand | Chain | Walk ahead of it, or dodge through it |
 | The Tollkeeper | Magnet toll: the bell drags everyone toward it before the rings spread | Bell | Get out of the first ring at once |
+
+Cursed Mecha Crustjaw has everything Mecha Crustjaw has, plus the chained charges, the repeated slam, and the crustlings of the cursed Crustjaw.
 
 Breaking a part off Mourngale, the Hollow Stag, the Gnawdeep, or the Tollkeeper enrages it. Every monster can also end an attack with a second one, more often in a rage. Burst a wound with loot to calm it down.
 
