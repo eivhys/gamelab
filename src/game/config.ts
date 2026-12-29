@@ -310,7 +310,7 @@ export const MECHAS: MonsterKind[] = []
 const MECHA_NAMES: Record<MonsterKind, string> = {
   crustjaw: 'Mecha Crustjaw', cursed: 'Cursed Mecha Crustjaw', mourngale: 'Mecha Mourngale', stag: 'Mecha Stag', gnawdeep: 'Mecha Gnawdeep', tollkeeper: 'Mecha Tollkeeper',
 }
-export const nameOf = (f: Fight): string => (f.mecha ? MECHA_NAMES[f.kind] : MONSTERS[f.kind].name)
+export const nameOf = (f: { kind: MonsterKind; mecha?: boolean }): string => (f.mecha ? MECHA_NAMES[f.kind] : MONSTERS[f.kind].name)
 
 /**
  * The monster after the first four: a variant the team hasn't met in this pool yet.

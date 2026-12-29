@@ -1,5 +1,6 @@
 import './style.css'
-import { CFG, MONSTERS, STARTERS } from '../game/config'
+import { CFG, MONSTERS, STARTERS , nameOf } from '../game/config'
+import { bestFight, recordFight } from '../record'
 import { unshielded } from '../game/sim'
 import type { Game, Item, ItemKind, Look, MonsterKind, Part, Player, Starter, UpgradeKind } from '../game/types'
 import { maxHp } from '../game/upgrades'
@@ -174,12 +175,13 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       }
     })
     const count = h('p')
+    const best = bestFight()
     const go = v.isHost ? button('Start hunt', actions.start, 'main') : h('p', { class: 'wait' }, 'Waiting for the host to start.')
     return {
       el: h('main', { class: 'lobby' },
         h('h1', {}, 'Monster Mash'),
         h('section', { class: 'panel' }, h('h2', {}, 'Your hunter'), h('label', { class: 'row' }, h('span', {}, 'Name'), name), picker('Head', hat, HATS, 'hat'), picker('Body', outfit, OUTFITS, 'outfit'), picker('Weapon', weapon, WEAPONS, 'weapon'), summary),
-        h('section', { class: 'panel invite' }, h('h2', {}, 'Invite friends'), h('div', { class: 'row' }, link, copy), count, go),
+        h('section', { class: 'panel invite' }, h('h2', {}, 'Invite friends'), h('div', { class: 'row' }, link, copy), count, ...(best ? [h('p', { class: 'best' }, `Best: fight ${best}`)] : []), go),
       ),
       update(now) {
         const n = Object.keys(now.game.players).length
@@ -190,6 +192,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
 
   function hud(): Screen {
     const name = h('h2')
+    const depth = h('p', { class: 'depth' })
     const health = bar('boss')
     const resist = h('p', { class: 'resist' })
     const parts = (['tail', 'shell', 'horn'] as const).map((key) => {
@@ -225,7 +228,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     const notice = h('p', { class: 'notice' })
     notice.setAttribute('role', 'status')
     const el = h('main', { class: 'hud' },
-      h('section', { class: 'bossbox' }, name, health.el, resist, h('ul', { class: 'parts' }, ...parts.map((p) => p.el))),
+      h('section', { class: 'bossbox' }, depth, name, health.el, resist, h('ul', { class: 'parts' }, ...parts.map((p) => p.el))),
       notice, swap, team, h('div', { class: 'bottom' }, help, h('div', { class: 'slots' }, ...slots.map((s) => s.el))), ...pads)
     let began = -1
     let armed = -1
@@ -239,8 +242,10 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
         const monster = MONSTERS[b.kind]
         const names = PART_NAMES[b.kind]
         const cursed = !!b.resist && g.time >= b.resistOffUntil
-        name.setAttribute('aria-label', monster.name)
-        text(name, cursed && b.kind === 'cursed' ? garble(monster.name, reducedMotion ? 1 : Math.floor(now * 3)) : monster.name)
+        const called = nameOf(b)
+        text(depth, `Fight ${g.stage + 1}`)
+        name.setAttribute('aria-label', called)
+        text(name, cursed && b.kind === 'cursed' ? garble(called, reducedMotion ? 1 : Math.floor(now * 3)) : called)
         health.set(b.hp / b.maxHp)
         const swarm = Object.values(g.mobs).filter((m) => g.time >= m.emergesAt).length
         if (swarm && swarmed < 0) swarmed = now
@@ -331,7 +336,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       el: h('main', { class: 'split panel' }, h('h1', {}, 'Split the loot'), h('p', {}, 'Claim up to two items. If several of you claim the same one, luck decides. Time left: ', time, '. Next up: ', next), list, h('h2', {}, 'Pick an upgrade'), upgrades, have, h('div', { class: 'row foot' }, ready, waiting)),
       update({ game: g, myId }) {
         text(time, `${Math.max(0, Math.ceil((g.phaseEnds ?? g.time) - g.time))} s`)
-        text(next, MONSTERS[g.run[g.stage + 1] ?? g.boss.kind].name)
+        text(next, nameOf({ kind: g.run[g.stage + 1] ?? g.boss.kind, mecha: g.mecha[g.stage + 1] }))
         const self = g.players[myId]
         for (const u of self?.offers ?? []) {
           let b = picks.get(u)
@@ -374,9 +379,13 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     const cell = (p: Player) => [p.look.name, String(Math.round(p.stats.damage)), String(p.stats.revives), String(p.stats.falls)]
     const head = h('tr', {}, ...['Hunter', 'Damage', 'Revives', 'Times petrified'].map((t) => h('th', {}, t)))
     const rows = Object.values(v.game.players).map((p) => h('tr', {}, ...cell(p).map((t) => h('td', {}, t))))
+    const fight = v.game.stage + 1
+    // This screen is built once per run, so the record is saved once.
+    const record = recordFight(fight) ? 'New record' : `Best: fight ${bestFight() || fight}`
     return {
       el: h('main', { class: 'result panel' },
-        h('h1', {}, `${MONSTERS[v.game.boss.kind].name} wins`),
+        h('h1', {}, `Fell in fight ${fight} to ${nameOf(v.game.boss)}`),
+        h('p', { class: 'best' }, record),
         h('table', {}, h('thead', {}, head), h('tbody', {}, ...rows)),
         v.isHost ? button('Play again', actions.playAgain, 'main') : h('p', {}, 'Waiting for the host to play again.')),
       update() {},

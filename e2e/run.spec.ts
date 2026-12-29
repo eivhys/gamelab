@@ -63,11 +63,11 @@ test('four tabs finish a run', async ({ context }) => {
   await expect(pages[2].locator('.resist')).toContainText('Resist')
 
   // Autoplay doesn't dodge, so keep everyone on their feet.
-  await pages[0].evaluate(() => setInterval(() => {
+  await pages[0].evaluate(() => ((window as any).healing = setInterval(() => {
     for (const p of Object.values((window as any).cursed.session.game().players) as any[]) p.hp = 100
-  }, 100))
+  }, 100)))
   // The two monsters in the middle are drawn at random.
-  const names = { cursed: 'Cursed Crustjaw', mourngale: 'Mourngale', stag: 'Hollow Stag', tollkeeper: 'The Tollkeeper' }
+  const names = { cursed: 'Cursed Crustjaw', mourngale: 'Mourngale', stag: 'Hollow Stag', gnawdeep: 'The Gnawdeep', tollkeeper: 'The Tollkeeper' }
   const run: (keyof typeof names)[] = await pages[3].evaluate(() => (window as any).cursed.session.game().run)
   for (const next of run.slice(2).map((kind) => names[kind])) {
     for (const page of pages) await expect(page.getByText(`Next up: ${next}`)).toBeVisible({ timeout: 25_000 })
@@ -78,7 +78,18 @@ test('four tabs finish a run', async ({ context }) => {
     }
     for (const page of pages) await expect(page.getByRole('heading', { name: next })).toBeVisible()
   }
-  for (const page of pages) await expect(page.getByText('Monsters mashed')).toBeVisible({ timeout: 25_000 })
+  // The run goes on after the Tollkeeper, until the team falls.
+  for (const page of pages) await expect(page.getByText('Next up:')).toBeVisible({ timeout: 25_000 })
+  for (const page of pages) await page.getByRole('button', { name: 'Ready', exact: true }).click()
+  for (const page of pages) await expect(page.getByText('Fight 5')).toBeVisible()
+  await pages[0].evaluate(() => {
+    clearInterval((window as any).healing)
+    const g = (window as any).cursed.session.game()
+    for (const p of Object.values(g.players) as any[]) Object.assign(p, { hp: 0, statue: true, autoRevive: false })
+  })
+  for (const page of pages) await expect(page.getByRole('heading', { name: /Fell in fight \d+ to / })).toBeVisible({ timeout: 25_000 })
+  // The tabs share one browser's storage, so only the first one to get here sets the record.
+  await expect(pages[2].getByText(/New record|Best: fight \d+/)).toBeVisible()
   await pages[0].getByRole('button', { name: 'Play again' }).click()
   await expect(pages[3].getByText('Waiting for the host to start.')).toBeVisible()
   expect(errors).toEqual([])
