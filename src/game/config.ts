@@ -129,6 +129,10 @@ export const CFG = {
     /** Follows a mecha Crustjaw's roar, sooner than the stun ends. `ring` is how far out it leaves fire. */
     flame: { r: 7, windup: 0.7, damage: 35, ring: 5 },
     bite: { r: 0.95, windup: 0.7, damage: 8 },
+    /** Covers the arena, and hurts only hunters who did anything since the warning appeared. */
+    sonar: { windup: 1.6, damage: 30 },
+    /** Left behind while tunneling, one every `every` seconds. */
+    mine: { r: 1.6, windup: 2.5, damage: 30, every: 0.4 },
   } satisfies Record<AttackKind, { windup: number; damage: number; [k: string]: number | number[] | number[][] }>,
   /** Odds that an attack leads into another one, normally and in a rage, and how much shorter the second one's warning is. */
   combo: { odds: [0.25, 0.75], windup: 0.8 },
@@ -219,7 +223,7 @@ export type Monster = {
   /** Seconds of rest between attacks. */
   gap: number
   /** Attacks and their odds. All of them also sweep their tail at anyone behind. */
-  moves: [Exclude<AttackKind, 'bite' | 'sweep' | 'flame'>, number][]
+  moves: [Exclude<AttackKind, 'bite' | 'sweep' | 'flame' | 'mine'>, number][]
   /** Roars at these parts of its health. */
   roars: number[]
   /** Below this part of its health, it rests less and winds up faster. */
@@ -233,7 +237,7 @@ export type Monster = {
   /** Goes wild after a part breaks. */
   temper?: true
   /** What an attack, or the last of a chain of them, can lead into. */
-  combos: Partial<Record<AttackKind, Exclude<AttackKind, 'bite' | 'hail' | 'burrow' | 'flame'>>>
+  combos: Partial<Record<AttackKind, Exclude<AttackKind, 'bite' | 'hail' | 'burrow' | 'flame' | 'sonar' | 'mine'>>>
   /** How many of an attack come in a row, normally and in a rage. */
   chain?: Partial<Record<AttackKind, [number, number]>>
   /** Calls small monsters at these parts of its health. */
@@ -311,7 +315,7 @@ export function stageOf(stage: number): { hp: number; damage: number } {
 /** The cursed Crustjaw is the same animal as the plain one. */
 export const baseOf = (kind: MonsterKind): Exclude<MonsterKind, 'cursed'> => (kind === 'cursed' ? 'crustjaw' : kind)
 /** Monsters that have a mecha variant. */
-export const MECHAS: MonsterKind[] = ['crustjaw', 'mourngale', 'stag']
+export const MECHAS: MonsterKind[] = ['crustjaw', 'mourngale', 'stag', 'gnawdeep']
 /** Which monster carries each mecha weapon, and on which part. Breaking the part takes the weapon away. */
 export const MECHA: Record<Ability, { on: Exclude<MonsterKind, 'cursed'>; part: Part }> = {
   missiles: { on: 'crustjaw', part: 'shell' }, flame: { on: 'crustjaw', part: 'horn' },

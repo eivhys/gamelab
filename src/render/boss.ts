@@ -20,7 +20,7 @@ const BRONZE = 0xffd890
 const STEEL = new THREE.Color(0x8e9bb0)
 const STRIKES: Record<AttackKind, [Sound, number]> = {
   slam: ['slam', 0.35], glitch: ['slam', 0.35], charge: ['slam', 0.4], stampede: ['slam', 0.5], rampage: ['slam', 0.5], burrow: ['slam', 0.5], toss: ['whoosh', 0.25], sweep: ['whoosh', 0.12], dive: ['slam', 0.45],
-  volley: ['whoosh', 0.15], shriek: ['shriek', 0.35], grasp: ['slam', 0.25], toll: ['toll', 0.3], bite: ['snap', 0], roar: ['roar', 0], hail: ['crunch', 0.14], flame: ['burn', 0.3],
+  volley: ['whoosh', 0.15], shriek: ['shriek', 0.35], grasp: ['slam', 0.25], toll: ['toll', 0.3], bite: ['snap', 0], roar: ['roar', 0], hail: ['crunch', 0.14], flame: ['burn', 0.3], sonar: ['shriek', 0.2], mine: ['slam', 0.3],
 }
 const rushes = (kind: string) => kind === 'charge' || kind === 'stampede' || kind === 'rampage'
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -127,6 +127,10 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       if (look === 'stag') effects.sparks(new THREE.Vector3(zone.at.x, 0.5, zone.at.z), GHOSTFIRE, 8, 5, 0.2)
       return
     }
+    if (kind === 'sonar') {
+      for (const i of [0, 1, 2, 3]) effects.ring(here(), RISK_BLUE, 1, CFG.arena, 0.7, 0.3, i * 0.12)
+      return
+    }
     if (zone.shape === 'circle' && kind === 'flame') {
       // Ghost fire, like every other flame in the game.
       for (const i of [0, 1, 2, 3]) effects.ring(zone.at, i % 2 ? PALE : GHOSTFIRE, 1, zone.r, 0.5, 0.25 + i * 0.3, i * 0.06)
@@ -208,7 +212,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       to.rear = -0.35 * smooth(t)
       to.headX = 0.3 * t
       to.yaw = reducedMotion ? 0 : Math.sin(now * 30) * 0.05 * t
-    } else if (kind === 'shriek' || kind === 'roar' || kind === 'flame') {
+    } else if (kind === 'shriek' || kind === 'roar' || kind === 'flame' || kind === 'sonar') {
       // Rears back and breathes in.
       to.headX = -0.75 * smooth(t)
       to.rear = -0.2 * smooth(t)
@@ -647,7 +651,10 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
     },
 
     onEvent(e: GameEvent, now: number) {
-      if (e.e === 'attack' && e.attack.kind === 'hail') {
+      if (e.e === 'attack' && e.attack.kind === 'mine') {
+        // It lays these while it tunnels, so they go off without any body language.
+        falling.push({ attack: e.attack, lands: now + e.attack.windup })
+      } else if (e.e === 'attack' && e.attack.kind === 'hail') {
         act = null
         if (!falling.length) roar(now)
         falling.push({ attack: e.attack, lands: now + e.attack.windup })

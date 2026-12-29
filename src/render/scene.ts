@@ -7,7 +7,7 @@ import type { Attack, Game, GameEvent, HitPart, Item, MonsterKind, Player, Vec, 
 import { COLORS, ORANGE, arenaTree, boulderModel, caveScenery, crustlingModel, dispose, hunterModel, lootModel, scenery } from './models'
 import type { Sound } from '../audio'
 import { type BossHooks, createBoss, dropY } from './boss'
-import { GHOSTFIRE, fallingModel, mournerModel } from './monsters'
+import { GHOSTFIRE, fallingModel, mineModel, mournerModel } from './monsters'
 import { createEffects } from './effects'
 import { FOG, createRetroRenderer } from './retro'
 
@@ -18,6 +18,7 @@ type Warning = { attack: Attack; start: number; group: THREE.Group; grow(t: numb
 type Debris = { model: THREE.Object3D; v: THREE.Vector3; spin: number; until: number }
 
 const RED = 0xff2a1c
+const PING = 0x9fe8ff
 const CAVE = 0x07060c
 const HEAL = 0x7dffb0
 const RISK = 0x7fe8ff
@@ -33,17 +34,17 @@ const ease = (dt: number) => 1 - Math.exp(-dt / 0.08)
 const flat = (color: number, opacity: number) =>
   new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false, side: THREE.DoubleSide })
 
-/** The red ground of an attack. `grow` fills it up from 0 to 1. */
-function zoneModel(z: Zone): { group: THREE.Group; grow(t: number): void } {
+/** The red ground of an attack. `grow` fills it up from 0 to 1. Sonar is pale blue instead, because the answer to it isn't to move. */
+function zoneModel(z: Zone, color = RED): { group: THREE.Group; grow(t: number): void } {
   const g = new THREE.Group()
   if (z.shape === 'many') {
-    const all = z.zones.map(zoneModel)
+    const all = z.zones.map((one) => zoneModel(one, color))
     g.add(...all.map((one) => one.group))
     return { group: g, grow: (t) => all.forEach((one) => one.grow(t)) }
   }
   const fill = new THREE.Group()
   const lay = (geo: THREE.BufferGeometry, opacity: number, y: number) => {
-    const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), flat(RED, opacity))
+    const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), flat(color, opacity))
     m.position.y = y
     return m
   }
@@ -627,7 +628,11 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     event(e: GameEvent, now: number) {
       rig.onEvent(e, now)
       if (e.e === 'attack' || e.e === 'bite') {
-        const ground = zoneModel(e.attack.zone)
+        const ground = zoneModel(e.attack.zone, e.attack.kind === 'sonar' ? PING : RED)
+        if (e.attack.kind === 'mine') {
+          // The warning's group already sits at the zone's middle.
+          ground.group.add(mineModel())
+        }
         const z = e.attack.kind === 'hail' ? rain(ground, e.attack.zone, rig === rigs.tollkeeper ? 'grave' : rig === rigs.stag ? 'branch' : rig === rigs.gnawdeep ? 'boulder' : rig === rigs.crustjaw ? 'missile' : 'quill') : ground
         scene.add(z.group)
         warnings.push({ attack: e.attack, start: now, ...z })

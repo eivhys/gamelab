@@ -5,7 +5,7 @@ import type { Ability, Boss } from './types'
 export const armed = (b: Boss, a: Ability): boolean => b.mecha && baseOf(b.kind) === MECHA[a].on && b.parts[MECHA[a].part] > 0
 
 /** Attacks that a weapon adds to its monster's own, and their odds before they're scaled. */
-const MOVES: Partial<Record<Ability, Monster['moves'][number]>> = { missiles: ['hail', 0.3], flame: ['roar', 0.15] }
+const MOVES: Partial<Record<Ability, Monster['moves'][number]>> = { missiles: ['hail', 0.3], flame: ['roar', 0.15], sonar: ['sonar', 0.25] }
 
 /** The monster's numbers and attacks as they are right now. A mecha one is faster, always has a temper, and uses the weapons it has left. */
 export function monsterOf(b: Boss): Monster {

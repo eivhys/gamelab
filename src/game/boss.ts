@@ -24,7 +24,7 @@ function chooseTarget(g: Game): Prey | undefined {
 export function topple(g: Game, tree?: Tree): GameEvent[] {
   const b = g.boss
   if (!tree && g.time < b.toppleReadyAt) return []
-  b.recent = b.recent.filter((a) => a.id !== b.attack?.id && a.kind !== 'hail')
+  b.recent = b.recent.filter((a) => a.id !== b.attack?.id && a.kind !== 'hail' && a.kind !== 'mine')
   b.hail = null
   b.attack = null
   // A tree only interrupts a stampede.
@@ -80,7 +80,7 @@ function chooseLoner(g: Game, target: Prey): Prey {
   return up.length < 2 ? target : up.reduce((a, b) => (apart(b) > apart(a) ? b : a))
 }
 
-type Move = Exclude<AttackKind, 'bite' | 'hail' | 'flame'>
+type Move = Exclude<AttackKind, 'bite' | 'hail' | 'flame' | 'mine'>
 
 /** Whether its hail comes in rows with a gap: graves, or a mecha Crustjaw's missiles. */
 const inRows = (b: Game['boss']) => b.kind === 'tollkeeper' || (b.mecha && baseOf(b.kind) === 'crustjaw')
@@ -141,6 +141,8 @@ function aimAt(g: Game, kind: Move, target: Prey, raging: boolean, left: number)
     }
     case 'roar':
       return { shape: 'circle', at, r: b.kind === 'gnawdeep' ? a.roar.loud : a.roar.r }
+    case 'sonar':
+      return { shape: 'circle', at: { x: 0, z: 0 }, r: arenaOf(g) + 0.5 }
     case 'shriek':
       return { shape: 'ring', at, inner: a.shriek.inner, r: a.shriek.r }
     case 'grasp':
@@ -165,12 +167,19 @@ function chooseMove(g: Game, rng: Rng): Move | 'hail' {
   return (moves.find(([, odds]) => (roll -= odds) < 0) ?? moves.at(-1)!)[0]
 }
 
-function begin(g: Game, kind: AttackKind, zone: Zone, windup: number, echo = false): GameEvent {
+/** Warns of an attack without making it what the boss is busy with. */
+function warn(g: Game, kind: AttackKind, zone: Zone, windup: number, echo = false): Attack {
   const damage = Math.round(CFG.attacks[kind].damage * stageOf(g.stage).damage)
   const attack: Attack = { id: g.nextId++, kind, zone, windup, damage, ...(echo && { echo }) }
+  // Long enough for a tunnel's worth of mines on top of everything else.
+  g.boss.recent = [...g.boss.recent, attack].slice(-40)
+  return attack
+}
+
+function begin(g: Game, kind: AttackKind, zone: Zone, windup: number, echo = false): GameEvent {
+  const attack = warn(g, kind, zone, windup, echo)
   g.boss.attack = attack
   g.boss.attackEnds = g.time + windup
-  g.boss.recent = [...g.boss.recent, attack].slice(-20)
   return { e: 'attack', attack }
 }
 
@@ -235,9 +244,11 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
       b.angle = angleTo(b.pos, prey.pos)
       b.pos = clampToArena(dist(b.pos, prey.pos) <= pace ? { ...prey.pos } : ahead(b.pos, b.angle, pace), arenaOf(g))
     }
+    const { r, windup, every } = CFG.attacks.mine
+    const mines: GameEvent[] = armed(b, 'mines') && Math.floor(g.time / every) > Math.floor((g.time - dt) / every) ? [{ e: 'attack', attack: warn(g, 'mine', { shape: 'circle', at: { ...b.pos }, r }, windup) }] : []
     const close = prey && dist(b.pos, prey.pos) < 0.3 && g.time >= b.under - CFG.burrow.time + CFG.burrow.least
-    if (g.time < b.under && !close) return []
-    return [begin(g, 'burrow', { shape: 'circle', at: { ...b.pos }, r: CFG.attacks.burrow.r }, CFG.attacks.burrow.windup * (rage?.windup ?? 1))]
+    if (g.time < b.under && !close) return mines
+    return [...mines, begin(g, 'burrow', { shape: 'circle', at: { ...b.pos }, r: CFG.attacks.burrow.r }, CFG.attacks.burrow.windup * (rage?.windup ?? 1))]
   }
   const done = b.attack
   if (done) {

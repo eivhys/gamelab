@@ -209,7 +209,7 @@ function stag(fx: Fx): THREE.Group {
 
 /** Too deep for eyes, it grew a hand where its face should be. Another drags behind it. */
 function gnawdeep(fx: Fx): THREE.Group {
-  const { m, part, gash } = paints(fx)
+  const { m, part, gash, steel, gun } = paints(fx)
   const hide = m(0x5b4a58)
   const belly = m(0x8c7078)
   const dark = m(0x140e18)
@@ -257,6 +257,9 @@ function gnawdeep(fx: Fx): THREE.Group {
     const r = i % 2 ? 0.95 : 1.2
     return group('', limb([x * 0.36, 1.45 + y * 0.36, 2.65], [x * r * 0.85, 1.45 + y * r * 0.85, 3], 0.14, 0.1, finger, 5), limb([x * r * 0.85, 1.45 + y * r * 0.85, 3], [x * r * 0.95, 1.45 + y * r * 0.95, 3.45], 0.1, 0.02, tip, 5))
   }))
+  // Mecha weapons: a sonar dish over the snout, and a mine layer on the tail claw.
+  horn.add(group('mecha-horn', limb([0, 2.75, 2.5], [0, 2.95, 2.75], 0.75, 0.2, steel, 10), limb([0, 2.2, 2.4], [0, 2.8, 2.55], 0.1, 0.1, gun, 5), limb([0, 2.95, 2.75], [0, 3.2, 3.05], 0.05, 0.05, gun, 4), ball([0, 3.22, 3.08], 0.1, m(0xe8ffff, 0x9fe8ff, 1.6), 5)))
+  tail.add(group('mecha-tail', box([0, 0.3, -0.5], [0.8, 0.5, 0.9], steel), ...both((s) => [ball([s * 0.25, 0.3, -1], [0.2, 0.2, 0.12], gun, 6)])))
   const glow = m(0xffe6b0, 0xffb860, 0.9)
   // There are no eyes. What lights up is its throat.
   const eyes = group('eyes', ball([0, 1.45, 2.62], [0.2, 0.2, 0.1], glow, 6))
@@ -380,6 +383,11 @@ export function mournerModel(fx: Pick<RetroOptions, 'glitch' | 'flash'>): THREE.
     ball([0, 0.79, 0.14], [0.2, 0.22, 0.18], dark, 6), ...both((s) => [ball([s * 0.08, 0.83, 0.31], [0.04, 0.055, 0.03], flame, 4)]),
     ...both((s) => [group(`claw${s}`, limb([s * 0.22, 0.6, 0.1], [s * 0.3, 0.5, 0.45], 0.09, 0.06, hood, 4), ...[-0.06, 0, 0.06].map((t) => limb([s * 0.3 + t, 0.5, 0.45], [s * 0.3 + t * 1.6, 0.42, 0.68], 0.03, 0.005, pale, 3)))]),
     limb([0.3, 0.5, 0.52], [0.3, 0.78, 0.52], 0.06, 0.055, pale, 5), ball([0.3, 0.88, 0.52], [0.055, 0.1, 0.055], flame, 5))
+}
+
+/** What a mecha Gnawdeep leaves in its tunnel. */
+export function mineModel(): THREE.Group {
+  return group('mine', ball([0, 0.2, 0], [0.5, 0.32, 0.5], retro(0x2a2f3a, {}), 7), ...[0, 1, 2, 3, 4].map((i) => limb([Math.sin(i * 1.26) * 0.42, 0.22, Math.cos(i * 1.26) * 0.42], [Math.sin(i * 1.26) * 0.62, 0.3, Math.cos(i * 1.26) * 0.62], 0.07, 0.01, retro(0x9aa8b8, {}), 4)), ball([0, 0.5, 0], 0.11, retro(0xe8ffff, { glow: 0x9fe8ff, glowPower: 1.6 }), 5))
 }
 
 /** What the later monsters rain on the arena. */

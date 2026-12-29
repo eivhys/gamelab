@@ -541,3 +541,32 @@ test('you cannot move while you fall into the cave', () => {
   run(0.3, { x: 1 })
   expect(p.pos.x).toBeCloseTo(from.x)
 })
+
+const sonar: Attack = { id: 5, kind: 'sonar', zone: { shape: 'circle', at: { x: 0, z: 0 }, r: 12.5 }, windup: 1.6, damage: 30 }
+
+test('sonar spares a hunter who stands still', () => {
+  const { p, run, now } = player()
+  run(0.5, { x: 1, attack: true })
+  p.onAttack(sonar, now())
+  run(2)
+  expect(types()).not.toContain('hurt')
+  expect(types()).not.toContain('closecall')
+})
+
+for (const [what, input] of [['walks', { x: 1 }], ['swings', { attack: true }], ['dodges', { dodge: true }], ['uses loot', { q: true }]] as const)
+  test(`sonar hurts a hunter who ${what} during its warning`, () => {
+    const { p, run, now } = player()
+    p.onAttack(sonar, now())
+    run(0.5)
+    run(0.1, input)
+    run(1.5)
+    expect(sent.filter((m) => m.t === 'hurt')).toEqual([{ t: 'hurt', attack: 5 }])
+  })
+
+test('a dodge does not carry a loud hunter through sonar', () => {
+  const { p, run, now } = player()
+  p.onAttack(sonar, now())
+  run(1.5)
+  run(0.2, { dodge: true, x: 1 })
+  expect(sent.filter((m) => m.t === 'hurt')).toEqual([{ t: 'hurt', attack: 5 }])
+})

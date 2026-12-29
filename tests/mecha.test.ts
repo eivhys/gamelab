@@ -239,3 +239,48 @@ test('a topple calls off the second leg', () => {
   run(g, 2)
   expect(g.fires.length).toBeLessThanOrEqual(fires)
 })
+
+test('sonar is one of a mecha Gnawdeep\'s attacks until its snout breaks', () => {
+  const g = mecha(fight('a'), 'gnawdeep')
+  expect(kinds(g)).toContain('sonar')
+  g.boss.nextAttackAt = 0
+  // Odds are burrow 0.28, rampage 0.2, hail 0.2, roar 0.12, and sonar 0.2.
+  const [ping] = run(g, 0.05, () => 0.9)
+  expect(ping).toMatchObject({ kind: 'sonar', windup: 1.6, zone: { shape: 'circle', at: { x: 0, z: 0 }, r: CFG.arena + 0.5 } })
+  g.boss.parts.horn = 0
+  expect(kinds(g)).not.toContain('sonar')
+})
+
+function tunnel(g: Game, seconds: number) {
+  g.boss.pos = { x: 0, z: -11 }
+  g.players.a.pos = { x: 0, z: 11 }
+  g.boss.under = g.time + CFG.burrow.time
+  return run(g, seconds)
+}
+
+test('a tunneling mecha Gnawdeep leaves mines along its path', () => {
+  const g = mecha(fight('a'), 'gnawdeep')
+  const mines = tunnel(g, 1.2)
+  expect(mines.map((a) => [a.kind, a.windup])).toEqual([['mine', 2.5], ['mine', 2.5], ['mine', 2.5]])
+  const at = mines.map((a) => (a.zone.shape === 'circle' ? a.zone.at.z : NaN))
+  expect(at[0]).toBeLessThan(at[1])
+  expect(at[1]).toBeLessThan(at[2])
+  // Laying mines doesn't interrupt the tunneling.
+  expect(g.boss.attack).toBeNull()
+  expect(g.boss.under).not.toBeNull()
+  expect(g.boss.recent.filter((a) => a.kind === 'mine').length).toBe(3)
+})
+
+test('without its tail claw, a mecha Gnawdeep leaves no mines', () => {
+  const g = mecha(fight('a'), 'gnawdeep')
+  g.boss.parts.tail = 0
+  expect(tunnel(g, 1.2)).toEqual([])
+})
+
+test('a topple defuses the mines', () => {
+  const g = mecha(fight('a'), 'gnawdeep')
+  tunnel(g, 1.2)
+  g.boss.under = null
+  topple(g)
+  expect(g.boss.recent.filter((a) => a.kind === 'mine')).toEqual([])
+})

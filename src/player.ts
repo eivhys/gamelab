@@ -21,7 +21,8 @@ const BLOCKED: AttackKind[] = ['roar', 'shriek', 'volley']
 /** Your own hunter: moves instantly on your screen and decides whether attacks hit you. */
 export function createLocalPlayer(session: Session) {
   let phase: Phase | undefined
-  let pending: { attack: Attack; lands: number; inside: number }[] = []
+  /** `loud` is whether you did anything since a sonar's warning appeared. */
+  let pending: { attack: Attack; lands: number; inside: number; loud?: boolean }[] = []
   let dash: { angle: number; speed: number; until: number; lance: string | null; weapon?: 'lance' | 'beak' | 'hooves' | 'claws'; hit: boolean; from: Vec } | null = null
   let dodgeReady = 0
   let askedForLoot = 0
@@ -236,11 +237,18 @@ export function createLocalPlayer(session: Session) {
             p.id !== session.myId && p.blocking && !p.statue &&
             dist(p.pos, me.pos) <= CFG.blockRadius && dist(p.pos, boss.pos) < dist(me.pos, boss.pos),
         )
+      const loud = !!(input.x || input.z || input.attack || input.dodge || input.q || input.e || dash)
       pending = pending.filter((hit) => {
         const inside = inZone(me.pos, hit.attack.zone)
         if (inside) hit.inside = now
+        if (hit.attack.kind === 'sonar') hit.loud ||= loud
         if (now < hit.lands) return true
         const { id } = hit.attack
+        if (hit.attack.kind === 'sonar') {
+          // It finds whoever made a sound, however they move when it arrives. Boulders and shields still stop it.
+          if (inside && hit.loud && !sheltered() && !covered(g, me.pos)) session.send({ t: 'hurt', attack: id })
+          return false
+        }
         if (inside && !me.dodging) {
           if (!sheltered() && BLOCKED.includes(hit.attack.kind) && covered(g, me.pos)) return false
           if (!sheltered()) session.send({ t: 'hurt', attack: id })

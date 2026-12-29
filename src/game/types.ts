@@ -66,7 +66,7 @@ export type Zone =
   | { shape: 'many'; zones: Zone[] }
   | { shape: 'arc'; at: Vec; angle: number; half: number; r: number }
 
-export type AttackKind = 'slam' | 'charge' | 'stampede' | 'rampage' | 'burrow' | 'toss' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'hail' | 'roar' | 'bite' | 'flame'
+export type AttackKind = 'slam' | 'charge' | 'stampede' | 'rampage' | 'burrow' | 'toss' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'hail' | 'roar' | 'bite' | 'flame' | 'sonar' | 'mine'
 export type Attack = {
   id: number
   kind: AttackKind
