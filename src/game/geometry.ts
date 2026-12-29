@@ -73,6 +73,7 @@ export const tailInReach = (boss: Boss, from: Vec, reach: number, down = false) 
 
 /** What a swing hits: the body or the tail, whichever is closer to the aim, or null for a miss. */
 export function struck(boss: Boss, from: Vec, aim: number, reach: number, spread: number, down = false): HitPart | null {
+  if (boss.under !== null) return null
   const off = (at: Vec) => Math.abs(turn(angleTo(from, at), aim))
   const { at, t } = along(boss, from, down)
   const body = bodyInReach(boss, from, reach, down) ? off(at) : Infinity

@@ -183,12 +183,12 @@ function chain(g: Game, during: () => void = () => {}) {
 }
 
 test('the cursed boss chains 2 charges, or 3 below half health, each aimed again and with less warning', () => {
-  const calm = chain(cursed())
+  const calm = chain(cursed()).filter((a) => !a.finisher)
   expect(calm.map((a) => a.kind)).toEqual(['charge', 'charge'])
   const g = cursed()
   g.boss.hp = g.boss.maxHp * 0.4
   g.boss.roars = 1 // Already roared.
-  const angry = chain(g)
+  const angry = chain(g).filter((a) => !a.finisher)
   expect(angry.map((a) => a.kind)).toEqual(['charge', 'charge', 'charge'])
   for (const next of angry.slice(1)) expect(next.windup).toBeLessThan(angry[0].windup)
   const starts = angry.map((a) => a.zone.shape === 'lane' && a.zone.from)

@@ -2,8 +2,8 @@ import { CFG, STARTERS } from './game/config'
 import { ahead, angleTo, autoAim, clampToArena, dist, inZone, mobsInReach, struck } from './game/geometry'
 import { slotFor } from './game/loot'
 import { fighting, reachOf } from './game/sim'
-import { clearOfTrees } from './game/terrain'
-import type { Attack, Item, Phase, Vec, Weapon } from './game/types'
+import { arenaOf, clearOfTrees, covered } from './game/terrain'
+import type { Attack, AttackKind, Item, Phase, Vec, Weapon } from './game/types'
 import { cooldownOf, dodgeCooldown, walkSpeed } from './game/upgrades'
 import type { Session } from './net/session'
 
@@ -14,13 +14,15 @@ export type Input = { x: number; z: number; aim: Vec | null; attack: boolean; do
 const STICK = 46
 
 /** Half-angle in front of the player that each weapon covers. */
-const SPREAD = { longsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8, fan: Math.PI, cage: Math.PI, chain: 0.6, grave: 1.2, bell: Math.PI, bow: 0.3, hooves: Math.PI }
+const SPREAD = { longsword: 1.2, hammer: 1.2, flail: 1.2, lantern: 1.2, shield: 1.2, whip: 1.8, fan: Math.PI, cage: Math.PI, chain: 0.6, grave: 1.2, bell: Math.PI, bow: 0.3, hooves: Math.PI, claws: Math.PI, plate: 0.5 }
+/** Boulders stop these. */
+const BLOCKED: AttackKind[] = ['roar', 'shriek', 'volley']
 
 /** Your own hunter: moves instantly on your screen and decides whether attacks hit you. */
 export function createLocalPlayer(session: Session) {
   let phase: Phase | undefined
   let pending: { attack: Attack; lands: number; inside: number }[] = []
-  let dash: { angle: number; speed: number; until: number; lance: string | null; weapon?: 'lance' | 'beak' | 'hooves'; hit: boolean; from: Vec } | null = null
+  let dash: { angle: number; speed: number; until: number; lance: string | null; weapon?: 'lance' | 'beak' | 'hooves' | 'claws'; hit: boolean; from: Vec } | null = null
   let dodgeReady = 0
   let askedForLoot = 0
   /** When each item (by id) or starting weapon (by name) can be used again. */
@@ -102,7 +104,7 @@ export function createLocalPlayer(session: Session) {
       }
       if (stun && (now >= stun.until || self.statue)) stun = null
       // Keys held through a stun count again when it ends.
-      if (stun) input = { ...input, x: 0, z: 0, attack: false, dodge: false, q: false, e: false, swap: null }
+      if (stun || (g.caveAt !== null && g.time < g.caveAt)) input = { ...input, x: 0, z: 0, attack: false, dodge: false, q: false, e: false, swap: null }
       const before = held
       held = input
       if (!fighting(g)) return
@@ -146,7 +148,7 @@ export function createLocalPlayer(session: Session) {
       }
 
       if (dash && now >= dash.until - 1e-9) {
-        if (dash.weapon === 'hooves') strike('hooves', SPREAD.hooves, dash.lance!)
+        if (dash.weapon === 'hooves' || dash.weapon === 'claws') strike(dash.weapon, SPREAD[dash.weapon], dash.lance!)
         else if (dash.lance && !dash.hit) lance(dash, true)
         dash = null
       }
@@ -170,13 +172,13 @@ export function createLocalPlayer(session: Session) {
           if (pressed(k)) session.send({ t: 'charm' })
         } else if (kind === 'bow') {
           if (input[k] && !drawn && !raised && me.cooldown(id, now) === 0) drawn = { id, since: now }
-        } else if (kind === 'cloak') {
+        } else if (kind === 'cloak' || kind === 'skull') {
           if (pressed(k) && me.cooldown(id, now) === 0) announce(kind, id)
         } else if (kind !== 'shield' && pressed(k) && me.cooldown(id, now) === 0) {
-          if (kind !== 'lance' && kind !== 'beak' && kind !== 'hooves') swing(kind, id)
+          if (kind !== 'lance' && kind !== 'beak' && kind !== 'hooves' && kind !== 'claws') swing(kind, id)
           else if (!dash) {
             announce(kind, id)
-            const { distance, time } = kind === 'hooves' ? CFG.hooves : CFG.lanceDash
+            const { distance, time } = kind === 'hooves' ? CFG.hooves : kind === 'claws' ? CFG.claws : CFG.lanceDash
             dash = { angle: me.aim, speed: distance / time, until: now + time, lance: id, weapon: kind, hit: false, from: me.pos }
           }
         }
@@ -207,23 +209,25 @@ export function createLocalPlayer(session: Session) {
         }
         dodgeReady = now + dodgeCooldown(self)
       }
-      // The gale beak carries you through attacks.
+      // The gale beak and the claws carry you through attacks.
       me.dodging = !!dash && dash.weapon !== 'lance' && dash.weapon !== 'hooves'
 
       if (stun && now < stun.slideUntil) me.pos = ahead(me.pos, stun.angle, (CFG.stun.push / CFG.stun.pushTime) * dt)
       else if (dash) {
         me.pos = ahead(me.pos, dash.angle, dash.speed * dt)
-        if (dash.lance && !dash.hit && dash.weapon !== 'hooves') lance(dash, false)
+        // Digging ends right below the boss.
+        if (dash.weapon === 'claws' && boss.under === null && dist(me.pos, boss.pos) < 0.5) dash.speed = 0
+        if (dash.lance && !dash.hit && dash.weapon !== 'hooves' && dash.weapon !== 'claws') lance(dash, false)
       } else {
         const length = Math.hypot(input.x, input.z)
         const speed = walkSpeed(self) * (me.blocking || drawn ? 0.5 : 1) * dt
         if (length) me.pos = { x: me.pos.x + (input.x / length) * speed, z: me.pos.z + (input.z / length) * speed }
         const d = dist(me.pos, boss.pos)
-        if (d < CFG.bossBody) me.pos = ahead(boss.pos, d ? angleTo(boss.pos, me.pos) : 0, CFG.bossBody)
+        if (d < CFG.bossBody && boss.under === null) me.pos = ahead(boss.pos, d ? angleTo(boss.pos, me.pos) : 0, CFG.bossBody)
       }
-      // The hooves leap over trees.
-      if (dash?.weapon !== 'hooves') me.pos = clearOfTrees(g, me.pos, CFG.hunterR)
-      me.pos = clampToArena(me.pos, CFG.arena)
+      // The hooves leap over trees, and the claws dig under them.
+      if (dash?.weapon !== 'hooves' && dash?.weapon !== 'claws') me.pos = clearOfTrees(g, me.pos, CFG.hunterR)
+      me.pos = clampToArena(me.pos, arenaOf(g))
 
       const sheltered = () =>
         me.blocking ||
@@ -238,6 +242,7 @@ export function createLocalPlayer(session: Session) {
         if (now < hit.lands) return true
         const { id } = hit.attack
         if (inside && !me.dodging) {
+          if (!sheltered() && BLOCKED.includes(hit.attack.kind) && covered(g, me.pos)) return false
           if (!sheltered()) session.send({ t: 'hurt', attack: id })
           else if (raised && g.items[raised]?.cursed) session.send({ t: 'blocked', attack: id, item: raised })
         } else if (!stun && hit.attack.kind !== 'bite' && hit.attack.kind !== 'hail' && now - hit.inside <= CFG.risk.window) session.send({ t: 'closecall', attack: id })

@@ -327,6 +327,15 @@ export function lootModel({ kind, cursed }: Pick<Item, 'kind' | 'cursed'>, m: (c
       return group(kind, limb([0, -0.42, -0.08], [0, 0.32, 0], 0.4, 0.17, m(0x7a6a62), 7), ...[-0.26, -0.09, 0.09, 0.26].map((x) => limb([x, -0.5, -0.1], [x * 1.1, -0.18, -0.14], 0.09, 0.01, m(0xa8ffe8, 0x58ffd0), 4)))
     case 'bow':
       return group(kind, ...[-1, 1].flatMap((s) => [limb([0, 0, 0], [0.24, s * 0.42, 0], 0.055, 0.045, m(0x8c7c68), 5), limb([0.24, s * 0.42, 0], [0.1, s * 0.85, 0], 0.045, 0.01, m(0x8c7c68), 5), limb([0.22, s * 0.36, 0], [0.45, s * 0.5, 0], 0.035, 0.005, m(BONE), 4), limb([0.1, s * 0.83, 0], [0.1, 0, 0], 0.012, 0.012, m(0xa8ffe8, 0x58ffd0), 3)]))
+    case 'claws':
+      return group(kind, ...[-1, 1].flatMap((s) => [ball([s * 0.2, 0, 0], [0.15, 0.1, 0.13], m(0x7c606c), 6), ...[-0.09, 0, 0.09].map((t) => limb([s * 0.2 + t, 0.02, 0], [s * 0.2 + t * 1.6, 0.52 - Math.abs(t) * 0.8, 0.08], 0.05, 0.005, m(BONE), 4))]))
+    case 'plate':
+      return group(kind, box([0, 0.1, 0], [0.6, 0.7, 0.16], m(0x6f7688)), box([0.03, 0.08, -0.06], [0.68, 0.6, 0.1], m(0x545a6c)), ...([[0.12, 0.25, 0], [-0.15, 0, 0]] as P[]).map(([x, y]) => limb([x, y, 0.05], [x * 1.2, y, 0.3], 0.09, 0.01, m(0x6f7688), 4)))
+    case 'skull':
+      return group(kind, ball([0, 0.08, 0], [0.24, 0.25, 0.26], m(BONE), 7), box([0, -0.16, 0.06], [0.24, 0.12, 0.2], m(BONE)), ball([0, 0.04, 0.2], [0.11, 0.11, 0.08], m(0xffe6b0, 0xffb860), 6), ...Array.from({ length: 7 }, (_, i) => {
+        const [x, y] = [Math.sin((i / 7) * Math.PI * 2), Math.cos((i / 7) * Math.PI * 2)]
+        return limb([x * 0.12, 0.04 + y * 0.12, 0.22], [x * 0.3, 0.04 + y * 0.3, 0.36], 0.045, 0.01, m(0xc88a90), 4)
+      }))
     case 'chain':
       return group(kind, ...[0, 1, 2, 3, 4].map((i) => {
         const link = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.04, 4, 6), m(0x8a90a8))
@@ -358,7 +367,7 @@ export function hunterModel(look: Look, colorIndex: number, items: Pick<Item, 'k
       g.position.set(-0.1, 0.65, -0.3)
       g.rotation.z = 0.6
     }
-    if (kind === 'fan' || kind === 'grave' || kind === 'chain') g.position.set(kind === 'fan' ? 0 : -0.1, 0.5, -0.34)
+    if (kind === 'fan' || kind === 'grave' || kind === 'chain' || kind === 'plate' || kind === 'claws') g.position.set(kind === 'fan' ? 0 : -0.1, 0.5, -0.34)
     if (kind === 'cloak') g.position.set(0, 0.5, -0.2)
     if (kind === 'hooves') g.position.set(0, 0.42, -0.32)
     if (kind === 'bow') {
@@ -369,7 +378,7 @@ export function hunterModel(look: Look, colorIndex: number, items: Pick<Item, 'k
       g.position.set(0.1, 0.65, -0.32)
       g.rotation.z = -0.6
     }
-    if (kind === 'cage' || kind === 'bell') {
+    if (kind === 'cage' || kind === 'bell' || kind === 'skull') {
       g.position.set(-0.42, 0.42, 0.1)
       g.scale.setScalar(0.75)
     }
@@ -518,6 +527,47 @@ export function arenaTree(): THREE.Group {
   tree.scale.setScalar(1.55)
   const roots = [0, 1, 2, 3, 4].map((i) => limb([0, 0.25, 0], [Math.sin(i * 1.26) * 0.85, 0, Math.cos(i * 1.26) * 0.85], 0.2, 0.03, bark, 4))
   return group('arena-tree', tree, group('stump', ...roots, limb([0, -0.1, 0], [0.03, 0.55, 0], 0.5, 0.42, bark, 7)))
+}
+
+export function boulderModel(): THREE.Group {
+  const stone = retro(0x8a90a8)
+  const dark = retro(0x666c84)
+  return group('boulder', ball([0, 0.62, 0], [0.95, 0.9, 0.9], stone, 6), ball([0.45, 0.35, 0.35], [0.5, 0.42, 0.45], dark, 5), ball([-0.5, 0.3, 0.2], [0.42, 0.38, 0.5], dark, 5), ball([-0.1, 1.25, -0.1], [0.5, 0.38, 0.5], stone, 5))
+}
+
+/** The hole below the marsh: a floor of black rock, and walls too steep to climb. */
+export function caveScenery(r: number, shrooms: { x: number; z: number }[]): { group: THREE.Group; caps: THREE.MeshLambertMaterial } {
+  const g = group('cave')
+  const noise = (n: number) => Math.abs(Math.sin(n * 91.7) * 43758.5) % 1
+  const ground = new THREE.PlaneGeometry(60, 60, 60, 60).rotateX(-Math.PI / 2)
+  const at = ground.attributes.position
+  const colors: number[] = []
+  for (let i = 0; i < at.count; i++) {
+    const c = new THREE.Color(0x3a3a4c).lerp(new THREE.Color(0x5a5468), noise(i))
+    colors.push(c.r, c.g, c.b)
+    if (Math.hypot(at.getX(i), at.getZ(i)) > r + 1.5) at.setY(i, noise(i + 5) * 0.6)
+  }
+  ground.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  ground.computeVertexNormals()
+  const floor = retro(0xffffff)
+  floor.vertexColors = true
+  g.add(new THREE.Mesh(ground, floor))
+  const wall = retro(0x5c566e)
+  const deep = retro(0x3c384c)
+  for (let row = 0; row < 3; row++)
+    for (let i = 0; i < 24; i++) {
+      const a = ((i + row / 2) / 24) * Math.PI * 2
+      const d = r + 1.1 + row * 1.5 + noise(i + row * 40) * 0.5
+      const [x, z] = [Math.sin(a) * d, Math.cos(a) * d]
+      // Low toward the camera, so the wall never hides the fight.
+      const height = (1.4 + row * 2 + noise(i + 9 * row) * 1.6) * (z > 0 ? Math.max(0.25, 1 - z / (r * 0.8)) : 1)
+      g.add(limb([x, -0.4, z], [x * 1.05, height, z * 1.05], 1.05 + noise(i) * 0.3, 0.25 + noise(i + 3) * 0.3, row ? deep : wall, 5))
+    }
+  const caps = retro(0x4ce0d0, { glow: 0x2ec8b8, glowPower: 0.8 })
+  const stem = retro(BONE)
+  for (const [i, { x, z }] of shrooms.entries())
+    for (const [dx, dz, k] of [[0, 0, 1], [0.45, 0.15, 0.6], [-0.4, 0.2, 0.5]]) g.add(limb([x + dx, 0, z + dz], [x + dx, 0.85 * k, z + dz], 0.13 * k, 0.1 * k, stem, 5), ball([x + dx, 0.9 * k, z + dz], [0.5 * k, 0.3 * k + (i % 2) * 0.03, 0.5 * k], caps, 7))
+  return { group: g, caps }
 }
 
 export function scenery(arena: number): THREE.Group {

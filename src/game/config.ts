@@ -47,6 +47,10 @@ export const CFG = {
     cloak: { damage: 14, cooldown: 9, reach: 0, threat: 1, crowd: 0 },
     /** Damage of a full draw. */
     bow: { damage: 115, cooldown: 4, reach: 14, threat: 1, crowd: 99 },
+    claws: { damage: 105, cooldown: 6, reach: 4.6, threat: 1, crowd: 99 },
+    plate: { damage: 110, cooldown: 7, reach: 9, threat: 1, crowd: 99 },
+    /** Only a decoy. */
+    skull: { damage: 0, cooldown: 11, reach: 0, threat: 1, crowd: 0 },
     chain: { damage: 90, cooldown: 4, reach: 8, threat: 1, crowd: 99 },
     grave: { damage: 160, cooldown: 8, reach: 4.4, threat: 1, crowd: 99 },
     bell: { damage: 100, cooldown: 8, reach: 6.5, threat: 1, crowd: 99 },
@@ -59,6 +63,16 @@ export const CFG = {
   /** `trail` and `ember` are how many seconds the stag's fire burns, and `every` is the time between burns. */
   fire: { damage: 4, every: 0.5, r: 1.1, gap: 1.7, trail: 5, ember: 3.5 },
   tree: { count: 5, ring: 8, r: 0.6, regrow: 5, fall: 4 },
+  /** `max` is how many boulders cave-ins leave, `stay` how long a thrown one lasts, and `fly` how long the throw takes. */
+  rock: { r: 0.9, max: 4, stay: 6, fly: 0.3 },
+  /** Radius, seconds from the first crack to the landing, how many of those come after the ground is gone, and seconds of light from a mushroom. */
+  cave: { r: 7, fall: 2.4, land: 0.6, glow: 6 },
+  burrow: { walk: 6, time: 2.2, least: 0.9 },
+  /** Digging with the claws: how far and how fast. */
+  claws: { distance: 7, time: 0.8 },
+  skull: { time: 4 },
+  /** What hunters do to be heard, and how fast it's forgotten. `step` is per unit walked. */
+  noise: { step: 0.2, swing: 1, loot: 2, halfLife: 2 },
   /** How far a hunter's middle stays from a tree. */
   hunterR: 0.4,
   partBonus: 2,
@@ -90,6 +104,10 @@ export const CFG = {
     charge: { w: 2.4, length: 9, windup: 1.5, damage: 45, repeat: 0.75 },
     /** Runs across the whole arena, or into a tree. */
     stampede: { w: 2.6, windup: 1.3, damage: 32, repeat: 0.9 },
+    /** Runs into a wall and bounces off. */
+    rampage: { w: 2.6, windup: 1.4, damage: 30, repeat: 0.85 },
+    /** Bursts out of the ground. */
+    burrow: { r: 2.4, windup: 0.9, damage: 32 },
     toss: { r: 5, half: rad(65), windup: 1.1, damage: 26 },
     sweep: { r: 5, half: rad(60), windup: 1.1, damage: 30 },
     glitch: { r: 2.5, windup: 1.3, damage: 35, repeat: 0.9 },
@@ -106,9 +124,11 @@ export const CFG = {
     /** Drops chase the hunters while others land at random. Rows sweep the arena, each with a gap to stand in. Drops are indexed by player count - 1. */
     hail: { r: 1.7, windup: 1, damage: 16, drops: [4, 6, 8, 10], rageDrops: [6, 9, 12, 14], step: 0.3, strays: 2, rows: 6, rowStep: 0.55, rowGap: 3.6, spacing: 3 },
     /** Does no damage, but stuns. */
-    roar: { r: 7, windup: 1.1, damage: 0 },
+    roar: { r: 7, loud: 9.5, windup: 1.1, damage: 0 },
     bite: { r: 0.95, windup: 0.7, damage: 8 },
   } satisfies Record<AttackKind, { windup: number; damage: number; [k: string]: number | number[] | number[][] }>,
+  /** Odds that an attack leads into another one, normally and in a rage, and how much shorter the second one's warning is. */
+  combo: { odds: [0.25, 0.75], windup: 0.8 },
   /** After a part breaks, some bosses rest less, wind up faster, and walk faster for a while. Time is indexed by player count - 1. */
   frenzy: { time: [4, 6, 10, 12],  gap: 0.2, windup: 0.75, walk: 1.6 },
   stun: {
@@ -152,7 +172,7 @@ export const CFG = {
 }
 
 /** Attacks that stun, and how. */
-export const STUNS: Partial<Record<AttackKind, 'roar' | 'down'>> = { roar: 'roar', shriek: 'roar', sweep: 'down', charge: 'down', stampede: 'down', toss: 'down', dive: 'down' }
+export const STUNS: Partial<Record<AttackKind, 'roar' | 'down'>> = { roar: 'roar', shriek: 'roar', sweep: 'down', charge: 'down', stampede: 'down', rampage: 'down', burrow: 'down', toss: 'down', dive: 'down' }
 
 /** Starting weapons, in the order the lobby lists them. */
 export const STARTERS: Starter[] = ['longsword', 'hammer', 'flail', 'lantern']
@@ -161,6 +181,7 @@ export const TYPE_OF: Record<Exclude<Weapon, Starter>, DamageType> = {
   whip: 'slash', shield: 'blunt', lance: 'pierce',
   fan: 'slash', cage: 'blunt', beak: 'pierce',
   hooves: 'slash', cloak: 'blunt', bow: 'pierce',
+  claws: 'slash', plate: 'blunt', skull: 'pierce',
   chain: 'slash', grave: 'blunt', bell: 'pierce',
 }
 /** The damage type that breaks each part twice as fast. */
@@ -172,6 +193,7 @@ export const DROPS: Record<MonsterKind, Record<Part, LootKind>> = {
   cursed: CRUSTJAW,
   mourngale: { tail: 'fan', shell: 'cage', horn: 'beak' },
   stag: { tail: 'hooves', shell: 'cloak', horn: 'bow' },
+  gnawdeep: { tail: 'claws', shell: 'plate', horn: 'skull' },
   tollkeeper: { tail: 'chain', shell: 'grave', horn: 'bell' },
 }
 
@@ -188,15 +210,21 @@ export type Monster = {
   /** Seconds of rest between attacks. */
   gap: number
   /** Attacks and their odds. All of them also sweep their tail at anyone behind. */
-  moves: [Exclude<AttackKind, 'bite' | 'sweep' | 'roar'>, number][]
+  moves: [Exclude<AttackKind, 'bite' | 'sweep'>, number][]
   /** Roars at these parts of its health. */
   roars: number[]
   /** Below this part of its health, it rests less and winds up faster. */
   rage?: { at: number; gap: number; windup: number }
+  /** Hunts the loudest hunter instead of the one who drew its attention. */
+  blind?: true
+  /** Breaks the ground at this part of its health. */
+  caveAt?: number
   /** Circles its prey instead of standing next to it. */
   prowls?: true
   /** Goes wild after a part breaks. */
   temper?: true
+  /** What an attack, or the last of a chain of them, can lead into. */
+  combos: Partial<Record<AttackKind, Exclude<AttackKind, 'bite' | 'hail' | 'burrow'>>>
   /** How many of an attack come in a row, normally and in a rage. */
   chain?: Partial<Record<AttackKind, [number, number]>>
   /** Calls small monsters at these parts of its health. */
@@ -204,13 +232,14 @@ export type Monster = {
 }
 
 export const MONSTERS: Record<MonsterKind, Monster> = {
-  crustjaw: { name: 'Old Crustjaw', lying: { head: [2, 1.9], tail: 1.8 }, walk: 2, turn: 1.1, gap: 1.6, moves: [['slam', 0.6], ['charge', 0.4]], roars: [0.66, 0.33] },
+  crustjaw: { name: 'Old Crustjaw', lying: { head: [2, 1.9], tail: 1.8 }, walk: 2, turn: 1.1, gap: 1.6, moves: [['slam', 0.6], ['charge', 0.4]], roars: [0.66, 0.33], combos: { charge: 'sweep' } },
   cursed: {
     name: 'Cursed Crustjaw', lying: { head: [2, 1.9], tail: 1.8 }, walk: 3, turn: 1.5, gap: 0.8,
     moves: [['slam', 0.35], ['charge', 0.3], ['glitch', 0.35]],
     roars: [0.6, 0.3],
     rage: { at: 0.5, gap: 0.45, windup: 0.85 },
     chain: { charge: [2, 3] },
+    combos: { charge: 'sweep' },
     swarm: { name: 'crustling', at: [0.75, 0.5, 0.25], hp: CFG.swarm.hp },
   },
   mourngale: {
@@ -220,6 +249,7 @@ export const MONSTERS: Record<MonsterKind, Monster> = {
     roars: [0.65, 0.3],
     rage: { at: 0.5, gap: 0.45, windup: 0.85 },
     chain: { dive: [2, 3] },
+    combos: { dive: 'volley' },
   },
   stag: {
     name: 'Hollow Stag', lying: { head: [4.4, 2.2], tail: 1.5 }, walk: 4, turn: 2, gap: 1,
@@ -228,6 +258,17 @@ export const MONSTERS: Record<MonsterKind, Monster> = {
     temper: true,
     roars: [0.65, 0.3],
     chain: { stampede: [1, 2] },
+    combos: { stampede: 'toss', dive: 'toss' },
+  },
+  gnawdeep: {
+    name: 'The Gnawdeep', lying: { head: [1.4, 2.4], tail: 1.1 }, walk: 2.6, turn: 1.4, gap: 0.9,
+    moves: [['burrow', 0.35], ['rampage', 0.25], ['hail', 0.25], ['roar', 0.15]],
+    blind: true,
+    caveAt: 0.7,
+    temper: true,
+    roars: [0.45, 0.2],
+    chain: { burrow: [1, 2], rampage: [3, 4] },
+    combos: { burrow: 'rampage', rampage: 'sweep' },
   },
   tollkeeper: {
     name: 'The Tollkeeper', lying: { head: [4.1, 0.9], tail: 0.7 }, walk: 1.7, turn: 1, gap: 0.9,
@@ -236,13 +277,14 @@ export const MONSTERS: Record<MonsterKind, Monster> = {
     roars: [0.65, 0.4],
     rage: { at: 0.5, gap: 0.5, windup: 0.85 },
     chain: { grasp: [3, 4], toll: [3, 3] },
+    combos: { grasp: 'slam', slam: 'sweep' },
     swarm: { name: 'mourner', at: [0.8, 0.55, 0.3], hp: 100 },
   },
 }
 /** Each fight of a run multiplies CFG.bossHp, CFG.partHp, and all damage, whichever monster it is. */
 export const STAGES = [{ hp: 1, damage: 1 }, { hp: 1.5, damage: 1 }, { hp: 2.8, damage: 1.2 }, { hp: 3.8, damage: 1.3 }]
 /** Two of these come between the first and the last monster. */
-export const MIDDLE: MonsterKind[] = ['cursed', 'mourngale', 'stag']
+export const MIDDLE: MonsterKind[] = ['cursed', 'mourngale', 'stag', 'gnawdeep']
 export function newRun(rng: () => number): MonsterKind[] {
   const left = [...MIDDLE]
   const draw = () => left.splice(Math.floor(rng() * left.length), 1)[0]

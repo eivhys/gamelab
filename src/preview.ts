@@ -5,7 +5,7 @@ import { addPlayer, newGame, startRun } from './game/sim'
 import type { MonsterKind } from './game/types'
 import { createScene } from './render/scene'
 
-/** Shows the art without a network: ?preview=lobby, lobby2, lobby3, lobby4, fight, armor, effects, cursed, mourngale, stag, or tollkeeper. */
+/** Shows the art without a network: ?preview=lobby, lobby2, lobby3, lobby4, fight, armor, effects, cursed, mourngale, stag, gnawdeep, or tollkeeper. */
 export function preview(canvas: HTMLCanvasElement, which: string) {
   const g = newGame()
   const params = new URLSearchParams(location.search)
@@ -47,6 +47,11 @@ export function preview(canvas: HTMLCanvasElement, which: string) {
     if (which === 'stag') {
       g.trees = plant(0)
       g.fires = [0, 1, 2, 3, 4].map((id) => ({ id, pos: { x: 5 + id * 1.2, z: -3 + id }, r: CFG.fire.r, from: 0, until: Infinity, ...(id > 2 && { by: 'p1' }) }))
+    }
+    if (which === 'gnawdeep') {
+      if (params.has('cave')) g.caveAt = -9
+      if (params.has('glow')) g.glowUntil = Infinity
+      g.trees = [{ pos: { x: -5, z: -2 }, growsAt: 0, rock: true }]
     }
     if (which === 'cursed') {
       g.boss.weakHp = CFG.weakHp

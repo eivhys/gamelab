@@ -510,3 +510,34 @@ test('full hands ask for an upgrade of what they hold without being told', () =>
   expect(sent).toEqual([{ t: 'pickup', item: loot }])
   expect(p.offer).toBe(null)
 })
+
+test('digging claws carry you under a boulder and hit where you come up', () => {
+  const item = give(g, 'a', 'claws')
+  g.boss.pos = { x: 0, z: 0 }
+  g.trees = [{ pos: { x: 0, z: 5 }, growsAt: 0, rock: true }]
+  const { p, run } = player()
+  run(0.05, { q: true, aim: { x: 0, z: 0 } })
+  expect(p.dodging).toBe(true)
+  run(CFG.claws.time + 0.1, { aim: { x: 0, z: 0 } })
+  expect(swings).toEqual([{ t: 'swing', weapon: 'claws', item }])
+  expect(sent).toContainEqual(expect.objectContaining({ t: 'hit', weapon: 'claws', item }))
+  expect(p.pos.z).toBeLessThan(4)
+  expect(p.dodging).toBe(false)
+})
+
+test('a boulder shields you from a roar, but not from a slam', () => {
+  g.boss.pos = { x: 0, z: 0 }
+  g.trees = [{ pos: { x: 0, z: 5 }, growsAt: 0, rock: true }]
+  const { p, run } = player()
+  for (const [id, kind] of [[71, 'roar'], [72, 'slam']] as const) p.onAttack({ id, kind, zone: { shape: 'circle', at: { x: 0, z: 0 }, r: 20 }, windup: 0.1, damage: 1 }, 0)
+  run(0.3)
+  expect(sent.filter((m) => m.t === 'hurt')).toEqual([{ t: 'hurt', attack: 72 }])
+})
+
+test('you cannot move while you fall into the cave', () => {
+  g.caveAt = g.time + 1
+  const { p, run } = player()
+  const from = { ...p.pos }
+  run(0.3, { x: 1 })
+  expect(p.pos.x).toBeCloseTo(from.x)
+})

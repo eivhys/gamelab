@@ -97,13 +97,13 @@ test('new trees grow once the last one breaks', () => {
 test('in a rage it stampedes twice, even if a tree stops the first one', () => {
   const g = stag()
   g.boss.enragedUntil = 99
-  const two = attacks(run(g, 3, STAMPEDE)).slice(0, 3)
+  const two = attacks(run(g, 4, STAMPEDE)).filter((a) => !a.finisher).slice(0, 3)
   expect(two.map((a) => [a.kind, !!a.echo])).toEqual([['stampede', false], ['stampede', true], ['stampede', false]])
 
   const h = stag()
   h.boss.enragedUntil = 99
   h.trees = [{ pos: { x: 0, z: 9 }, growsAt: 0 }, { pos: { x: -9, z: 0 }, growsAt: 0 }]
-  const list = attacks(run(h, windup + 4 + 1.5, STAMPEDE))
+  const list = attacks(run(h, windup + 4 + 1.5, STAMPEDE)).filter((a) => !a.finisher)
   expect(list.map((a) => [a.kind, !!a.echo])).toEqual([['stampede', false], ['stampede', true]])
 })
 

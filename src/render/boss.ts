@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { CFG, FALL, MONSTERS, TYPE_OF } from '../game/config'
 import { ahead, angleTo, dist, turn } from '../game/geometry'
+import { inCave } from '../game/terrain'
 import type { Attack, AttackKind, Game, GameEvent, MonsterKind, Phase, Vec, Zone } from '../game/types'
 import type { Sound } from '../audio'
 import type { Effects } from './effects'
@@ -17,14 +18,22 @@ const RISK_BLUE = 0x7fe8ff
 const HANDS = 0xb8b0c8
 const BRONZE = 0xffd890
 const STRIKES: Record<AttackKind, [Sound, number]> = {
-  slam: ['slam', 0.35], glitch: ['slam', 0.35], charge: ['slam', 0.4], stampede: ['slam', 0.5], toss: ['whoosh', 0.25], sweep: ['whoosh', 0.12], dive: ['slam', 0.45],
+  slam: ['slam', 0.35], glitch: ['slam', 0.35], charge: ['slam', 0.4], stampede: ['slam', 0.5], rampage: ['slam', 0.5], burrow: ['slam', 0.5], toss: ['whoosh', 0.25], sweep: ['whoosh', 0.12], dive: ['slam', 0.45],
   volley: ['whoosh', 0.15], shriek: ['shriek', 0.35], grasp: ['slam', 0.25], toll: ['toll', 0.3], bite: ['snap', 0], roar: ['roar', 0], hail: ['crunch', 0.14],
 }
-const rushes = (kind: string) => kind === 'charge' || kind === 'stampede'
+const rushes = (kind: string) => kind === 'charge' || kind === 'stampede' || kind === 'rampage'
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const clamp = (t: number) => Math.min(1, Math.max(0, t))
 /** Overshoots a little before settling. */
 const pop = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
+
+/** How far above or below the ground everyone is while they fall into the cave. */
+export function dropY(g: Game): number {
+  const left = g.caveAt === null || g.phase !== 'fight' ? 0 : g.caveAt - g.time
+  const { land } = CFG.cave
+  if (left <= 0 || left >= land * 2) return 0
+  return inCave(g) ? 10 * (left / land) ** 0.7 : -9 * ((land * 2 - left) / land) ** 2
+}
 
 export type BossHooks = { reducedMotion: boolean; sound(s: Sound): void; shake(strength: number): void }
 
@@ -35,8 +44,11 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
   // Yaw first, so rolling over always happens around its own length.
   root.rotation.order = 'YXZ'
   root.visible = false
+  /** The dirt it pushes up while it tunnels. */
+  const mound = new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.7, 7), new THREE.MeshLambertMaterial({ color: 0x6a6074, flatShading: true }))
+  mound.visible = false
   const light = new THREE.PointLight(CURSE, 0, 9, 1.4)
-  scene.add(root, light)
+  scene.add(root, light, mound)
 
   const parts = new Map<string, THREE.Object3D>()
   root.traverse((o) => o.name && parts.set(o.name, o))
@@ -69,6 +81,9 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
   let stride = 0
   let walking = 0
   let steamAt = 0
+  let sunk = 0
+  let ridgeAt = 0
+  let collapseAt = -9
   /** Hail that's still in the air. */
   let falling: { attack: Attack; lands: number }[] = []
   let prey: Vec = { x: 0, z: 0 }
@@ -97,7 +112,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
     if (zone.shape === 'circle' && kind === 'hail') {
       effects.crack(zone.at, zone.r)
       effects.dust(zone.at, 3, zone.r * 0.6)
-      effects.rocks(zone.at, 3, { tollkeeper: 0x8088a0, stag: 0x4c3f52, mourngale: 0x59608c, crustjaw: 0x59608c }[look])
+      effects.rocks(zone.at, 3, { tollkeeper: 0x8088a0, stag: 0x4c3f52, gnawdeep: 0x8a90a8, mourngale: 0x59608c, crustjaw: 0x59608c }[look])
       if (look === 'stag') effects.sparks(new THREE.Vector3(zone.at.x, 0.5, zone.at.z), GHOSTFIRE, 8, 5, 0.2)
       return
     }
@@ -157,6 +172,8 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
   function windUp(to: Pose, now: number, t: number) {
     const { attack, repeat } = act!
     const { zone, kind } = attack
+    // It's still underground.
+    if (kind === 'burrow') return
     if (kind === 'dive') {
       // Crouches, leaps out of sight, and comes down on its prey.
       const c = clamp(t / 0.35)
@@ -314,11 +331,11 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
     /** Off the stage, because another monster is next. */
     leave() {
       phase = 'lobby'
-      root.visible = light.visible = false
+      root.visible = light.visible = mound.visible = false
     },
 
     /** Whether it's making an entrance or bowing out, and deserves the camera. */
-    onStage: (now: number) => phase !== 'lobby' && now - changed < 2,
+    onStage: (now: number) => phase !== 'lobby' && (now - changed < 2 || now - collapseAt < CFG.cave.fall),
 
     update(g: Game, now: number, dt: number) {
       const b = g.boss
@@ -331,7 +348,8 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         done = new Set()
         if (phase === 'fight') {
           Object.assign(pose, REST)
-          landed.at = roarAt = staggerAt = toppledAt = flinch.at = -9
+          landed.at = roarAt = staggerAt = toppledAt = flinch.at = collapseAt = -9
+          sunk = 0
           root.position.set(b.pos.x, 0, b.pos.z)
           root.rotation.set(0, b.angle, 0)
           root.visible = true
@@ -344,6 +362,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       if (phase === 'lobby') root.visible = false
       light.visible = true
       light.intensity = 0
+      mound.visible = false
       if (!root.visible) return
 
       const to: Pose = { ...REST }
@@ -422,7 +441,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
                 effects.rocks(here(), 10, 0x5a5f7c)
                 effects.ring(here(), BRONZE, 0.5, 5 + i * 3, 0.9)
               })
-        } else if (kind === 'crustjaw') {
+        } else if (kind === 'crustjaw' || kind === 'gnawdeep') {
           root.position.y = -3.4 * (1 - pop(t))
           once('dig', () => {
             effects.crack(here(), 3)
@@ -501,7 +520,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         to.headX = -0.55
         to.jaw = 0.7
         if (look === 'mourngale') root.position.y = 1.1 + Math.sin(now * 5) * 0.2
-        light.color.setHex({ mourngale: FEATHER, stag: GHOSTFIRE, tollkeeper: BRONZE, crustjaw: BRONZE }[look])
+        light.color.setHex({ mourngale: FEATHER, stag: GHOSTFIRE, tollkeeper: BRONZE, gnawdeep: BRONZE, crustjaw: BRONZE }[look])
         light.intensity = 9
       }
       // Wild: it shakes, steams, and burns pink until it calms down.
@@ -562,6 +581,44 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         to.reach = 0.25
       }
 
+      const caving = now - collapseAt
+      if (alive && caving < CFG.cave.fall) {
+        // Rears up, and both fists go through the ground.
+        const t = caving / (CFG.cave.fall - CFG.cave.land * 2)
+        const up = t < 0.7 ? smooth(t / 0.7) : Math.max(0, 1 - (t - 0.7) / 0.15)
+        Object.assign(to, { rear: -0.75 * up, reach: 1.3 * up, headX: 0.3 * up, jaw: 0.8 * up })
+        quick = t > 0.6
+        if (t > 0.82)
+          once('cave', () => {
+            sound('slam')
+            shake(0.9)
+            for (const r of [3, 6, 9]) effects.crack(here(), r)
+            effects.dust(here(), 30, 6)
+            effects.rocks(here(), 40, 0x5a5f7c)
+          })
+        if (caving > CFG.cave.fall - 0.06)
+          once('landed', () => {
+            sound('slam')
+            shake(0.6)
+            effects.dust(here(), 24, 4)
+            effects.rocks(here(), 16, 0x666c84)
+          })
+      }
+      sunk += ((alive && b.under !== null ? 1 : 0) - sunk) * (1 - Math.exp(-dt * (b.under !== null ? 9 : 22)))
+      if (alive) {
+        root.position.y += dropY(g) - 5.5 * sunk
+        if (b.under !== null) {
+          to.reach = Math.sin(now * 20)
+          mound.visible = sunk > 0.5
+          mound.position.set(root.position.x, 0.2 + (reducedMotion ? 0 : Math.sin(now * 30) * 0.06), root.position.z)
+          mound.rotation.y = now * 4
+          if (now > ridgeAt) {
+            ridgeAt = now + 0.09
+            effects.dust(here(), 2, 0.7)
+            effects.rocks(here(), 2, 0x6a6074)
+          }
+        }
+      }
       applyPose(now, dt, to, quick)
       light.position.set(root.position.x, 2.6, root.position.z)
       if (dead && !die(now, s, phase === 'result')) root.visible = false
@@ -572,6 +629,20 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         act = null
         if (!falling.length) roar(now)
         falling.push({ attack: e.attack, lands: now + e.attack.windup })
+      } else if (e.e === 'dig') {
+        act = null
+        roar(now, false)
+        sound('crunch')
+        effects.crack(here(), 2.6)
+        effects.dust(here(), 20, 2.2)
+        effects.rocks(here(), 16, 0x6a6074)
+      } else if (e.e === 'collapse') {
+        act = null
+        falling = []
+        collapseAt = now
+        done.delete('cave')
+        done.delete('landed')
+        roar(now)
       } else if (e.e === 'enrage') {
         done.delete('snap')
         effects.sparks(mouth(), 0xff60e0, 30, 9, 0.24)
@@ -581,7 +652,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       } else if (e.e === 'attack') {
         if (act) act = null
         for (const key of ['tremor', 'curse', 'leap', 'paw0', 'paw1', 'paw2']) done.delete(key)
-        act = { attack: e.attack, start: now, repeat: !!e.attack.echo && e.attack.kind === 'slam' }
+        act = { attack: e.attack, start: now, repeat: !!e.attack.echo && !e.attack.finisher && e.attack.kind === 'slam' }
       } else if (e.e === 'hit') {
         const heavy = Object.hasOwn(TYPE_OF, e.weapon)
         flinch = { at: now, side: -flinch.side, power: heavy ? 0.3 : e.strong ? 0.16 : 0.07 }

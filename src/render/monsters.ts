@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { BONE, ORANGE, type P, ball, bossModel, box, group, joint, limb } from './models'
+import { BONE, ORANGE, type P, ball, bossModel, boulderModel, box, group, joint, limb } from './models'
 import { type RetroOptions, retro } from './retro'
 
 /**
@@ -7,7 +7,7 @@ import { type RetroOptions, retro } from './retro'
  * torso, head, jaw, snout, eyes, leg0-1 (arms or wings), leg2-3, tail0-6, and the
  * breakable tail, shell, horn, and weak. All face +z.
  */
-export type Look = 'crustjaw' | 'mourngale' | 'stag' | 'tollkeeper'
+export type Look = 'crustjaw' | 'mourngale' | 'stag' | 'gnawdeep' | 'tollkeeper'
 export const GHOSTFIRE = 0x58ffd0
 type Fx = Pick<RetroOptions, 'glitch' | 'flash' | 'dissolve'>
 
@@ -194,6 +194,85 @@ function stag(fx: Fx): THREE.Group {
   return group('boss', torso, leg('leg0', -1, 0.9, 0.12), leg('leg1', 1, 0.9, 0.12), leg('leg2', -1, -0.95, -0.35), leg('leg3', 1, -0.95, -0.35))
 }
 
+/** Too deep for eyes, it grew a hand where its face should be. Another drags behind it. */
+function gnawdeep(fx: Fx): THREE.Group {
+  const { m, part, gash } = paints(fx)
+  const hide = m(0x5b4a58)
+  const belly = m(0x8c7078)
+  const dark = m(0x140e18)
+  const claw = m(BONE)
+
+  // Shovels for hands, with claws as long as a hunter.
+  const arm = (name: string, s: number) =>
+    joint(name, [s * 1.1, 1.6, 0.7],
+      ball([s * 1.25, 1.6, 0.7], [0.6, 0.6, 0.65], hide, 7), limb([s * 1.4, 1.5, 0.8], [s * 1.95, 0.6, 1.5], 0.48, 0.36, hide), ball([s * 1.98, 0.5, 1.7], [0.52, 0.32, 0.5], belly, 7),
+      ...[-0.42, -0.14, 0.14, 0.42].map((t) => limb([s * 1.98 + t, 0.5, 2], [s * 1.98 + t * 1.7, 0.06, 3 - Math.abs(t) * 0.7], 0.15, 0.01, claw, 4)))
+  const leg = (name: string, s: number) =>
+    joint(name, [s * 0.9, 1, -1.2], ball([s * 0.95, 0.85, -1.2], [0.5, 0.55, 0.65], hide, 6), limb([s * 1, 0.6, -1.1], [s * 1.2, 0.12, -0.7], 0.3, 0.26, belly), ...[-0.15, 0, 0.15].map((t) => limb([s * 1.2 + t, 0.14, -0.55], [s * 1.2 + t * 1.5, 0.03, -0.15], 0.07, 0.01, claw, 4)))
+
+  // Slabs of cave floor have grown into its back.
+  const slab = part(0x6f7688)
+  const seam = part(0x545a6c)
+  const plate = (at: P, tilt: P, w: number, l: number) => {
+    const b = box([0, 0, 0], [w, 0.34, l], slab)
+    const under = box([0, -0.14, 0.03], [w * 1.08, 0.2, l * 1.06], seam)
+    const g = group('', b, under)
+    g.position.set(...at)
+    g.rotation.set(...tilt)
+    return g
+  }
+  const shell = group('shell',
+    plate([0, 2.75, 0.55], [0.35, 0.1, 0], 1.25, 0.95), plate([0, 2.95, -0.35], [-0.05, -0.12, 0.05], 1.45, 1), plate([0, 2.6, -1.25], [-0.5, 0.1, -0.04], 1.2, 0.95),
+    ...both((s) => [plate([s * 0.98, 2.4, 0.3], [0.2, 0, -s * 0.75], 0.85, 1.05), plate([s * 1.02, 2.3, -0.75], [-0.25, 0, -s * 0.8], 0.8, 0.95)]),
+    ...([[0.25, 3.1, -0.4], [-0.3, 3.05, 0.1], [0.1, 2.85, -1.2]] as P[]).map(([x, y, z]) => limb([x, y, z], [x * 1.3, y + 0.55, z - 0.15], 0.17, 0.01, slab, 4)))
+
+  // The third arm is all it has for a tail.
+  const skin = part(0x7c606c)
+  const nail = part(BONE)
+  const tail = tailOf([0, 1.4, -1.6], Array.from({ length: 7 }, (_, i): P => [Math.sin(i * 0.6) * 0.22, Math.sin((i / 6) * Math.PI) * 0.55 - 0.13 * i, -0.38 - i * 0.39]), (i, step) => [
+    limb([0, 0, 0], step, 0.36 - i * 0.03, 0.33 - i * 0.03, skin, 6), ball(step, 0.3 - i * 0.02, skin, 5),
+    ...(i === 6 ? [ball([0, 0, -0.45], [0.42, 0.24, 0.36], skin, 6), ...[-0.32, -0.11, 0.11, 0.32].map((t) => limb([t, 0, -0.65], [t * 2, -0.42, -1.35 + Math.abs(t) * 0.6], 0.11, 0.01, nail, 4))] : []),
+    ...(i > 0 && i < 6 ? [gash(`gash-tail${i}`, [[step[0] / 2, 0.32 - i * 0.02, step[2] / 2], [0.24, 0.09, 0.09]])] : []),
+  ])
+
+  // Fingers around a hole, spread like a star.
+  const finger = part(0xc88a90)
+  const tip = part(0xe8b8b0)
+  const horn = group('horn', ...Array.from({ length: 11 }, (_, i) => {
+    const a = (i / 11) * Math.PI * 2
+    const [x, y] = [Math.sin(a), Math.cos(a)]
+    const r = i % 2 ? 0.95 : 1.2
+    return group('', limb([x * 0.36, 1.45 + y * 0.36, 2.65], [x * r * 0.85, 1.45 + y * r * 0.85, 3], 0.14, 0.1, finger, 5), limb([x * r * 0.85, 1.45 + y * r * 0.85, 3], [x * r * 0.95, 1.45 + y * r * 0.95, 3.45], 0.1, 0.02, tip, 5))
+  }))
+  const glow = m(0xffe6b0, 0xffb860, 0.9)
+  // There are no eyes. What lights up is its throat.
+  const eyes = group('eyes', ball([0, 1.45, 2.62], [0.2, 0.2, 0.1], glow, 6))
+  const teeth = Array.from({ length: 9 }, (_, i) => {
+    const a = (i / 9) * Math.PI * 2
+    return limb([Math.sin(a) * 0.36, 1.45 + Math.cos(a) * 0.36, 2.7], [Math.sin(a) * 0.14, 1.45 + Math.cos(a) * 0.14, 2.86], 0.07, 0.005, claw, 4)
+  })
+  const jaw = joint('jaw', [0, 1.15, 1.6], ball([0, 0.98, 2.05], [0.5, 0.22, 0.6], belly, 7), ...[-0.25, 0, 0.25].map((x) => limb([x, 1.08, 2.45], [x, 1.32, 2.55], 0.07, 0.01, claw, 4)))
+  const snout = group('snout')
+  snout.position.set(0, 1.45, 3)
+  const head = joint('head', [0, 1.6, 1.1],
+    ball([0, 1.65, 1.6], [0.8, 0.75, 0.85], hide, 8), limb([0, 1.55, 1.9], [0, 1.45, 2.65], 0.62, 0.44, belly, 8), ball([0, 1.45, 2.6], [0.38, 0.38, 0.12], dark, 8),
+    // Scars where eyes once were.
+    ...both((s) => [limb([s * 0.42, 1.95, 2.05], [s * 0.72, 1.8, 1.85], 0.05, 0.05, dark, 4)]),
+    eyes, ...teeth, jaw, snout, horn,
+    gash('gash-horn', ...[-0.22, 0, 0.22].map((x): [P, P] => [[x, 2.2 - Math.abs(x) * 0.3, 1.95], [0.07, 0.1, 0.36]])))
+
+  const weak = group('weak', ball([-1.25, 1.5, -0.3], [0.4, 0.45, 0.45], m(ORANGE, ORANGE, 1.2), 6))
+  const extra = arm('extra', 1)
+  extra.position.add(new THREE.Vector3(-0.4, 0.9, -0.9))
+  extra.rotation.set(-1.2, 0, 0.5)
+  weak.visible = extra.visible = false
+  const torso = joint('torso', [0, 1, -0.9],
+    ball([0, 1.65, -0.3], [1.3, 1.1, 1.7], hide, 9), ball([0, 1.1, 0], [1.1, 0.75, 1.4], belly, 8), head, arm('leg0', -1), arm('leg1', 1), shell,
+    gash('gash-shell', ...both((s) => [0.35, 0, -0.35].map((z): [P, P] => [[s * 1.32, 1.95, z - 0.2], [0.1, 0.36, 0.08]]))),
+    tail, weak, extra)
+  return group('boss', torso, leg('leg2', -1), leg('leg3', 1))
+}
+
 /** It has rung for every funeral in the marsh. Under the bell, it still has a face. */
 function tollkeeper(fx: Fx): THREE.Group {
   const { m, part, gash } = paints(fx)
@@ -275,7 +354,7 @@ function tollkeeper(fx: Fx): THREE.Group {
   return group('boss', torso, leg('leg2', -1), leg('leg3', 1))
 }
 
-export const monsterModel = (look: Look, fx: Fx): THREE.Group => ({ crustjaw: bossModel, mourngale, stag, tollkeeper })[look](fx)
+export const monsterModel = (look: Look, fx: Fx): THREE.Group => ({ crustjaw: bossModel, mourngale, stag, gnawdeep, tollkeeper })[look](fx)
 
 /** A mourner: a small hooded ghost with a candle, facing +z. */
 export function mournerModel(fx: Pick<RetroOptions, 'glitch' | 'flash'>): THREE.Group {
@@ -291,8 +370,9 @@ export function mournerModel(fx: Pick<RetroOptions, 'glitch' | 'flash'>): THREE.
 }
 
 /** What the later monsters rain on the arena. */
-export function fallingModel(look: 'quill' | 'grave' | 'branch'): THREE.Group {
+export function fallingModel(look: 'quill' | 'grave' | 'branch' | 'boulder'): THREE.Group {
   const bone = retro(BONE, {})
+  if (look === 'boulder') return boulderModel()
   if (look === 'branch') {
     const bark = retro(0x4c3f52, {})
     return group('branch', limb([0, 0, 0], [0.1, 1.6, 0], 0.13, 0.07, bark, 5), limb([0.05, 0.8, 0], [0.55, 1.4, 0.1], 0.07, 0.01, bark, 4), limb([0.07, 1.1, 0], [-0.4, 1.7, 0], 0.06, 0.01, bark, 4), ...flames([[0, 0, 0], [0.5, 1.3, 0.1], [-0.35, 1.6, 0]], 0.7))

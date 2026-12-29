@@ -85,7 +85,7 @@ test('stands still during a windup', () => {
 test('no glitch slam in fight one', () => {
   const g = fight('a')
   g.players.a.pos = { x: 3, z: 3 }
-  const kinds = new Set(run(g, 650).map((a) => a.attack.kind))
+  const kinds = new Set(run(g, 650).filter((a) => !a.attack.finisher).map((a) => a.attack.kind))
   expect(kinds).toEqual(new Set(['slam', 'charge']))
 })
 

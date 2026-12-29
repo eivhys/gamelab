@@ -19,7 +19,7 @@ One player hosts from their browser and everyone else connects directly to it. T
 | Q, E | Use loot |
 | 1, 2 | Swap your first or second loot for the loot you stand on |
 
-A run is four fights. It always starts with Old Crustjaw and ends with the Tollkeeper. The two in between are drawn at random from the other three:
+A run is four fights. It always starts with Old Crustjaw and ends with the Tollkeeper. The two in between are drawn at random from the other four:
 
 | Monster | What to watch for |
 |---|---|
@@ -27,13 +27,14 @@ A run is four fights. It always starts with Old Crustjaw and ends with the Tollk
 | Cursed Crustjaw | Resists the loot you used most, chains charges, and calls crustlings |
 | Mourngale | Dives at whoever stands alone, fires fans of feathers, shrieks, and rains quills that chase you |
 | Hollow Stag | Stampedes across the whole arena and leaves a burning trail, tosses its antlers, throws burning branches, and leaps at whoever is farthest away. Lure it into a tree to knock it down for 4 seconds |
+| The Gnawdeep | Blind, so it hunts whoever makes the most noise. It tunnels after you, bounces off walls, and brings down rocks. At 70% health, it smashes the ground, and the fight moves to a small, dark cave. Boulders stop its charge and its roar, and mushrooms give light when you hit them |
 | The Tollkeeper | Hands that burst up under everyone, tolls that spread in rings, rows of falling graves with a gap in each, and mourners |
 
-Breaking a part off Mourngale, the Hollow Stag, or the Tollkeeper enrages it. Burst a wound with loot to calm it down.
+Breaking a part off Mourngale, the Hollow Stag, the Gnawdeep, or the Tollkeeper enrages it. Every monster can also end an attack with a second one, more often in a rage. Burst a wound with loot to calm it down.
 
-The cursed Crustjaw drops cursed loot, which hits harder and has a perk. Mourngale, the Hollow Stag, and the Tollkeeper each drop three items of their own. Between fights, everyone picks one of three upgrades for the rest of the run.
+The cursed Crustjaw drops cursed loot, which hits harder and has a perk. Mourngale, the Hollow Stag, the Gnawdeep, and the Tollkeeper each drop three items of their own. Between fights, everyone picks one of three upgrades for the rest of the run.
 
-Every monster roars twice per fight, which stuns everyone in the red circle for a second. Dodge through it, block it, or swing next to a stunned teammate to snap them out of it. Tail sweeps, charges, stampedes, antler tosses, and dives knock you down.
+Every monster roars twice per fight, which stuns everyone in the red circle for a second. Dodge through it, block it, or swing next to a stunned teammate to snap them out of it. Tail sweeps, charges, stampedes, rampages, bursts from below, antler tosses, and dives knock you down.
 
 Pick a starting weapon in the lobby:
 

@@ -136,7 +136,9 @@ async function play() {
         audio.play('risk')
         ui.pop('Calmed down', scene.toScreen(session.game().boss.pos, 3), 'dodge')
       }
-      if (e.e === 'topple') me.onTopple()
+      if (e.e === 'topple' || e.e === 'collapse') me.onTopple()
+      if (e.e === 'collapse') ui.pop('The ground breaks!', scene.toScreen(session.game().boss.pos, 3), 'burst')
+      if (e.e === 'glow') audio.play('heal')
       if (e.e === 'wound') {
         audio.play(e.state === 'burst' ? 'burst' : 'tear')
         if (e.state === 'open') ui.pop('Wound!', scene.impactOnScreen(e.by, e.part), 'burst')

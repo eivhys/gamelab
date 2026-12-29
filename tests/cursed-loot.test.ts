@@ -370,7 +370,7 @@ test('hands reach for every standing hunter, again and again', () => {
   const grasps = attacks('tollkeeper', rollFor('tollkeeper', 'grasp'), (g) => {
     g.players.b.pos = { x: 5, z: 5 }
     g.players.c.statue = true
-  }, 'a', 'b', 'c')
+  }, 'a', 'b', 'c').filter((a) => !a.finisher)
   expect(grasps).toHaveLength(3)
   for (const a of grasps) {
     if (a.zone.shape !== 'many') throw new Error('expected many zones')
@@ -385,7 +385,7 @@ test('mourngale dives at whoever stands alone, lands there, and dives again', ()
     g.players.a.threat = 100
     g.players.b.pos = { x: 1, z: 3 }
     g.players.c.pos = { x: 8, z: 4 }
-  }, 'a', 'b', 'c')
+  }, 'a', 'b', 'c').filter((a) => !a.finisher)
   expect(dives.map((a) => a.kind)).toEqual(['dive', 'dive'])
   expect(dives[0].zone).toMatchObject({ shape: 'circle', at: { x: 8, z: 4 } })
   const g = facing('mourngale')

@@ -17,7 +17,7 @@ export function fight(...ids: string[]): Game {
 }
 
 /** The same fight against a later monster. */
-export function become(g: Game, kind: MonsterKind, stage = { crustjaw: 0, cursed: 1, mourngale: 2, stag: 2, tollkeeper: 3 }[kind]): Game {
+export function become(g: Game, kind: MonsterKind, stage = { crustjaw: 0, cursed: 1, mourngale: 2, stag: 2, gnawdeep: 2, tollkeeper: 3 }[kind]): Game {
   g.stage = stage
   g.run[stage] = kind
   g.boss.kind = kind

@@ -46,6 +46,9 @@ const ITEMS: Record<ItemKind, { name: string; text: string }> = {
   hooves: { name: 'Stag hooves', text: 'Slash. Leap over anything and stomp everything where you land. Good against hind legs and tails.' },
   cloak: { name: 'Ember cloak', text: 'Blunt. For 3 seconds, you leave ghost fire behind you. It burns monsters and spares hunters.' },
   bow: { name: 'Antler bow', text: 'Pierce. Hold to draw, release to shoot. A full draw hits three times as hard, but you walk slowly.' },
+  claws: { name: 'Digging claws', text: 'Slash. Dive underground, where nothing can hurt you, and burst up under the monster. Good against tails.' },
+  plate: { name: 'Boulder plate', text: 'Blunt. Throw a boulder that hits hard and stays for 6 seconds. It stops roars and feathers, and the Hollow Stag and the Gnawdeep trip over it.' },
+  skull: { name: 'Echo skull', text: 'Leaves a screaming skull that any monster chases for 4 seconds. Does no damage.' },
   chain: { name: 'Grave chain', text: 'Slash. A long lash that tears wounds open three times as fast.' },
   grave: { name: 'Gravestone', text: 'Blunt. One huge, slow blow that does double damage to any part.' },
   bell: { name: 'Funeral bell', text: 'Pierce. Rings out in all directions. Takes 1.5 seconds off the cooldown of all other loot nearby, including your teammates\'.' },
@@ -80,11 +83,13 @@ const PART_NAMES: Record<MonsterKind, Record<Part, string>> = {
   cursed: CRUSTJAW,
   mourngale: { tail: 'Plume', shell: 'Ribs', horn: 'Beak' },
   stag: { tail: 'Hind legs', shell: 'Hide', horn: 'Antlers' },
+  gnawdeep: { tail: 'Tail claw', shell: 'Stone back', horn: 'Snout' },
   tollkeeper: { tail: 'Chain', shell: 'Graves', horn: 'Bell' },
 }
 const TIPS: Partial<Record<MonsterKind, string>> = {
   mourngale: 'Run in close when it shrieks. Keep running when quills rain down.',
   stag: 'Stand in front of a tree, then dodge the stampede. Stay out of the fire.',
+  gnawdeep: "It's blind, so stand still to go quiet. Put a boulder between you and its charge, and hit mushrooms for light.",
   tollkeeper: 'Step into the ring that just rang. Find the gap in each row of falling graves.',
 }
 

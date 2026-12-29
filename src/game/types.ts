@@ -1,11 +1,11 @@
 export type Vec = { x: number; z: number }
 export type Phase = 'lobby' | 'fight' | 'loot' | 'result'
-export type MonsterKind = 'crustjaw' | 'cursed' | 'mourngale' | 'stag' | 'tollkeeper'
+export type MonsterKind = 'crustjaw' | 'cursed' | 'mourngale' | 'stag' | 'gnawdeep' | 'tollkeeper'
 export type DamageType = 'slash' | 'blunt' | 'pierce'
 export type Part = 'tail' | 'shell' | 'horn'
 export type HitPart = Part | 'weak' | 'body'
 /** Loot that hits things, by the monster that drops it. */
-export type LootKind = 'whip' | 'shield' | 'lance' | 'fan' | 'cage' | 'beak' | 'hooves' | 'cloak' | 'bow' | 'chain' | 'grave' | 'bell'
+export type LootKind = 'whip' | 'shield' | 'lance' | 'fan' | 'cage' | 'beak' | 'hooves' | 'cloak' | 'bow' | 'claws' | 'plate' | 'skull' | 'chain' | 'grave' | 'bell'
 export type ItemKind = LootKind | 'charm' | 'heart'
 export type UpgradeKind = 'tough' | 'strong' | 'savage' | 'quick' | 'light' | 'breaker' | 'caretaker' | 'daredevil'
 export type Starter = 'longsword' | 'hammer' | 'flail' | 'lantern'
@@ -30,6 +30,8 @@ export type Player = {
   ready: boolean
   /** How much of the boss's attention this player has drawn. */
   threat: number
+  /** How loud this player has been lately. Blind monsters hunt by it. */
+  noise: number
   /** Deals extra damage until this game time. */
   buffUntil: number
   /** A roar makes a hunter cower, and heavy blows knock them down. */
@@ -39,6 +41,8 @@ export type Player = {
   cooldowns: Record<string, number>
   /** The ember cloak leaves fire behind until this game time. */
   cloakUntil: number
+  /** Digs underground, out of harm's way, until this game time. */
+  underUntil: number
   /** Recent attack ids that already hurt this player or were a close call. */
   hurtBy: number[]
   /** Upgrades picked so far. They last for the run. */
@@ -58,7 +62,7 @@ export type Zone =
   | { shape: 'many'; zones: Zone[] }
   | { shape: 'arc'; at: Vec; angle: number; half: number; r: number }
 
-export type AttackKind = 'slam' | 'charge' | 'stampede' | 'toss' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'hail' | 'roar' | 'bite'
+export type AttackKind = 'slam' | 'charge' | 'stampede' | 'rampage' | 'burrow' | 'toss' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'hail' | 'roar' | 'bite'
 export type Attack = {
   id: number
   kind: AttackKind
@@ -67,6 +71,8 @@ export type Attack = {
   damage: number
   /** Follows straight after another attack. */
   echo?: boolean
+  /** Ends a combo. */
+  finisher?: true
   /** The crustling that's biting. */
   mob?: string
 }
@@ -74,8 +80,11 @@ export type Attack = {
 /** A crustling. Its bite is the id of the attack it's winding up. */
 export type Mob = { id: string; pos: Vec; angle: number; hp: number; emergesAt: number; readyAt: number; bite: number | null }
 
-/** A dead tree. It stands from the time it grows until something breaks it, which makes the time null. */
-export type Tree = { pos: Vec; growsAt: number | null }
+/**
+ * A dead tree. It stands from the time it grows until something breaks it, which makes the time null.
+ * A rock is a boulder instead, which is gone for good once it breaks. Boulders that hunters threw crumble after a while.
+ */
+export type Tree = { pos: Vec; growsAt: number | null; rock?: true; until?: number; by?: string }
 /** Ghost fire on the ground. It burns monsters if a hunter lit it, and hunters if not. */
 export type Fire = { id: number; pos: Vec; r: number; from: number; until: number; by?: string }
 
@@ -95,8 +104,12 @@ export type Boss = {
   toppleReadyAt: number
   /** Follow-up attacks still to come in the current chain. */
   chain: number
+  /** How many follow-ups the chain started with. */
+  chainFrom: number
   /** Things still to fall from the sky, one after another. `angle` is where rows of them sweep. */
   hail: { left: number; nextAt: number; angle: number } | null
+  /** Tunnels after its prey until this time at the latest, and stays under until it bursts out. */
+  under: number | null
   /** A broken part makes some bosses go wild until this time. */
   enragedUntil: number
   /** Roar points passed so far. */
@@ -129,6 +142,12 @@ export type Game = {
   items: Record<string, Item>
   mobs: Record<string, Mob>
   trees: Tree[]
+  /** When everyone lands in the cave, if the ground gave way. */
+  caveAt: number | null
+  /** The cave's mushrooms shine until this time. */
+  glowUntil: number
+  /** An echo skull that monsters chase instead of hunters. */
+  decoy: { pos: Vec; until: number } | null
   fires: Fire[]
   /** When fire can burn each hunter again, and when each hunter's own fire can burn monsters again. */
   burnAt: Record<string, number>
@@ -151,7 +170,11 @@ export type GameEvent =
   | { e: 'hit'; by: string; weapon: Weapon; part: HitPart; amount: number; resisted: boolean; strong: boolean; wound: 'open' | 'tough' | 'burst' | null; cursed?: true }
   | { e: 'wound'; by: string; part: Part; state: 'open' | 'burst' }
   /** The boss falls over, which calls off its attack. */
-  | { e: 'topple'; /** The tree it ran into. */ tree?: Vec }
+  | { e: 'topple'; /** The tree or boulder it ran into. */ tree?: Vec; rock?: true }
+  /** It digs in, or the ground gives way under everyone. */
+  | { e: 'dig' | 'collapse' }
+  /** Someone hit a mushroom. */
+  | { e: 'glow'; pos: Vec }
   | { e: 'enrage' | 'calm' }
   | { e: 'burn'; id: string; amount: number }
   | { e: 'heal'; by: string; weapon: 'lantern' | 'charm' | 'cage'; amount: number; ids: string[] }

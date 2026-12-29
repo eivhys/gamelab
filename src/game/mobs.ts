@@ -1,5 +1,6 @@
 import { CFG, MONSTERS } from './config'
 import { ahead, angleTo, clampToArena, dist } from './geometry'
+import { arenaOf } from './terrain'
 import type { Attack, Game, GameEvent, Rng } from './types'
 
 /** Small monsters dig their way up around the boss. */
@@ -10,7 +11,7 @@ export function spawnSwarm(g: Game, rng: Rng): GameEvent[] {
   for (let i = 0; i < count; i++) {
     const id = `m${g.nextId++}`
     const angle = turn + (i / count) * Math.PI * 2
-    const pos = clampToArena(ahead(g.boss.pos, angle, 3.6), CFG.arena - 0.5)
+    const pos = clampToArena(ahead(g.boss.pos, angle, 3.6), arenaOf(g) - 0.5)
     // They come up one after another.
     g.mobs[id] = { id, pos, angle, hp: MONSTERS[g.boss.kind].swarm?.hp ?? CFG.swarm.hp, emergesAt: g.time + CFG.swarm.emerge + i * 0.12, readyAt: 0, bite: null }
   }
@@ -47,7 +48,7 @@ export function stepMobs(g: Game, dt: number): GameEvent[] {
       const gap = dist(o.pos, m.pos)
       if (o !== m && gap < 0.9) m.pos = ahead(m.pos, gap ? angleTo(o.pos, m.pos) : 0, Math.min(1.5 * dt, 0.9 - gap))
     }
-    m.pos = clampToArena(m.pos, CFG.arena)
+    m.pos = clampToArena(m.pos, arenaOf(g))
   }
   return events
 }

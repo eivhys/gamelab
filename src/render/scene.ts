@@ -2,10 +2,11 @@ import * as THREE from 'three'
 import { CFG, STARTERS, TYPE_OF } from '../game/config'
 import { ahead, angleTo, bodyPoint, dist, tailPoint, turn } from '../game/geometry'
 import { fighting, reachOf } from '../game/sim'
+import { SHROOMS, inCave } from '../game/terrain'
 import type { Attack, Game, GameEvent, HitPart, Item, MonsterKind, Player, Vec, Weapon, Zone } from '../game/types'
-import { COLORS, ORANGE, arenaTree, crustlingModel, dispose, hunterModel, lootModel, scenery } from './models'
+import { COLORS, ORANGE, arenaTree, boulderModel, caveScenery, crustlingModel, dispose, hunterModel, lootModel, scenery } from './models'
 import type { Sound } from '../audio'
-import { type BossHooks, createBoss } from './boss'
+import { type BossHooks, createBoss, dropY } from './boss'
 import { GHOSTFIRE, fallingModel, mournerModel } from './monsters'
 import { createEffects } from './effects'
 import { FOG, createRetroRenderer } from './retro'
@@ -17,6 +18,7 @@ type Warning = { attack: Attack; start: number; group: THREE.Group; grow(t: numb
 type Debris = { model: THREE.Object3D; v: THREE.Vector3; spin: number; until: number }
 
 const RED = 0xff2a1c
+const CAVE = 0x07060c
 const HEAL = 0x7dffb0
 const RISK = 0x7fe8ff
 const FLESH = 0xff70c4
@@ -25,7 +27,7 @@ const WARM = 0xffd890
 /** Effect colors avoid red and orange, which mean "move" and "break this part". */
 const SWING: Record<Weapon, number> = {
   longsword: 0xd8f0ff, hammer: 0xb8c0ff, flail: 0xfff0a0, lantern: 0xffe8a0, whip: 0x9dff8a, shield: 0xc8a0ff, lance: 0xf4f0d0,
-  fan: 0xa8b4ff, cage: 0x8dffe0, beak: 0xe8ffb0, hooves: 0xd8e0c8, cloak: GHOSTFIRE, bow: 0xb8ffe4, chain: 0xc8d0f0, grave: 0xa8c0c8, bell: 0xffe0a0,
+  fan: 0xa8b4ff, cage: 0x8dffe0, beak: 0xe8ffb0, hooves: 0xd8e0c8, cloak: GHOSTFIRE, bow: 0xb8ffe4, claws: 0xe0c8b0, plate: 0xb0b8d0, skull: 0xffe6b0, chain: 0xc8d0f0, grave: 0xa8c0c8, bell: 0xffe0a0,
 }
 const ease = (dt: number) => 1 - Math.exp(-dt / 0.08)
 const flat = (color: number, opacity: number) =>
@@ -79,7 +81,7 @@ function zoneModel(z: Zone): { group: THREE.Group; grow(t: number): void } {
 }
 
 /** Hangs something above every spot of a hail zone and drops it as the attack lands. */
-function rain(z: ReturnType<typeof zoneModel>, zone: Zone, look: 'quill' | 'grave' | 'branch'): ReturnType<typeof zoneModel> {
+function rain(z: ReturnType<typeof zoneModel>, zone: Zone, look: 'quill' | 'grave' | 'branch' | 'boulder'): ReturnType<typeof zoneModel> {
   const things = (zone.shape === 'many' ? zone.zones : []).flatMap((spot, i) => {
     if (spot.shape !== 'circle') return []
     const m = fallingModel(look)
@@ -105,7 +107,11 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   const fog = new THREE.Fog(FOG, 17, 36)
   scene.fog = fog
   const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 80)
-  scene.add(new THREE.HemisphereLight(0x8a90d8, 0x2a3040, 1.7), scenery(CFG.arena))
+  const sky = new THREE.HemisphereLight(0x8a90d8, 0x2a3040, 1.7)
+  const marsh = scenery(CFG.arena)
+  const cave = caveScenery(CFG.cave.r, SHROOMS)
+  cave.group.visible = false
+  scene.add(sky, marsh, cave.group)
   const moon = new THREE.DirectionalLight(0xb8c4ff, 1.5)
   moon.position.set(-6, 10, 3)
   scene.add(moon)
@@ -127,6 +133,13 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   const tongues = many(new THREE.ConeGeometry(0.26, 1, 5).translate(0, 0.5, 0), flat(GHOSTFIRE, 0.8), MAX_FIRES * 4)
   const danger = many(new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2), flat(RED, 0.3), MAX_FIRES)
   const friendly = many(new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2), flat(GHOSTFIRE, 0.2), MAX_FIRES)
+  const decoy = lootModel({ kind: 'skull' })
+  decoy.scale.setScalar(2.2)
+  decoy.visible = false
+  scene.add(decoy)
+  let screamAt = 0
+  /** How lit the cave is, from 0 to 1. */
+  let shine = 0
   let warnings: Warning[] = []
   const effects = createEffects(scene, reducedMotion)
   let last = 0
@@ -140,7 +153,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
   }
   const crustjaw = createBoss(scene, effects, hooks, 'crustjaw')
   // The cursed Crustjaw is the same animal.
-  const rigs = { crustjaw, cursed: crustjaw, mourngale: createBoss(scene, effects, hooks, 'mourngale'), stag: createBoss(scene, effects, hooks, 'stag'), tollkeeper: createBoss(scene, effects, hooks, 'tollkeeper') }
+  const rigs = { crustjaw, cursed: crustjaw, mourngale: createBoss(scene, effects, hooks, 'mourngale'), stag: createBoss(scene, effects, hooks, 'stag'), gnawdeep: createBoss(scene, effects, hooks, 'gnawdeep'), tollkeeper: createBoss(scene, effects, hooks, 'tollkeeper') }
   let rig = crustjaw
   let boss = rig.root
   let kind: MonsterKind = 'crustjaw'
@@ -209,6 +222,12 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       m.rotation.x = 0.55
       if (!reducedMotion) m.position.x += Math.sin(now * 55) * 0.05
     }
+    // Underground, only the dirt shows.
+    const digging = g.phase === 'fight' && !p.statue && g.time < p.underUntil - CFG.lagTime
+    if (digging !== !m.visible) effects.rocks({ x: m.position.x, z: m.position.z }, 10, 0x6a6074)
+    m.visible = !digging
+    if (digging) effects.dust({ x: m.position.x, z: m.position.z }, 1, 0.4)
+    m.position.y += dropY(g)
     m.scale.y = left > 0 && p.stun.kind === 'roar' ? 0.8 : 1
 
     const swing = (now - Math.max(h.swungAt, me?.swungAt ?? -9)) / { longsword: 0.22, hammer: 0.34, flail: 0.26, lantern: 0.22 }[STARTERS[p.look.weapon]]
@@ -236,7 +255,8 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
 
     // In the lobby, light faces instead of hats.
     h.light.position.set(m.position.x, lobby ? 1.4 : 1.7, m.position.z + (lobby ? 1.6 : 0))
-    h.light.intensity = p.statue ? 0 : buffed ? 24 : 14
+    h.light.intensity = p.statue ? 0 : (buffed ? 24 : 14) * (inCave(g) ? 1.7 : 1)
+    h.light.distance = inCave(g) ? 8.5 : 7
     h.ring.visible = p.statue
     if (p.statue) {
       h.ring.position.set(m.position.x, 0.07, m.position.z)
@@ -354,21 +374,48 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     debris.push({ model, v: new THREE.Vector3(Math.sin(a) * 4, 7, Math.cos(a) * 4), spin: 4, until: last + 1.3 })
   }
 
+  /** Swaps the marsh for the cave, and keeps most of the cave dark. */
+  function updatePlace(g: Game, now: number, dt: number) {
+    const under = inCave(g)
+    marsh.visible = !under
+    cave.group.visible = under
+    shine += ((g.time < g.glowUntil ? 1 : 0) - shine) * (1 - Math.exp(-dt * 5))
+    sky.intensity = under ? 0.22 + shine * 1.5 : 1.7
+    sky.color.setHex(under ? 0x6ae0d0 : 0x8a90d8).lerp(new THREE.Color(0x8a90d8), under ? 1 - shine : 0)
+    moon.intensity = under ? 0.06 + shine * 0.3 : 1.5
+    cave.caps.emissiveIntensity = 0.7 + shine * 1.5 + Math.sin(now * 2) * 0.1
+    const dark = under ? CAVE : FOG
+    ;(scene.background as THREE.Color).setHex(dark)
+    fog.color.setHex(dark)
+
+    decoy.visible = !!g.decoy && g.phase === 'fight' && g.time < g.decoy.until
+    if (!decoy.visible) return
+    const { pos } = g.decoy!
+    decoy.position.set(pos.x, 0.8 + Math.abs(Math.sin(now * 9)) * 0.25, pos.z)
+    decoy.rotation.y = now * 3
+    if (now < screamAt) return
+    screamAt = now + 0.45
+    effects.ring(pos, SWING.skull, 0.4, 3.4, 0.5, 0.8)
+    sound('snap')
+  }
+
   function updateTrees(g: Game) {
+    // Boulders and trees can swap places in the list.
+    while (g.trees.some((t, i) => trees[i] && !!t.rock !== (trees[i].name === 'boulder'))) dispose(trees.pop()!)
     while (trees.length > g.trees.length) dispose(trees.pop()!)
     while (trees.length < g.trees.length) {
-      const t = arenaTree()
+      const t = g.trees[trees.length].rock ? boulderModel() : arenaTree()
       scene.add(t)
       trees.push(t)
     }
-    g.trees.forEach(({ pos, growsAt }, i) => {
+    g.trees.forEach(({ pos, growsAt, rock, until }, i) => {
       const t = trees[i]
-      const size = growsAt === null ? 1 : Math.min(1, Math.max(0, (g.time - growsAt) / 0.6))
+      const size = rock ? (g.time < growsAt! ? 0 : Math.min(1, Math.max(0.01, ((until ?? Infinity) - g.time) / 0.4))) : growsAt === null ? 1 : Math.min(1, Math.max(0, (g.time - growsAt) / 0.6))
       t.visible = size > 0
       t.position.set(pos.x, 0, pos.z)
       t.rotation.y = i * 2.4
       t.scale.setScalar(size || 1)
-      t.getObjectByName('tree')!.visible = growsAt !== null
+      if (!rock) t.getObjectByName('tree')!.visible = growsAt !== null
     })
   }
 
@@ -427,6 +474,25 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       for (const i of [0, 1]) effects.ring(land, color, 0.4, 3.4, 0.4, 0.1, CFG.hooves.time + i * 0.08)
       effects.dust(land, 14, 2, CFG.hooves.time)
       effects.rocks(land, 8, 0x5a5f7c, CFG.hooves.time)
+      return
+    }
+    if (weapon === 'claws') {
+      effects.crack(at, 1.6)
+      effects.dust(at, 12, 1.2)
+      const up = ahead(at, aim, CFG.claws.distance)
+      const late = CFG.claws.time
+      const near = dist(at, { x: boss.position.x, z: boss.position.z }) < CFG.claws.distance ? { x: boss.position.x, z: boss.position.z } : up
+      effects.ring(near, color, 0.4, 3.4, 0.4, 0.1, late)
+      effects.rocks(near, 16, 0x6a6074, late)
+      return
+    }
+    if (weapon === 'plate') {
+      effects.streak(at, aim, color, 6)
+      effects.dust(ahead(at, aim, 5), 10, 1.2, CFG.rock.fly)
+      return
+    }
+    if (weapon === 'skull') {
+      effects.ring(at, color, 0.4, 4, 0.5)
       return
     }
     if (weapon === 'cloak') {
@@ -520,7 +586,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
     // Upright phones have the controls at the bottom, so keep the action above them.
     const low = camera.aspect < 0.8 ? 3.5 : 0
     fog.near = 17 * back
-    fog.far = 36 * back
+    fog.far = (inCave(g) ? 27 : 36) * back
     camera.position.set(look.x + Math.sin(last * 60) * shake * 0.5, 13 * back + Math.sin(last * 47) * shake * 0.4, look.z + 11 * back + low)
     // Aim past the action, so the boss stays below its health bar.
     camera.lookAt(look.x, 0.6, look.z - (tall ? 2.4 : 0.7) + low)
@@ -549,6 +615,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       for (const p of Object.values(g.players)) updateHunter(p, g, p.id === myId ? me : null, now, dt)
       rig.update(g, now, dt)
       updateItems(g.items, now)
+      updatePlace(g, now, dt)
       updateTrees(g)
       updateFires(g, now)
       updateMobs(g, now, dt)
@@ -561,7 +628,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       rig.onEvent(e, now)
       if (e.e === 'attack' || e.e === 'bite') {
         const ground = zoneModel(e.attack.zone)
-        const z = e.attack.kind === 'hail' ? rain(ground, e.attack.zone, rig === rigs.tollkeeper ? 'grave' : rig === rigs.stag ? 'branch' : 'quill') : ground
+        const z = e.attack.kind === 'hail' ? rain(ground, e.attack.zone, rig === rigs.tollkeeper ? 'grave' : rig === rigs.stag ? 'branch' : rig === rigs.gnawdeep ? 'boulder' : 'quill') : ground
         scene.add(z.group)
         warnings.push({ attack: e.attack, start: now, ...z })
       } else if (e.e === 'stun' || e.e === 'rescue') {
@@ -578,12 +645,16 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
           effects.rocks(e.tree, 26, 0x9a8ea0)
           effects.dust(e.tree, 16, 1.8)
           effects.crack(e.tree, 2.4)
-          const model = arenaTree().children[0]
+          const model = e.rock ? boulderModel() : arenaTree().children[0]
           model.position.set(e.tree.x, 0, e.tree.z)
           scene.add(model)
           const a = angleTo({ x: boss.position.x, z: boss.position.z }, e.tree)
           debris.push({ model, v: new THREE.Vector3(Math.sin(a) * 6, 6, Math.cos(a) * 6), spin: 4, until: now + 1.2 })
         }
+      } else if (e.e === 'collapse') dropWarnings(() => true)
+      else if (e.e === 'glow') {
+        effects.rise(e.pos, 0x4ce0d0, 16)
+        effects.ring(e.pos, 0x4ce0d0, 0.4, 5, 0.7)
       } else if (e.e === 'burn') {
         const s = spot(e.id)
         if (s) effects.sparks(new THREE.Vector3(s.at.x, 0.7, s.at.z), GHOSTFIRE, 7, 4, 0.16)

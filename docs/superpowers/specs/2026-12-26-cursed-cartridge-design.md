@@ -70,7 +70,7 @@ Who decides what:
 1. **Lobby.** Name and dress your character, share the link, see everyone's outfits live. The host starts.
 2. **Fight one**, about 3 minutes.
 3. **Loot split**, 45 seconds. Ends early when everyone is ready.
-4. **Two different monsters** drawn at random from Cursed Crustjaw, Mourngale, and the Hollow Stag, each followed by a split, then **the Tollkeeper**.
+4. **Two different monsters** drawn at random from Cursed Crustjaw, Mourngale, the Hollow Stag, and the Gnawdeep, each followed by a split, then **the Tollkeeper**.
 5. **Result.** Win or loss, a few silly stats, and "Play again" with the same group.
 
 ### Character customization
@@ -160,6 +160,14 @@ Boss health scales with player count. Each part has its own health, and breaking
   - It also tosses its antlers in front, throws branches that leave small fires, and leaps at the hunter farthest from it. It circles its prey instead of standing still.
   - The host decides who burns, from the positions it knows. Fire burns twice a second, however many flames overlap.
   - Loot: antler bow (hold to draw; a snap shot does 30% of the damage), ember cloak (3 seconds of fire that burns monsters only), stag hooves (a leap that stomps where it lands).
+- **The Gnawdeep** (tail claw, stone back, snout):
+  - It's blind. It goes after the loudest hunter, not the one with the most attention. Moving, swinging, and dodging make noise, which halves every 2 seconds. The flail is the loudest weapon.
+  - At 70% health, it breaks the ground. After a 2.4-second fall that does no damage, everyone is in a cave with a radius of 7 instead of 12, until the fight ends. The host keeps the cave in the shared game state.
+  - The cave is dark except for the hunters' lights. A swing next to one of five mushrooms lights it for 6 seconds.
+  - Burrow: it can't be hit while it tunnels after its prey, then bursts out. Rampage: it runs into walls and bounces off up to 3 times in a rage. A boulder breaks and knocks it down for 4 seconds. Cave-in: falling rocks, of which up to 4 stay as boulders. It also roars across the whole cave.
+  - Boulders also stop roars, shrieks, and feathers for whoever stands behind them.
+  - Loot: digging claws (a dive that nothing can hurt you during), boulder plate (a thrown boulder that stays for 6 seconds), echo skull (a decoy that any monster chases for 4 seconds; no damage).
+- **Combos:** the last attack of a chain can lead into one finisher, 25% of the time normally and 75% in a rage. The finisher's warning is 20% shorter. For example, the cursed Crustjaw ends its charges with a tail sweep where it stopped. Knocking a monster down calls the combo off.
 - Each monster resists the loot damage type used most in the fight before it.
 
 ### Hail, rage, and later loot
@@ -173,7 +181,7 @@ Boss health scales with player count. Each part has its own health, and breaking
 ### Stuns
 
 - **Roar:** at two health points per monster (`roars` in `MONSTERS`), it does no damage but makes everyone in 7 units cower for 1 second. The shriek does this too, on top of its damage. The monster waits for the stun to end before it starts another attack.
-- **Knockdown:** sweeps, charges, stampedes, antler tosses, and dives throw a hunter 3 units back for 1 second. Nothing hurts them until 1 second after they get up. A sweep without a tail only does damage.
+- **Knockdown:** sweeps, charges, stampedes, rampages, bursts from below, antler tosses, and dives throw a hunter 3 units back for 1 second. Nothing hurts them until 1 second after they get up. A sweep without a tail only does damage.
 - After any stun, a hunter can't be stunned again for 5 seconds.
 - Any swing close to a cowering teammate, in any direction, ends their stun. The direction doesn't matter, because touch players can't aim at teammates.
 - The host decides who is stunned. Each player's own computer stops their hunter from moving.
