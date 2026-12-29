@@ -17,6 +17,7 @@ const FEATHER = 0xa8b4ff
 const RISK_BLUE = 0x7fe8ff
 const HANDS = 0xb8b0c8
 const BRONZE = 0xffd890
+const STEEL = new THREE.Color(0x8e9bb0)
 const STRIKES: Record<AttackKind, [Sound, number]> = {
   slam: ['slam', 0.35], glitch: ['slam', 0.35], charge: ['slam', 0.4], stampede: ['slam', 0.5], rampage: ['slam', 0.5], burrow: ['slam', 0.5], toss: ['whoosh', 0.25], sweep: ['whoosh', 0.12], dive: ['slam', 0.45],
   volley: ['whoosh', 0.15], shriek: ['shriek', 0.35], grasp: ['slam', 0.25], toll: ['toll', 0.3], bite: ['snap', 0], roar: ['roar', 0], hail: ['crunch', 0.14], flame: ['burn', 0.3],
@@ -62,6 +63,16 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
   const eyes = materials('eyes')
   const gashes = (['tail', 'shell', 'horn'] as const).map((name) => ({ name, all: [...parts].filter(([n]) => n.startsWith(`gash-${name}`)).map(([, o]) => o) }))
   const tail = Array.from({ length: 7 }, (_, i) => part(`tail${i}`))
+  // A mecha variant is the same animal under steel plating, with weapons bolted onto two of its parts.
+  const bare = /^(eyes|weak|flames|embers|gash|mecha)/
+  const hide = new Map<THREE.MeshLambertMaterial, THREE.Color>()
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return
+    for (let p: THREE.Object3D | null = o; p; p = p.parent) if (bare.test(p.name)) return
+    hide.set(o.material, o.material.color.clone())
+  })
+  const bolted = [...parts].filter(([name]) => name.startsWith('mecha-')).map(([, o]) => o)
+  let plated = false
   const legs = [0, 1, 2, 3].map((i) => part(`leg${i}`))
 
   const hips = part('torso').position.clone()
@@ -114,6 +125,12 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       effects.dust(zone.at, 3, zone.r * 0.6)
       effects.rocks(zone.at, 3, { tollkeeper: 0x8088a0, stag: 0x4c3f52, gnawdeep: 0x8a90a8, mourngale: 0x59608c, crustjaw: 0x59608c }[look])
       if (look === 'stag') effects.sparks(new THREE.Vector3(zone.at.x, 0.5, zone.at.z), GHOSTFIRE, 8, 5, 0.2)
+      return
+    }
+    if (zone.shape === 'circle' && kind === 'flame') {
+      // Ghost fire, like every other flame in the game.
+      for (const i of [0, 1, 2, 3]) effects.ring(zone.at, i % 2 ? PALE : GHOSTFIRE, 1, zone.r, 0.5, 0.25 + i * 0.3, i * 0.06)
+      for (let i = 0; i < 12; i++) effects.sparks(new THREE.Vector3(...((v) => [v.x, 0.7, v.z] as const)(ahead(zone.at, (i / 12) * Math.PI * 2, zone.r * 0.6))), GHOSTFIRE, 5, 6, 0.22)
       return
     }
     if (zone.shape === 'circle') {
@@ -191,7 +208,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       to.rear = -0.35 * smooth(t)
       to.headX = 0.3 * t
       to.yaw = reducedMotion ? 0 : Math.sin(now * 30) * 0.05 * t
-    } else if (kind === 'shriek' || kind === 'roar') {
+    } else if (kind === 'shriek' || kind === 'roar' || kind === 'flame') {
       // Rears back and breathes in.
       to.headX = -0.75 * smooth(t)
       to.rear = -0.2 * smooth(t)
@@ -373,6 +390,11 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       fx.dissolve.value = 0
       part('extra').visible = cursed && phase !== 'loot'
       part('weak').visible = b.weakHp > 0
+      if (b.mecha !== plated) {
+        plated = b.mecha
+        for (const [m, base] of hide) m.color.copy(base).lerp(STEEL, plated ? 0.62 : 0)
+      }
+      for (const o of bolted) o.visible = b.mecha
       part('weak').scale.setScalar(1 + Math.sin(now * 6) * 0.08)
       for (const { name, all } of glowing) {
         part(name).visible = b.parts[name] > 0

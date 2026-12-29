@@ -81,7 +81,7 @@ function zoneModel(z: Zone): { group: THREE.Group; grow(t: number): void } {
 }
 
 /** Hangs something above every spot of a hail zone and drops it as the attack lands. */
-function rain(z: ReturnType<typeof zoneModel>, zone: Zone, look: 'quill' | 'grave' | 'branch' | 'boulder'): ReturnType<typeof zoneModel> {
+function rain(z: ReturnType<typeof zoneModel>, zone: Zone, look: Parameters<typeof fallingModel>[0]): ReturnType<typeof zoneModel> {
   const things = (zone.shape === 'many' ? zone.zones : []).flatMap((spot, i) => {
     if (spot.shape !== 'circle') return []
     const m = fallingModel(look)
@@ -628,7 +628,7 @@ export function createScene(canvas: HTMLCanvasElement, reducedMotion: boolean, s
       rig.onEvent(e, now)
       if (e.e === 'attack' || e.e === 'bite') {
         const ground = zoneModel(e.attack.zone)
-        const z = e.attack.kind === 'hail' ? rain(ground, e.attack.zone, rig === rigs.tollkeeper ? 'grave' : rig === rigs.stag ? 'branch' : rig === rigs.gnawdeep ? 'boulder' : 'quill') : ground
+        const z = e.attack.kind === 'hail' ? rain(ground, e.attack.zone, rig === rigs.tollkeeper ? 'grave' : rig === rigs.stag ? 'branch' : rig === rigs.gnawdeep ? 'boulder' : rig === rigs.crustjaw ? 'missile' : 'quill') : ground
         scene.add(z.group)
         warnings.push({ attack: e.attack, start: now, ...z })
       } else if (e.e === 'stun' || e.e === 'rescue') {

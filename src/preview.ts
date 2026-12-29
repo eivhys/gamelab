@@ -5,8 +5,10 @@ import { addPlayer, newGame, startRun } from './game/sim'
 import type { MonsterKind } from './game/types'
 import { createScene } from './render/scene'
 
-/** Shows the art without a network: ?preview=lobby, lobby2, lobby3, lobby4, fight, armor, effects, cursed, mourngale, stag, gnawdeep, or tollkeeper. */
+/** Shows the art without a network: ?preview=lobby, lobby2, lobby3, lobby4, fight, armor, effects, cursed, mourngale, stag, gnawdeep, or tollkeeper. A monster with `mecha-` in front shows its mecha variant. */
 export function preview(canvas: HTMLCanvasElement, which: string) {
+  const mecha = which.startsWith('mecha-')
+  if (mecha) which = which.slice(6)
   const g = newGame()
   const params = new URLSearchParams(location.search)
   const looks = [[1, 0], [2, 1], [3, 2], [5, 3]]
@@ -33,6 +35,7 @@ export function preview(canvas: HTMLCanvasElement, which: string) {
     addItem(g, 'lance', { x: 5, z: 4 })
     g.boss.pos = { x: 0, z: -1.5 }
     g.boss.angle = 0.45
+    g.boss.mecha = mecha
     if (which !== 'crustjaw' && Object.hasOwn(DROPS, which)) {
       const kind = which as MonsterKind
       g.boss.kind = kind

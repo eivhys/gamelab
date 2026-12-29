@@ -370,8 +370,13 @@ export function mournerModel(fx: Pick<RetroOptions, 'glitch' | 'flash'>): THREE.
 }
 
 /** What the later monsters rain on the arena. */
-export function fallingModel(look: 'quill' | 'grave' | 'branch' | 'boulder'): THREE.Group {
+export function fallingModel(look: 'quill' | 'grave' | 'branch' | 'boulder' | 'missile'): THREE.Group {
   const bone = retro(BONE, {})
+  if (look === 'missile') {
+    const steel = retro(0x9aa8b8, {})
+    const fin = retro(0x2a2f3a, {})
+    return group('missile', limb([0, 0, 0], [0, 0.45, 0], 0.01, 0.17, fin, 6), limb([0, 0.45, 0], [0, 1.5, 0], 0.17, 0.17, steel, 6), box([0, 1.4, 0], [0.7, 0.32, 0.05], fin), box([0, 1.4, 0], [0.05, 0.32, 0.7], fin), ...flames([[0, 1.6, 0]], 0.9))
+  }
   if (look === 'boulder') return boulderModel()
   if (look === 'branch') {
     const bark = retro(0x4c3f52, {})

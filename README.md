@@ -1,6 +1,6 @@
 # Monster Mash
 
-An online co-op boss hunt for 1-4 players. Hunt four monsters in a row, each worse than the last. Break parts off them, split the loot, and pick an upgrade before the next one. There are no accounts, and nothing carries over between runs.
+An online co-op boss hunt for 1-4 players. Hunt one monster after another, each worse than the last, and see how far your team gets. Break parts off them, split the loot, and pick an upgrade before the next one. There are no accounts, and nothing carries over between runs except your record.
 
 One player hosts from their browser and everyone else connects directly to it. There's no game server. The host must keep the tab open.
 
@@ -19,7 +19,9 @@ One player hosts from their browser and everyone else connects directly to it. T
 | Q, E | Use loot |
 | 1, 2 | Swap your first or second loot for the loot you stand on |
 
-A run is four fights. It always starts with Old Crustjaw and ends with the Tollkeeper. The two in between are drawn at random from the other four:
+A run has no end. It's over when every hunter is a statue, and the fight you reached is your score. The lobby shows the deepest fight this browser has reached.
+
+The first four fights always start with Old Crustjaw and end with the Tollkeeper. The two in between are drawn at random from the other four:
 
 | Monster | What to watch for |
 |---|---|
@@ -29,6 +31,17 @@ A run is four fights. It always starts with Old Crustjaw and ends with the Tollk
 | Hollow Stag | Stampedes across the whole arena and leaves a burning trail, tosses its antlers, throws burning branches, and leaps at whoever is farthest away. Lure it into a tree to knock it down for 4 seconds |
 | The Gnawdeep | Blind, so it hunts whoever makes the most noise. It tunnels after you, bounces off walls, and brings down rocks. At 70% health, it smashes the ground, and the fight moves to a small, dark cave. Boulders stop its charge and its roar, and mushrooms give light when you hit them |
 | The Tollkeeper | Hands that burst up under everyone, tolls that spread in rings, rows of falling graves with a gap in each, and mourners |
+
+From fight 5, you meet variants. Every monster after the fourth has 15% more health and hits 8% harder than the one before it, and your upgrades keep stacking. A beating heart comes with the split after fights 2, 6, 10, and so on.
+
+### Mecha monsters
+
+A mecha monster is faster and more aggressive than the plain one, keeps all its attacks, and carries two weapons. Each weapon is bolted onto a part. Break the part to tear the weapon off, but expect a rage: breaking a part enrages every mecha monster. Mecha monsters drop cursed loot.
+
+| Mecha monster | Weapon | On its | What to do |
+|---|---|---|---|
+| Crustjaw | Missile barrage: rows of missiles sweep the arena | Shell | Find the gap in each row |
+| Crustjaw | Flame roar: flames follow every roar before the stun ends, and leave a ring of fire | Horn | Dodge or block the roar, or snap a stunned teammate out of it |
 
 Breaking a part off Mourngale, the Hollow Stag, the Gnawdeep, or the Tollkeeper enrages it. Every monster can also end an attack with a second one, more often in a rage. Burst a wound with loot to calm it down.
 
@@ -71,7 +84,7 @@ Run `npm install` once. Then use these commands:
 These URL parameters help during development:
 
 - `?local` connects tabs of one browser without a network. Add `&lag=150` for delay or `&fast` for weak bosses.
-- `?preview=fight` shows the art without starting a game. Other values are `effects`, `cursed`, `mourngale`, `tollkeeper`, `lobby`, and `lobby2`. It works only with `npm run dev`.
+- `?preview=fight` shows the art without starting a game. Other values are `effects`, `cursed`, `mourngale`, `tollkeeper`, `lobby`, and `lobby2`. Put `mecha-` in front of a monster for its mecha variant, for example `mecha-crustjaw`. It works only with `npm run dev`.
 
 Every health, damage, and timing number is in `src/game/config.ts`.
 

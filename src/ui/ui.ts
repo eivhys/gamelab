@@ -1,5 +1,5 @@
 import './style.css'
-import { CFG, MONSTERS, STARTERS , nameOf } from '../game/config'
+import { CFG, MONSTERS, STARTERS, baseOf, nameOf } from '../game/config'
 import { bestFight, recordFight } from '../record'
 import { unshielded } from '../game/sim'
 import type { Game, Item, ItemKind, Look, MonsterKind, Part, Player, Starter, UpgradeKind } from '../game/types'
@@ -86,6 +86,10 @@ const PART_NAMES: Record<MonsterKind, Record<Part, string>> = {
   stag: { tail: 'Hind legs', shell: 'Hide', horn: 'Antlers' },
   gnawdeep: { tail: 'Tail claw', shell: 'Stone back', horn: 'Snout' },
   tollkeeper: { tail: 'Chain', shell: 'Graves', horn: 'Bell' },
+}
+/** What's new about each mecha variant. The cursed Crustjaw's is the Crustjaw's. */
+const MECHA_TIPS: Partial<Record<MonsterKind, string>> = {
+  crustjaw: 'Find the gap in each row of missiles. Its roar ends in flames, so dodge it. Break the shell and horn to tear the weapons off.',
 }
 const TIPS: Partial<Record<MonsterKind, string>> = {
   mourngale: 'Run in close when it shrieks. Keep running when quills rain down.',
@@ -310,7 +314,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
           ? self.autoRevive ? "You're a statue. The curse lets go of you once." : "You're a statue. A teammate can stand next to you to revive you."
           : self && g.time < self.stun.until && self.stun.kind === 'roar' && Object.keys(g.players).length > 1 ? 'The roar stuns you! A teammate can swing next to you to snap you out of it.'
           : b.attack?.kind === 'roar' ? "It's about to roar! Dodge through it, block it, or get out of the red."
-          : early ? TIPS[b.kind] ?? `It learned from you. It resists ${b.resist}. Hit the orange growth on its side to break that.`
+          : early ? (b.mecha ? MECHA_TIPS[baseOf(b.kind)] : undefined) ?? TIPS[b.kind] ?? `It learned from you. It resists ${b.resist}. Hit the orange growth on its side to break that.`
           : swarmed >= 0 && now - swarmed < 7 ? `${monster.swarm?.name === 'mourner' ? 'Mourners' : 'Crustlings'}! Each one shields the boss. Clear them with wide attacks, like the tail whip.`
           : g.time < b.toppledUntil ? "It's down! Hit it with everything!"
           : rage > 0 ? 'Breaking that part made it furious! Dodge until it calms down, or burst a wound with loot to calm it.'

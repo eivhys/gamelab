@@ -484,6 +484,16 @@ export function bossModel(fx: Pick<RetroOptions, 'glitch' | 'flash' | 'dissolve'
   const hornMat = part(BONE)
   const horn = group('horn', ...[-1, 1].flatMap((s) => [limb([s * 0.45, 1.85, 1.7], [s * 1.05, 2.2, 1.75], 0.22, 0.17, hornMat), limb([s * 1.05, 2.16, 1.74], [s * 1.2, 2.85, 2.2], 0.17, 0.01, hornMat)]))
 
+  // The mecha variant's weapons. Each sits inside the part that carries it, so it breaks off with that part.
+  const steel = m(STEEL)
+  const gun = m(0x2a2f3a)
+  shell.add(group('mecha-shell', ...sides((s) => [
+    box([s * 0.72, 2.74, -0.3], [0.62, 0.42, 1.15], steel),
+    box([s * 0.72, 2.46, -0.3], [0.22, 0.3, 0.5], gun),
+    ...[-0.16, 0.16].map((x) => limb([s * 0.72 + x, 2.76, 0.2], [s * 0.72 + x, 2.8, 0.42], 0.13, 0.13, gun, 6)),
+  ])))
+  horn.add(group('mecha-horn', ball([0, 2.2, 1.5], [0.3, 0.3, 0.42], steel, 6), limb([0, 2.04, 1.55], [0, 1.98, 2.7], 0.15, 0.13, steel), limb([0, 1.98, 2.7], [0, 1.97, 2.96], 0.2, 0.25, gun)))
+
   const weak = group('weak', ball([-1.3, 1.5, 0], [0.4, 0.45, 0.45], m(ORANGE, ORANGE, 1.2), 6))
   // The duplicated limb: a leg that shouldn't be there.
   const extra = leg('extra', 1, 0.05)
