@@ -141,6 +141,10 @@ function aimAt(g: Game, kind: Move, target: Prey, raging: boolean, left: number)
     }
     case 'roar':
       return { shape: 'circle', at, r: b.kind === 'gnawdeep' ? a.roar.loud : a.roar.r }
+    case 'beam':
+      // After the first, each one turns on instead of aiming again.
+      b.angle = left < b.chainFrom ? b.angle + a.beam.step : angleTo(b.pos, target.pos)
+      return { shape: 'lane', from: at, to: ahead(at, b.angle, CFG.arena * 2), w: a.beam.w }
     case 'sonar':
       return { shape: 'circle', at: { x: 0, z: 0 }, r: arenaOf(g) + 0.5 }
     case 'shriek':
@@ -293,7 +297,7 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
     // The curse replays the slam in the same place.
     if (done.kind === 'glitch') return [begin(g, 'slam', done.zone, CFG.attacks.glitch.repeat, true)]
     const next = b.chain > 0 && chooseTarget(g)
-    if (next && (done.kind === 'charge' || done.kind === 'stampede' || done.kind === 'rampage' || done.kind === 'dive' || done.kind === 'grasp' || done.kind === 'toll' || done.kind === 'volley')) {
+    if (next && (done.kind === 'charge' || done.kind === 'stampede' || done.kind === 'rampage' || done.kind === 'dive' || done.kind === 'grasp' || done.kind === 'toll' || done.kind === 'volley' || done.kind === 'beam')) {
       b.chain--
       b.target = next.id
       return [begin(g, done.kind, aimAt(g, done.kind, next, !!rage, b.chain), CFG.attacks[done.kind].repeat, true)]
@@ -333,7 +337,9 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
       b.under = g.time + CFG.burrow.time
       return [{ e: 'dig' }]
     }
-    return [begin(g, kind, aimAt(g, kind, target, !!rage, b.chain), CFG.attacks[kind].windup * (rage?.windup ?? 1))]
+    const event = begin(g, kind, aimAt(g, kind, target, !!rage, b.chain), CFG.attacks[kind].windup * (rage?.windup ?? 1))
+    // The magnet drags everyone in before the first ring, which is the one closest to it.
+    return kind === 'toll' && armed(b, 'magnet') ? [event, { e: 'pull', to: { ...b.pos } }] : [event]
   }
   const t = turn(angleTo(b.pos, target.pos), b.angle)
   b.angle = turn(b.angle + Math.sign(t) * Math.min(Math.abs(t), monster.turn * dt), 0)

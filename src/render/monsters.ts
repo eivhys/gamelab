@@ -291,7 +291,7 @@ function gnawdeep(fx: Fx): THREE.Group {
 
 /** It has rung for every funeral in the marsh. Under the bell, it still has a face. */
 function tollkeeper(fx: Fx): THREE.Group {
-  const { m, part, gash } = paints(fx)
+  const { m, part, gash, steel, gun } = paints(fx)
   const cloth = m(0x3b3050)
   const rag = m(0x251e36)
   const flesh = m(0x9a93a8)
@@ -344,6 +344,9 @@ function tollkeeper(fx: Fx): THREE.Group {
   const lip = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.1, 4, 9).rotateX(Math.PI / 2), rim)
   lip.position.set(0, 3.9, 0.95)
   const horn = group('horn', bell, lip, ball([0, 5.2, 0.95], [0.44, 0.24, 0.44], bronze, 8), limb([0, 5.3, 0.95], [0, 5.65, 0.95], 0.14, 0.1, rim, 5))
+  // Mecha weapons: a horseshoe magnet over the bell, and a searchlight on the chain.
+  horn.add(group('mecha-horn', box([0, 6.05, 0.95], [1.5, 0.3, 0.4], steel), ...both((s) => [box([s * 0.62, 5.65, 0.95], [0.3, 0.6, 0.4], steel), box([s * 0.62, 5.28, 0.95], [0.32, 0.2, 0.42], gun)])))
+  tail.add(group('mecha-tail', limb([0, 0.25, -0.1], [0, 0.6, -0.35], 0.1, 0.1, gun, 5), limb([0, 0.75, -0.2], [0, 0.6, -0.75], 0.42, 0.3, steel, 8), ball([0, 0.78, -0.14], [0.36, 0.36, 0.12], m(0xfff4c8, 0xffd890, 1.6), 7)))
   const crack = m(0xffd070, 0xffa830, 1)
   // Eyes shine through the crack, and stay when the bell is gone.
   const eyes = group('eyes', ...both((s) => [ball([s * 0.27, 4.5, 1.62], [0.13, 0.17, 0.08], crack, 5)]), ball([0.02, 4.25, 1.72], [0.035, 0.2, 0.05], crack, 4))

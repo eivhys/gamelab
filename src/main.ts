@@ -117,6 +117,10 @@ async function play() {
         ui.pop(e.kind === 'down' ? 'Knocked down' : 'Stunned', scene.screenPos(e.id), 'resisted')
         if (e.id === session.myId) me.onStun(e.kind, e.from, now)
       }
+      if (e.e === 'pull') {
+        audio.play('toll')
+        me.onPull(e.to, now)
+      }
       if (e.e === 'rescue') {
         audio.play('risk')
         ui.pop('Rescued!', scene.screenPos(e.id), 'heal')

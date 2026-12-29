@@ -66,7 +66,7 @@ export type Zone =
   | { shape: 'many'; zones: Zone[] }
   | { shape: 'arc'; at: Vec; angle: number; half: number; r: number }
 
-export type AttackKind = 'slam' | 'charge' | 'stampede' | 'rampage' | 'burrow' | 'toss' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'hail' | 'roar' | 'bite' | 'flame' | 'sonar' | 'mine'
+export type AttackKind = 'slam' | 'charge' | 'stampede' | 'rampage' | 'burrow' | 'toss' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'hail' | 'roar' | 'bite' | 'flame' | 'sonar' | 'mine' | 'beam'
 export type Attack = {
   id: number
   kind: AttackKind
@@ -185,6 +185,8 @@ export type GameEvent =
   /** Someone hit a mushroom. */
   | { e: 'glow'; pos: Vec }
   | { e: 'enrage' | 'calm' }
+  /** A magnet drags every hunter toward this spot. */
+  | { e: 'pull'; to: Vec }
   | { e: 'burn'; id: string; amount: number }
   | { e: 'heal'; by: string; weapon: 'lantern' | 'charm' | 'cage'; amount: number; ids: string[] }
   /** A risk that took `cut` seconds off this player's item cooldowns. */

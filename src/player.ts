@@ -34,6 +34,8 @@ export function createLocalPlayer(session: Session) {
   let drawn: { id: string; since: number } | null = null
   let held: Input | undefined
   let stun: { until: number; slideUntil: number; angle: number } | null = null
+  /** A magnet that's dragging you toward it. */
+  let pull: { to: Vec; until: number } | null = null
 
   const me = {
     pos: { x: 0, z: 0 } as Vec,
@@ -78,6 +80,10 @@ export function createLocalPlayer(session: Session) {
       me.blocking = me.dodging = false
     },
 
+    /** A magnet drags you toward it. Walking still works, and a dodge resists it. */
+    onPull(to: Vec, now: number) {
+      pull = { to, until: now + CFG.magnet.time }
+    },
     /** A teammate snapped you out of it. */
     onRescue() {
       stun = null
@@ -101,7 +107,7 @@ export function createLocalPlayer(session: Session) {
         ready = {}
         raised = undefined
         me.blocking = false
-        stun = null
+        stun = pull = null
       }
       if (stun && (now >= stun.until || self.statue)) stun = null
       // Keys held through a stun count again when it ends.
@@ -226,6 +232,7 @@ export function createLocalPlayer(session: Session) {
         const d = dist(me.pos, boss.pos)
         if (d < CFG.bossBody && boss.under === null) me.pos = ahead(boss.pos, d ? angleTo(boss.pos, me.pos) : 0, CFG.bossBody)
       }
+      if (pull && now < pull.until && !dash) me.pos = ahead(me.pos, angleTo(me.pos, pull.to), Math.min((CFG.magnet.pull / CFG.magnet.time) * dt, Math.max(0, dist(me.pos, pull.to) - CFG.bossBody)))
       // The hooves leap over trees, and the claws dig under them.
       if (dash?.weapon !== 'hooves' && dash?.weapon !== 'claws') me.pos = clearOfTrees(g, me.pos, CFG.hunterR)
       me.pos = clampToArena(me.pos, arenaOf(g))

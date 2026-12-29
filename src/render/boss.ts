@@ -20,7 +20,7 @@ const BRONZE = 0xffd890
 const STEEL = new THREE.Color(0x8e9bb0)
 const STRIKES: Record<AttackKind, [Sound, number]> = {
   slam: ['slam', 0.35], glitch: ['slam', 0.35], charge: ['slam', 0.4], stampede: ['slam', 0.5], rampage: ['slam', 0.5], burrow: ['slam', 0.5], toss: ['whoosh', 0.25], sweep: ['whoosh', 0.12], dive: ['slam', 0.45],
-  volley: ['whoosh', 0.15], shriek: ['shriek', 0.35], grasp: ['slam', 0.25], toll: ['toll', 0.3], bite: ['snap', 0], roar: ['roar', 0], hail: ['crunch', 0.14], flame: ['burn', 0.3], sonar: ['shriek', 0.2], mine: ['slam', 0.3],
+  volley: ['whoosh', 0.15], shriek: ['shriek', 0.35], grasp: ['slam', 0.25], toll: ['toll', 0.3], bite: ['snap', 0], roar: ['roar', 0], hail: ['crunch', 0.14], flame: ['burn', 0.3], sonar: ['shriek', 0.2], mine: ['slam', 0.3], beam: ['whoosh', 0.08],
 }
 const rushes = (kind: string) => kind === 'charge' || kind === 'stampede' || kind === 'rampage'
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -150,7 +150,9 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
     } else if (zone.shape === 'lane') {
       const angle = angleTo(zone.from, zone.to)
       const length = dist(zone.from, zone.to)
-      effects.streak(zone.from, angle, kind === 'volley' ? FEATHER : kind === 'stampede' ? GHOSTFIRE : PALE, length)
+      effects.streak(zone.from, angle, kind === 'volley' ? FEATHER : kind === 'stampede' ? GHOSTFIRE : kind === 'beam' ? BRONZE : PALE, length)
+      // A beam is light, so it leaves the ground alone.
+      if (kind === 'beam') return
       if (kind === 'volley') {
         for (let i = 2; i <= length; i += 3) effects.sparks(new THREE.Vector3(...((v) => [v.x, 0.7, v.z] as const)(ahead(zone.from, angle, i))), FEATHER, 4, 4, 0.2)
         return
@@ -672,6 +674,8 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         done.delete('cave')
         done.delete('landed')
         roar(now)
+      } else if (e.e === 'pull') {
+        for (const i of [0, 1, 2]) effects.ring(e.to, BRONZE, 9, 1.5, 0.4, 0.3, i * 0.08)
       } else if (e.e === 'enrage') {
         done.delete('snap')
         effects.sparks(mouth(), 0xff60e0, 30, 9, 0.24)

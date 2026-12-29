@@ -48,6 +48,8 @@ A mecha monster is faster and more aggressive than the plain one, keeps all its 
 | Hollow Stag | Rocket stampede: it bounces off the wall and comes back once | Hind legs | Lure either leg into a tree |
 | The Gnawdeep | Sonar: a pale blue pulse that hurts anyone who moved, swung, dodged, or used loot since it appeared | Snout | Stand still and do nothing, or hide behind a boulder |
 | The Gnawdeep | Mines: it leaves mines along its tunnel, and they blow up after 2.5 seconds | Tail claw | Get off its path |
+| The Tollkeeper | Searchlight: a beam that turns around it like a clock hand | Chain | Walk ahead of it, or dodge through it |
+| The Tollkeeper | Magnet toll: the bell drags everyone toward it before the rings spread | Bell | Get out of the first ring at once |
 
 Breaking a part off Mourngale, the Hollow Stag, the Gnawdeep, or the Tollkeeper enrages it. Every monster can also end an attack with a second one, more often in a rage. Burst a wound with loot to calm it down.
 

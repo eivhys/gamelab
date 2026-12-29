@@ -92,6 +92,7 @@ const MECHA_TIPS: Partial<Record<MonsterKind, string>> = {
   mourngale: "Stay off the line it dives along, because it burns. Its feathers come three fans in a row, each further around, so don't stop where the first one missed.",
   stag: 'Its saws come back along the same two lanes, so step out and stay out. Its stampede bounces off the wall once. A tree stops either leg.',
   gnawdeep: 'When the pale blue pulse spreads, stand still and do nothing until it passes. It leaves mines where it tunnels, so get off its path.',
+  tollkeeper: "Walk ahead of the searchlight as it turns, or dodge through it. When the bell drags you in, get out of the first ring at once.",
   crustjaw: 'Find the gap in each row of missiles. Its roar ends in flames, so dodge it. Break the shell and horn to tear the weapons off.',
 }
 const TIPS: Partial<Record<MonsterKind, string>> = {

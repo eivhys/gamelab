@@ -284,3 +284,62 @@ test('a topple defuses the mines', () => {
   topple(g)
   expect(g.boss.recent.filter((a) => a.kind === 'mine')).toEqual([])
 })
+
+/** A mecha Tollkeeper's odds are grasp 0.24, toll 0.24, slam 0.08, hail 0.24, and beam 0.2. */
+const beam = () => 0.9
+const toll = () => 0.3
+/** Everything that happens, not only the attacks. */
+function watch(g: Game, seconds: number, rng: () => number) {
+  const events = []
+  const end = g.time + seconds
+  while (g.time < end - 1e-9) {
+    g.time += 0.05
+    events.push(...stepBoss(g, 0.05, rng))
+  }
+  return events
+}
+
+test('the searchlight turns around a mecha Tollkeeper, one step at a time', () => {
+  const g = mecha(fight('a'), 'tollkeeper')
+  g.boss.nextAttackAt = 0
+  const beams = [...run(g, 0.05, beam), ...run(g, 1.2 + 7 * 0.45 + 0.1, beam)]
+  expect(beams.map((a) => a.kind)).toEqual(Array(8).fill('beam'))
+  expect(beams.map((a) => a.windup)).toEqual([1.2, ...Array(7).fill(0.45)])
+  expect(aimOf(beams[0])).toBeCloseTo(0)
+  beams.slice(1).forEach((a, i) => expect(aimOf(a)).toBeCloseTo(Math.atan2(Math.sin((i + 1) * 0.5), Math.cos((i + 1) * 0.5))))
+  const lane = beams[0].zone.shape === 'lane' ? beams[0].zone : null
+  expect([lane?.w, dist(lane!.from, lane!.to)]).toEqual([2, CFG.arena * 2])
+})
+
+test('without its chain, a mecha Tollkeeper has no searchlight', () => {
+  const g = mecha(fight('a'), 'tollkeeper')
+  g.boss.parts.tail = 0
+  expect(kinds(g)).not.toContain('beam')
+})
+
+test('a topple switches the searchlight off mid-turn', () => {
+  const g = mecha(fight('a'), 'tollkeeper')
+  g.boss.nextAttackAt = 0
+  run(g, 0.05, beam)
+  run(g, 1.3, beam)
+  topple(g)
+  // Hands from here on, so any beam would be a leftover.
+  expect(run(g, 6, () => 0.1).filter((a) => a.kind === 'beam')).toEqual([])
+})
+
+test('the magnet toll drags everyone in once, before the first ring', () => {
+  const g = mecha(fight('a'), 'tollkeeper')
+  g.boss.nextAttackAt = 0
+  const events = [...watch(g, 0.05, toll), ...watch(g, 1.3 + 0.8 + 0.8, toll)]
+  expect(events.filter((e) => e.e === 'attack').length).toBe(3)
+  expect(events.filter((e) => e.e === 'pull')).toEqual([{ e: 'pull', to: { x: 0, z: 0 } }])
+  expect(events[0].e).toBe('attack')
+  expect(events[1].e).toBe('pull')
+})
+
+test('without its bell, a mecha Tollkeeper tolls without the pull', () => {
+  const g = mecha(fight('a'), 'tollkeeper')
+  g.boss.parts.horn = 0
+  g.boss.nextAttackAt = 0
+  expect(watch(g, 0.05, toll).map((e) => e.e)).toEqual(['attack'])
+})

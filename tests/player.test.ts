@@ -570,3 +570,29 @@ test('a dodge does not carry a loud hunter through sonar', () => {
   run(0.2, { dodge: true, x: 1 })
   expect(sent.filter((m) => m.t === 'hurt')).toEqual([{ t: 'hurt', attack: 5 }])
 })
+
+test('a magnet pulls a hunter 4 units toward it, without stunning them', () => {
+  const { p, run, now } = player()
+  p.onPull({ x: 0, z: 0 }, now())
+  run(0.6)
+  expect(p.pos.x).toBeCloseTo(0)
+  // A frame more or less, depending on when the pull arrives.
+  expect(Math.abs(p.pos.z - 4)).toBeLessThan(0.15)
+  run(0.2, { x: 1 })
+  expect(p.pos.x).toBeCloseTo(1, 1)
+})
+
+test('a magnet never pulls a hunter into the monster', () => {
+  g.players.a.pos = { x: 0, z: 3 }
+  const { p, run, now } = player()
+  p.onPull({ x: 0, z: 0 }, now())
+  run(0.6)
+  expect(p.pos.z).toBeCloseTo(CFG.bossBody, 1)
+})
+
+test('a dodge resists the pull while it lasts', () => {
+  const { p, run, now } = player()
+  p.onPull({ x: 0, z: 0 }, now())
+  run(0.24, { dodge: true, x: 1 })
+  expect(p.pos.z).toBeCloseTo(8, 1)
+})
