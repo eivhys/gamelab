@@ -144,7 +144,7 @@ const flames = (spots: P[], size = 1) => {
 
 /** The forest it died in still burns in its antlers. It runs on four legs and drags a rotten third pair. */
 function stag(fx: Fx): THREE.Group {
-  const { m, part, gash } = paints(fx)
+  const { m, part, gash, steel, gun } = paints(fx)
   const flesh = m(0x4a4658)
   const dark = m(0x15121e)
   const bone = m(BONE)
@@ -180,6 +180,9 @@ function stag(fx: Fx): THREE.Group {
     limb([s * 0.16, 4.25, 1.95], [s * 0.85, 5.1, 1.6], 0.13, 0.1, rack, 5), limb([s * 0.85, 5.1, 1.6], [s * 1.75, 5.55, 1.7], 0.1, 0.07, rack, 5), limb([s * 1.75, 5.55, 1.7], [s * 2.15, 6.3, 1.9], 0.07, 0.01, rack, 4),
     limb([s * 0.5, 4.67, 1.78], [s * 0.75, 4.85, 2.75], 0.08, 0.01, rack, 4), limb([s * 0.85, 5.1, 1.6], [s * 0.7, 6.1, 1.35], 0.08, 0.01, rack, 4), limb([s * 1.3, 5.32, 1.65], [s * 1.35, 6.35, 1.5], 0.07, 0.01, rack, 4), limb([s * 1.6, 5.47, 1.68], [s * 2.35, 5.45, 2.25], 0.07, 0.01, rack, 4),
   ]))
+  // Mecha weapons: a saw blade on each antler, and rockets along the dead hind legs.
+  horn.add(group('mecha-horn', ...both((s) => [limb([s * 1.72, 5.6, 1.72], [s * 1.72, 5.6, 1.82], 0.62, 0.62, steel, 10), limb([s * 1.72, 5.6, 1.68], [s * 1.72, 5.6, 1.86], 0.16, 0.16, gun, 6)])))
+  tail.add(group('mecha-tail', ...both((s) => [limb([s * 0.38, 0.12, -0.2], [s * 0.42, -0.2, -1.5], 0.17, 0.24, steel), limb([s * 0.42, -0.2, -1.5], [s * 0.43, -0.25, -1.72], 0.2, 0.15, gun), ...flames([[s * 0.43, -0.3, -1.9]], 0.7)])))
   const fire = group('flames', ...both((s) => flames([[s * 0.75, 5.85, 1.4], [s * 1.35, 6.05, 1.55], [s * 2.05, 6.05, 1.85], [s * 1, 5.2, 1.65]], 1.15)))
   const heart = group('embers', ...flames([[0, 2.2, 0.35], [0.12, 2.15, -0.25]], 0.9))
   const eye = m(0xc8fff0, GHOSTFIRE, 1)

@@ -120,6 +120,7 @@ function aimAt(g: Game, kind: Move, target: Prey, raging: boolean, left: number)
       return { shape: 'circle', at, r: a.burrow.r }
     case 'toss':
       b.angle = angleTo(b.pos, target.pos)
+      if (armed(b, 'saws')) return { shape: 'many', zones: [-1, 1].map((s) => ({ shape: 'lane', from: at, to: ahead(at, b.angle + s * a.toss.sawGap, room(g, at, b.angle + s * a.toss.sawGap)), w: a.toss.sawW })) }
       return { shape: 'arc', at, angle: b.angle, half: a.toss.half, r: a.toss.r }
     case 'charge':
       b.angle = angleTo(b.pos, target.pos)
@@ -171,6 +172,13 @@ function begin(g: Game, kind: AttackKind, zone: Zone, windup: number, echo = fal
   g.boss.attackEnds = g.time + windup
   g.boss.recent = [...g.boss.recent, attack].slice(-20)
   return { e: 'attack', attack }
+}
+
+/** A mecha weapon's second pass, which never leads to a third. */
+function again(g: Game, kind: AttackKind, zone: Zone, windup: number): GameEvent {
+  const event = begin(g, kind, zone, windup, true)
+  g.boss.attack!.back = true
+  return event
 }
 
 /** What falls next: a drop on a hunter with strays around it, or a row of graves with a gap. */
@@ -243,6 +251,14 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
     if ((done.kind === 'stampede' || done.kind === 'rampage') && done.zone.shape === 'lane') {
       const fell = crash(g, done.kind, done.zone.from, done.zone.to)
       if (fell.length) return fell
+      const prey = chooseTarget(g)
+      if (done.kind === 'stampede' && !done.back && prey && armed(b, 'rocket')) {
+        // Its rockets carry it off the wall and back across the arena.
+        const { w, repeat } = CFG.attacks.stampede
+        const from = { ...b.pos }
+        b.angle = bounce(g, prey.pos)
+        return [again(g, 'stampede', { shape: 'lane', from, to: ahead(from, b.angle, room(g, from, b.angle, treeAhead(g, from, b.angle, w)?.along)), w }, repeat)]
+      }
     }
     if (done.kind === 'burrow') {
       b.under = null
@@ -254,6 +270,8 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
         return [{ e: 'dig' }]
       }
     }
+    // The saws come back the way they went.
+    if (done.kind === 'toss' && !done.back && armed(b, 'saws')) return [again(g, 'toss', done.zone, CFG.attacks.toss.repeat)]
     // The flamethrower fires while the roar still has everyone cowering.
     if (done.kind === 'roar' && armed(b, 'flame')) return [begin(g, 'flame', done.zone, CFG.attacks.flame.windup, true)]
     if (done.kind === 'flame' && done.zone.shape === 'circle') {

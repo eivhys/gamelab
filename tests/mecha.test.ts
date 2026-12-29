@@ -175,3 +175,67 @@ test('a topple ends the gatling between bursts', () => {
   // Dives from here on. A dive can end in one fan as its finisher, so any other fan would be a leftover burst.
   expect(run(g, 8, () => 0.1).filter((a) => a.kind === 'volley' && !a.finisher)).toEqual([])
 })
+
+/** The Stag's odds are stampede 0.35, toss 0.2, hail 0.25, and dive 0.2. */
+const toss = () => 0.4
+const stampedeTo = (z: number): Omit<Attack, 'id' | 'windup' | 'damage'> => ({ kind: 'stampede', zone: { shape: 'lane', from: { x: 0, z: 0 }, to: { x: 0, z }, w: 2.6 } })
+
+test('saw antlers fly out along two lanes and come back once', () => {
+  const g = mecha(fight('a'), 'stag')
+  g.boss.nextAttackAt = 0
+  const [out] = run(g, 0.05, toss)
+  const lanes = out.zone.shape === 'many' ? out.zone.zones : []
+  expect(lanes.map((l) => (l.shape === 'lane' ? [l.w, Math.atan2(l.to.x, l.to.z).toFixed(2)] : []))).toEqual([[1.4, '-0.25'], [1.4, '0.25']])
+  expect(out.back).toBeUndefined()
+  const [back, ...more] = run(g, 1.1 + 0.9 + 0.05, toss)
+  expect(back).toMatchObject({ kind: 'toss', zone: out.zone, windup: 0.9, back: true })
+  expect(more.filter((a) => a.back)).toEqual([])
+})
+
+test('without its antlers, a mecha Stag tosses the plain way', () => {
+  const g = mecha(fight('a'), 'stag')
+  g.boss.parts.horn = 0
+  g.boss.nextAttackAt = 0
+  const [out] = run(g, 0.05, toss)
+  expect(out.zone.shape).toBe('arc')
+  expect(run(g, 1.15, toss).filter((a) => a.back)).toEqual([])
+})
+
+test('a rocket stampede bounces off the wall and comes back once', () => {
+  const g = mecha(fight('a'), 'stag')
+  const [back] = finish(g, stampedeTo(CFG.arena))
+  expect(back).toMatchObject({ kind: 'stampede', windup: 0.9, back: true, echo: true })
+  const lane = back.zone.shape === 'lane' ? back.zone : null
+  expect(lane?.from).toEqual({ x: 0, z: CFG.arena })
+  expect(dist(lane!.to, { x: 0, z: 0 })).toBeLessThanOrEqual(CFG.arena + 0.01)
+  expect(dist(lane!.from, lane!.to)).toBeGreaterThan(CFG.arena)
+  const fires = g.fires.length
+  expect(run(g, 0.95).filter((a) => a.back)).toEqual([])
+  // The second leg burns too.
+  expect(g.fires.length).toBeGreaterThan(fires)
+})
+
+test('a tree knocks a rocket stampede down on its second leg', () => {
+  const g = mecha(fight('a'), 'stag')
+  const [back] = finish(g, stampedeTo(CFG.arena))
+  const lane = back.zone.shape === 'lane' ? back.zone : null
+  g.trees = [{ pos: { x: (lane!.from.x + lane!.to.x) / 2, z: (lane!.from.z + lane!.to.z) / 2 }, growsAt: 0 }]
+  run(g, 0.95)
+  expect(g.boss.toppledUntil).toBeGreaterThan(g.time)
+})
+
+test('without its hind legs, a mecha Stag stops at the wall', () => {
+  const g = mecha(fight('a'), 'stag')
+  g.boss.parts.tail = 0
+  expect(finish(g, stampedeTo(CFG.arena)).filter((a) => a.back)).toEqual([])
+})
+
+test('a topple calls off the second leg', () => {
+  const g = mecha(fight('a'), 'stag')
+  finish(g, stampedeTo(CFG.arena))
+  const fires = g.fires.length
+  topple(g)
+  expect(g.boss.attack).toBeNull()
+  run(g, 2)
+  expect(g.fires.length).toBeLessThanOrEqual(fires)
+})

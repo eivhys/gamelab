@@ -44,6 +44,8 @@ A mecha monster is faster and more aggressive than the plain one, keeps all its 
 | Crustjaw | Flame roar: flames follow every roar before the stun ends, and leave a ring of fire | Horn | Dodge or block the roar, or snap a stunned teammate out of it |
 | Mourngale | Afterburner: every dive leaves a burning lane along its flight path | Plume | Stay off the line between it and its prey |
 | Mourngale | Feather gatling: three fans of feathers in a row, each further around | Ribs | Move with the sweep |
+| Hollow Stag | Saw antlers: the antlers fly out along two lanes and come back | Antlers | Step out of the lanes and stay out |
+| Hollow Stag | Rocket stampede: it bounces off the wall and comes back once | Hind legs | Lure either leg into a tree |
 
 Breaking a part off Mourngale, the Hollow Stag, the Gnawdeep, or the Tollkeeper enrages it. Every monster can also end an attack with a second one, more often in a rage. Burst a wound with loot to calm it down.
 

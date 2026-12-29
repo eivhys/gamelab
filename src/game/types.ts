@@ -77,6 +77,8 @@ export type Attack = {
   echo?: boolean
   /** Ends a combo. */
   finisher?: true
+  /** A mecha weapon's second pass: saws on their way back, or a stampede off the wall. */
+  back?: true
   /** The crustling that's biting. */
   mob?: string
 }
