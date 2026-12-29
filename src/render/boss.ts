@@ -357,7 +357,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
       }
       const s = now - changed
       const alive = phase === 'fight'
-      const dead = phase === 'loot' || (phase === 'result' && g.won)
+      const dead = phase === 'loot'
       const cursed = b.resist !== null && g.time >= b.resistOffUntil
       if (phase === 'lobby') root.visible = false
       light.visible = true
@@ -574,7 +574,7 @@ export function createBoss(scene: THREE.Scene, effects: Effects, { reducedMotion
         // The curse tugs it sideways now and then.
         if (!reducedMotion && Math.sin(now * 1.9) > 0.985) to.push += 0.35
       }
-      if (phase === 'result' && !g.won) {
+      if (phase === 'result') {
         // It won. It lets you know.
         once('gloat', () => roar(now))
         if (s > 1.3) once('gloat again', () => roar(now, false))

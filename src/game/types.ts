@@ -1,6 +1,8 @@
 export type Vec = { x: number; z: number }
 export type Phase = 'lobby' | 'fight' | 'loot' | 'result'
 export type MonsterKind = 'crustjaw' | 'cursed' | 'mourngale' | 'stag' | 'gnawdeep' | 'tollkeeper'
+/** One fight of a run: a monster, or its mecha variant. */
+export type Fight = { kind: MonsterKind; mecha?: true }
 export type DamageType = 'slash' | 'blunt' | 'pierce'
 export type Part = 'tail' | 'shell' | 'horn'
 export type HitPart = Part | 'weak' | 'body'
@@ -90,6 +92,8 @@ export type Fire = { id: number; pos: Vec; r: number; from: number; until: numbe
 
 export type Boss = {
   kind: MonsterKind
+  /** A mecha variant: faster, and armed with a weapon on two of its parts. */
+  mecha: boolean
   pos: Vec
   angle: number
   hp: number
@@ -131,8 +135,10 @@ export type Boss = {
 
 export type Game = {
   phase: Phase
-  /** The monsters of this run, in order. */
+  /** The monsters of this run so far, in order. It grows by one each time the last one is beaten. */
   run: MonsterKind[]
+  /** Which fights of the run are against a mecha variant. */
+  mecha: boolean[]
   /** Which monster of the run the team is on. */
   stage: number
   time: number
@@ -155,7 +161,6 @@ export type Game = {
   bites: Attack[]
   dealt: Record<DamageType, number>
   firstBroken: Part | null
-  won: boolean
   nextId: number
 }
 

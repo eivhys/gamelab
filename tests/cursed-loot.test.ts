@@ -40,23 +40,23 @@ const lost = (g: Game, f: () => void) => {
   return before - g.boss.hp
 }
 
-test('a run is four monsters with a split between each, and only the last one wins', () => {
+test('a run starts with four monsters with a split between each, and goes on after the last', () => {
   const g = fight('a')
   const met: string[] = []
-  for (let i = 0; i < 12 && g.phase !== 'result'; i++) {
+  for (let i = 0; i < 7; i++) {
     met.push(g.phase === 'fight' ? g.boss.kind : g.phase)
     if (g.phase === 'loot') setReady(g, 'a', true)
     else g.boss.hp = 0
     run(g, 0.05)
   }
   expect(met).toEqual(['crustjaw', 'loot', 'cursed', 'loot', 'mourngale', 'loot', 'tollkeeper'])
-  expect([g.phase, g.won]).toEqual(['result', true])
+  expect([g.phase, g.run.length]).toEqual(['loot', 5])
 })
 
 test('every fight is tougher than the last, and all but the first have a weak point', () => {
   const hp: number[] = []
   const g = fight('a')
-  for (const kind of g.run) {
+  for (const kind of [...g.run]) {
     expect(g.boss.kind).toBe(kind)
     expect(g.boss.weakHp).toBe(kind === 'crustjaw' ? 0 : CFG.weakHp)
     hp.push(g.boss.maxHp)

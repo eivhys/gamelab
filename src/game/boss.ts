@@ -1,4 +1,4 @@
-import { CFG, MONSTERS, STAGES, STUNS } from './config'
+import { CFG, MONSTERS, STUNS, stageOf } from './config'
 import { ahead, angleTo, clampToArena, dist, inZone, turn } from './geometry'
 import { arenaOf, clearOfTrees, plant, sizeOf, treeAhead, treesUp } from './terrain'
 import type { Attack, AttackKind, Game, GameEvent, Player, Rng, Tree, Vec, Zone } from './types'
@@ -155,7 +155,7 @@ function chooseMove(g: Game, rng: Rng): Move | 'hail' {
 }
 
 function begin(g: Game, kind: AttackKind, zone: Zone, windup: number, echo = false): GameEvent {
-  const damage = Math.round(CFG.attacks[kind].damage * STAGES[g.stage].damage)
+  const damage = Math.round(CFG.attacks[kind].damage * stageOf(g.stage).damage)
   const attack: Attack = { id: g.nextId++, kind, zone, windup, damage, ...(echo && { echo }) }
   g.boss.attack = attack
   g.boss.attackEnds = g.time + windup

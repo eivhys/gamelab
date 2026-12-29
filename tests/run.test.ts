@@ -70,7 +70,7 @@ test('all statues ends the run as a loss', () => {
   fell(g, 'a')
   fell(g, 'b')
   expect(run(g, 0.05)).toContainEqual({ e: 'phase', phase: 'result' })
-  expect(g.won).toBe(false)
+  expect(g.phase).toBe('result')
 })
 
 test('solo player revives automatically once per fight', () => {
@@ -213,12 +213,12 @@ test('leaving during the split withdraws claims', () => {
   expect(g.items[itemOf(g, 'charm')].claims).toEqual([])
 })
 
-test('beating the last monster wins', () => {
+test('beating the Tollkeeper opens a split like any other fight', () => {
   const g = fight('a')
   become(g, 'tollkeeper')
   g.boss.hp = 0
   run(g, 0.05)
-  expect([g.phase, g.won]).toEqual(['result', true])
+  expect(g.phase).toBe('loot')
 })
 
 test('play again clears items, stats, and boss but keeps looks', () => {

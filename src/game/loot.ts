@@ -12,7 +12,7 @@ export function openSplit(g: Game, rng: Rng): void {
   for (const p of Object.values(g.players)) p.items = []
   for (const i of Object.values(g.items)) Object.assign(i, { pos: null, claims: [], charge: undefined })
   addItem(g, 'charm', null)
-  if (g.stage === 1) addItem(g, 'heart', null)
+  if (g.stage % CFG.heartEvery === 1) addItem(g, 'heart', null)
   for (const p of Object.values(g.players)) {
     const left = Object.keys(CFG.upgrades) as UpgradeKind[]
     p.offers = Array.from({ length: CFG.offers }, () => left.splice(Math.floor(rng() * left.length), 1)[0])

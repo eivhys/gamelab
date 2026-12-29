@@ -1,4 +1,4 @@
-import type { AttackKind, DamageType, LootKind, MonsterKind, Part, Starter, UpgradeKind, Weapon } from './types'
+import type { AttackKind, DamageType, Fight, LootKind, MonsterKind, Part, Rng, Starter, UpgradeKind, Weapon } from './types'
 
 const rad = (deg: number) => (deg * Math.PI) / 180
 
@@ -169,6 +169,10 @@ export const CFG = {
   weakReturn: 15,
   taunt: 4,
   lootTime: 45,
+  /** How much each fight after the fourth multiplies health and damage. */
+  deep: { hp: 1.15, damage: 1.08 },
+  /** A beating heart comes with every this many splits, starting with the second. */
+  heartEvery: 4,
 }
 
 /** Attacks that stun, and how. */
@@ -285,8 +289,41 @@ export const MONSTERS: Record<MonsterKind, Monster> = {
 export const STAGES = [{ hp: 1, damage: 1 }, { hp: 1.5, damage: 1 }, { hp: 2.8, damage: 1.2 }, { hp: 3.8, damage: 1.3 }]
 /** Two of these come between the first and the last monster. */
 export const MIDDLE: MonsterKind[] = ['cursed', 'mourngale', 'stag', 'gnawdeep']
-export function newRun(rng: () => number): MonsterKind[] {
+/** The first four fights. Everything after them comes from nextFight. */
+export function newRun(rng: Rng): MonsterKind[] {
   const left = [...MIDDLE]
   const draw = () => left.splice(Math.floor(rng() * left.length), 1)[0]
   return ['crustjaw', draw(), draw(), 'tollkeeper']
+}
+/** How much stronger the monster of a fight is. Past the table, it keeps growing. */
+export function stageOf(stage: number): { hp: number; damage: number } {
+  const last = STAGES.length - 1
+  const deep = Math.max(0, stage - last)
+  const { hp, damage } = STAGES[Math.min(stage, last)]
+  return { hp: hp * CFG.deep.hp ** deep, damage: damage * CFG.deep.damage ** deep }
+}
+
+/** The cursed Crustjaw is the same animal as the plain one. */
+export const baseOf = (kind: MonsterKind): Exclude<MonsterKind, 'cursed'> => (kind === 'cursed' ? 'crustjaw' : kind)
+/** Monsters that have a mecha variant. */
+export const MECHAS: MonsterKind[] = []
+const MECHA_NAMES: Record<MonsterKind, string> = {
+  crustjaw: 'Mecha Crustjaw', cursed: 'Cursed Mecha Crustjaw', mourngale: 'Mecha Mourngale', stag: 'Mecha Stag', gnawdeep: 'Mecha Gnawdeep', tollkeeper: 'Mecha Tollkeeper',
+}
+export const nameOf = (f: Fight): string => (f.mecha ? MECHA_NAMES[f.kind] : MONSTERS[f.kind].name)
+
+/**
+ * The monster after the first four: a variant the team hasn't met in this pool yet.
+ * The first pool is every mecha variant, and the cursed Crustjaw for teams that didn't meet it.
+ * Every pool after that swaps the cursed Crustjaw for its mecha variant.
+ */
+export function nextFight(run: Fight[], rng: Rng): Fight {
+  const mechas: Fight[] = MECHAS.map((kind) => ({ kind, mecha: true }))
+  const first: Fight[] = [...mechas, ...(run.slice(1, 3).some((f) => f.kind === 'cursed') ? [] : [{ kind: 'cursed' as const }])]
+  const later: Fight[] = [...mechas, ...(MECHAS.includes('crustjaw') ? [{ kind: 'cursed' as const, mecha: true as const }] : [])]
+  const deep = run.slice(STAGES.length)
+  const used = later.length ? (deep.length - first.length) % later.length : 0
+  const [pool, met] = deep.length < first.length ? [first, deep] : [later, used ? deep.slice(-used) : []]
+  const left = pool.filter((f) => !met.some((m) => m.kind === f.kind && !m.mecha === !f.mecha))
+  return left[Math.floor(rng() * left.length)] ?? { kind: 'cursed' }
 }

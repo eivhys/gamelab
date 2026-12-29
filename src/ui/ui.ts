@@ -376,7 +376,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     const rows = Object.values(v.game.players).map((p) => h('tr', {}, ...cell(p).map((t) => h('td', {}, t))))
     return {
       el: h('main', { class: 'result panel' },
-        h('h1', {}, v.game.won ? 'Monsters mashed' : `${MONSTERS[v.game.boss.kind].name} wins`),
+        h('h1', {}, `${MONSTERS[v.game.boss.kind].name} wins`),
         h('table', {}, h('thead', {}, head), h('tbody', {}, ...rows)),
         v.isHost ? button('Play again', actions.playAgain, 'main') : h('p', {}, 'Waiting for the host to play again.')),
       update() {},

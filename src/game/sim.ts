@@ -1,5 +1,5 @@
 import { stepBoss, topple } from './boss'
-import { CFG, DROPS, MONSTERS, STAGES, STARTERS, STUNS, TYPE_OF, WEAK_TO, newRun } from './config'
+import { CFG, DROPS, MONSTERS, STARTERS, STUNS, TYPE_OF, WEAK_TO, newRun, nextFight, stageOf } from './config'
 import { ahead, angleTo, bodyInReach, clampToArena, dist, inZone, mobReach, tailInReach } from './geometry'
 import { spawnSwarm, stepMobs } from './mobs'
 import { addItem, openSplit, settleLoot, slotFor } from './loot'
@@ -14,12 +14,13 @@ export const standing = (g: Game) => Object.values(g.players).filter((p) => !p.s
 
 const unhurt = () => ({ tear: 0, openUntil: 0, toughUntil: 0 })
 
-function newBoss(players: number, kind: MonsterKind, stage: number, resist: DamageType | null): Boss {
-  const boost = STAGES[stage].hp
+function newBoss(players: number, kind: MonsterKind, stage: number, resist: DamageType | null, mecha = false): Boss {
+  const boost = stageOf(stage).hp
   const hp = CFG.bossHp[players - 1] * boost
   const part = CFG.partHp[players - 1] * boost
   return {
     kind,
+    mecha,
     pos: { x: 0, z: -4 },
     angle: 0,
     hp,
@@ -55,6 +56,7 @@ export function newGame(): Game {
   return {
     phase: 'lobby',
     run: ['crustjaw'],
+    mecha: [],
     stage: 0,
     time: 0,
     phaseEnds: null,
@@ -71,7 +73,6 @@ export function newGame(): Game {
     bites: [],
     dealt: { slash: 0, blunt: 0, pierce: 0 },
     firstBroken: null,
-    won: false,
     nextId: 1,
   }
 }
@@ -124,7 +125,7 @@ export function startFight(g: Game, stage: number, resist: DamageType | null): G
   g.caveAt = g.decoy = null
   g.glowUntil = 0
   g.trees = g.run[stage] === 'stag' ? plant(g.time) : []
-  g.boss = newBoss(Math.max(1, players.length), g.run[stage], stage, resist)
+  g.boss = newBoss(Math.max(1, players.length), g.run[stage], stage, resist, !!g.mecha[stage])
   // The next monster learns from this fight only.
   g.dealt = { slash: 0, blunt: 0, pierce: 0 }
   g.firstBroken = null
@@ -155,6 +156,7 @@ export function startFight(g: Game, stage: number, resist: DamageType | null): G
 export function startRun(g: Game, rng: Rng): GameEvent[] {
   if (g.phase !== 'lobby' || !Object.keys(g.players).length) return []
   g.run = newRun(rng)
+  g.mecha = g.run.map(() => false)
   return startFight(g, 0, null)
 }
 
@@ -339,7 +341,7 @@ function strikeBoss(g: Game, p: Player, weapon: Weapon, claimed: HitPart, power:
       g.firstBroken ??= zone
       const side = zone === 'horn' ? 0 : zone === 'tail' ? Math.PI : angleTo(b.pos, p.pos) - b.angle
       // Charges end at the arena edge, so keep the drop where players can walk.
-      addItem(g, DROPS[b.kind][zone], clampToArena(ahead(b.pos, b.angle + side, 3), arenaOf(g) - 1), b.kind === 'cursed')
+      addItem(g, DROPS[b.kind][zone], clampToArena(ahead(b.pos, b.angle + side, 3), arenaOf(g) - 1), b.kind === 'cursed' || b.mecha)
       events.push({ e: 'break', part }, ...topple(g))
       if (MONSTERS[b.kind].temper) {
         b.enragedUntil = Math.max(g.time, b.toppledUntil) + CFG.frenzy.time[Object.keys(g.players).length - 1]
@@ -490,10 +492,10 @@ export function removePlayer(g: Game, id: string): void {
   delete g.players[id]
 }
 
-function finish(g: Game, won: boolean): GameEvent[] {
+/** The team fell. Nothing else ends a run. */
+function finish(g: Game): GameEvent[] {
   g.phase = 'result'
   g.phaseEnds = null
-  g.won = won
   g.boss.attack = null
   g.mobs = {}
   g.fires = []
@@ -590,8 +592,12 @@ export function step(g: Game, dt: number, rng: Rng): GameEvent[] {
   }
   const b = g.boss
   if (b.hp <= 0) {
-    if (g.stage === g.run.length - 1) return finish(g, true)
     openSplit(g, rng)
+    if (!g.run[g.stage + 1]) {
+      const next = nextFight(g.run.map((kind, i) => ({ kind, ...(g.mecha[i] && { mecha: true as const }) })), rng)
+      g.run[g.stage + 1] = next.kind
+      g.mecha[g.stage + 1] = !!next.mecha
+    }
     g.mobs = {}
     g.fires = []
     b.attack = null
@@ -600,7 +606,7 @@ export function step(g: Game, dt: number, rng: Rng): GameEvent[] {
     for (const p of players) Object.assign(p, { statue: false, hp: maxHp(p), blocking: false, ready: false })
     return [{ e: 'phase', phase: 'loot' }]
   }
-  if (!players.some((p) => !p.statue || p.autoRevive)) return finish(g, false)
+  if (!players.some((p) => !p.statue || p.autoRevive)) return finish(g)
 
   if (g.stage > 0 && b.weakHp === 0 && g.time >= b.weakBackAt) b.weakHp = CFG.weakHp
   const { caveAt } = MONSTERS[b.kind]
