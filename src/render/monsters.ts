@@ -16,6 +16,9 @@ function paints(fx: Fx) {
   const flesh = m(0xff8fd0, 0xff50b0, 1.1)
   return {
     m,
+    /** For the weapons of the mecha variants. */
+    steel: m(0x9aa8b8),
+    gun: m(0x2a2f3a),
     /** Breakable parts have their own materials, so their orange glow can pulse alone. */
     part: (c: number) => m(c, ORANGE, 0.1),
     /** Claw marks that stay hidden until the spot is torn open. */
@@ -49,7 +52,7 @@ const both = <T>(f: (s: number) => T[]) => [-1, 1].flatMap(f)
 
 /** A starved marsh horror on stilts. The lights in its ribs are the last hunters it ate. */
 function mourngale(fx: Fx): THREE.Group {
-  const { m, part, gash } = paints(fx)
+  const { m, part, gash, steel, gun } = paints(fx)
   const skin = m(0x39405e)
   const dark = m(0x1c1c30)
   const claw = m(BONE)
@@ -95,6 +98,13 @@ function mourngale(fx: Fx): THREE.Group {
     ...both((s) => [limb([0, 0, 0], [s * (0.5 + i * 0.1), -0.12, step[2] - 0.55 - i * 0.05], 0.15, 0.01, i % 2 ? tip : plume, 3)]),
     ...(i > 0 && i < 6 ? [gash(`gash-tail${i}`, [[0, 0.2, step[2] / 2], [0.26, 0.09, 0.09]])] : []),
   ])
+
+  // Mecha weapons: a gatling on each flank, and jets beside the plume.
+  ribs.add(group('mecha-shell', ...both((s) => [
+    box([s * 1.08, 2.7, 0.2], [0.34, 0.4, 0.8], steel),
+    ...[[0, 0.1], [0.09, -0.06], [-0.09, -0.06]].map(([x, y]) => limb([s * 1.08 + x, 2.7 + y, 0.5], [s * 1.08 + x, 2.66 + y, 1.55], 0.06, 0.06, gun, 5)),
+  ])))
+  tail.add(group('mecha-tail', ...both((s) => [limb([s * 0.42, 0.05, 0.1], [s * 0.46, -0.02, -0.85], 0.2, 0.27, steel), limb([s * 0.46, -0.02, -0.85], [s * 0.47, -0.04, -1.05], 0.22, 0.17, gun), ...flames([[s * 0.47, -0.1, -1.2]], 0.6)])))
 
   const beak = part(BONE)
   const horn = group('horn', limb([0, 3.95, 1.75], [0, 3.72, 2.5], 0.3, 0.19, beak, 5), limb([0, 3.72, 2.5], [0, 3.05, 3.35], 0.19, 0.01, beak, 5))

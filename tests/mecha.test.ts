@@ -116,3 +116,62 @@ test('a topple calls off the flames', () => {
   run(g, 2)
   expect(g.fires).toEqual([])
 })
+
+/** Ends an attack that's already under way, so only what follows it is left to watch. */
+function finish(g: Game, attack: Omit<Attack, 'id' | 'windup' | 'damage'>, rng = () => 0.5) {
+  g.boss.attack = { id: g.nextId++, windup: 1, damage: 1, ...attack }
+  g.boss.attackEnds = g.time
+  return run(g, 0.05, rng)
+}
+const aimOf = (a: Attack) => {
+  const lanes = a.zone.shape === 'many' ? a.zone.zones : [a.zone]
+  const mid = lanes[(lanes.length - 1) / 2]
+  return mid.shape === 'lane' ? Math.atan2(mid.to.x - mid.from.x, mid.to.z - mid.from.z) : NaN
+}
+
+test('the afterburner leaves a burning lane under every dive', () => {
+  const g = mecha(fight('a'), 'mourngale')
+  finish(g, { kind: 'dive', zone: { shape: 'circle', at: { x: 0, z: 8 }, r: 2.6 } })
+  expect(g.fires.length).toBe(Math.floor(8 / CFG.fire.gap))
+  for (const f of g.fires) {
+    expect(f.pos.x).toBeCloseTo(0)
+    expect(f.pos.z).toBeGreaterThan(0)
+    expect(f.pos.z).toBeLessThanOrEqual(8)
+    expect(f.until - f.from).toBeCloseTo(CFG.fire.trail)
+  }
+})
+
+test('without its plume, a mecha Mourngale dives without fire', () => {
+  const g = mecha(fight('a'), 'mourngale')
+  g.boss.parts.tail = 0
+  finish(g, { kind: 'dive', zone: { shape: 'circle', at: { x: 0, z: 8 }, r: 2.6 } })
+  expect(g.fires).toEqual([])
+})
+
+/** Mourngale's odds are dive 0.3, volley 0.2, shriek 0.2, and hail 0.3. */
+const volley = () => 0.4
+
+test('the feather gatling fires three fans, turning the same way each time', () => {
+  const g = mecha(fight('a'), 'mourngale')
+  g.boss.nextAttackAt = 0
+  const fans = [...run(g, 0.05, volley), ...run(g, 1.2 + 0.8 + 0.8 + 0.1, volley)]
+  expect(fans.map((a) => [a.kind, a.windup, !!a.echo])).toEqual([['volley', 1.2, false], ['volley', 0.8, true], ['volley', 0.8, true]])
+  expect(aimOf(fans[1]) - aimOf(fans[0])).toBeCloseTo(0.63)
+  expect(aimOf(fans[2]) - aimOf(fans[1])).toBeCloseTo(0.63)
+})
+
+test('without its ribs, a mecha Mourngale fires one fan', () => {
+  const g = mecha(fight('a'), 'mourngale')
+  g.boss.parts.shell = 0
+  g.boss.nextAttackAt = 0
+  expect([...run(g, 0.05, volley), ...run(g, 1.6, volley)].map((a) => !!a.echo)).toEqual([false])
+})
+
+test('a topple ends the gatling between bursts', () => {
+  const g = mecha(fight('a'), 'mourngale')
+  g.boss.nextAttackAt = 0
+  expect([...run(g, 0.05, volley), ...run(g, 1.25, volley)].length).toBe(2)
+  topple(g)
+  // Dives from here on. A dive can end in one fan as its finisher, so any other fan would be a leftover burst.
+  expect(run(g, 8, () => 0.1).filter((a) => a.kind === 'volley' && !a.finisher)).toEqual([])
+})

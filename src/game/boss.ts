@@ -46,13 +46,18 @@ function light(g: Game, pos: Vec, from: number, time: number): void {
   g.fires.push({ id: g.nextId++, pos, r: CFG.fire.r, from, until: from + time })
 }
 
+/** A line of fire on the ground. */
+function trail(g: Game, from: Vec, to: Vec): void {
+  for (let d = CFG.fire.gap; d <= dist(from, to); d += CFG.fire.gap) light(g, ahead(from, angleTo(from, to), d), g.time, CFG.fire.trail)
+}
+
 /** The end of a stampede or rampage: a broken tree or boulder and a long fall, or a wall. Stampedes leave a burning trail. */
 function crash(g: Game, kind: 'stampede' | 'rampage', from: Vec, to: Vec): GameEvent[] {
   const angle = angleTo(from, to)
   const hit = treeAhead(g, from, angle, CFG.attacks[kind].w)
   if (!hit) {
     g.boss.pos = { ...to }
-    if (kind === 'stampede') for (let d = CFG.fire.gap; d <= dist(from, to); d += CFG.fire.gap) light(g, ahead(from, angle, d), g.time, CFG.fire.trail)
+    if (kind === 'stampede') trail(g, from, to)
     return []
   }
   g.boss.pos = ahead(to, angle, -(CFG.bossBody + sizeOf(hit.tree)))
@@ -128,7 +133,8 @@ function aimAt(g: Game, kind: Move, target: Prey, raging: boolean, left: number)
       return { shape: 'circle', at: { ...prey.pos }, r: a.dive.r }
     }
     case 'volley': {
-      b.angle = angleTo(b.pos, target.pos)
+      // A gatling's later bursts sweep on instead of aiming again.
+      b.angle = left < b.chainFrom ? b.angle + a.volley.sweep : angleTo(b.pos, target.pos)
       const lanes = raging ? a.volley.rageLanes : a.volley.lanes
       return { shape: 'many', zones: Array.from({ length: lanes }, (_, i) => ({ shape: 'lane', from: at, to: ahead(at, b.angle + (i - (lanes - 1) / 2) * a.volley.gap, a.volley.length), w: a.volley.w })) }
     }
@@ -230,7 +236,10 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
     if (g.time < b.attackEnds) return []
     b.attack = null
     if (done.kind === 'charge' && done.zone.shape === 'lane') b.pos = { ...done.zone.to }
-    if (done.kind === 'dive' && done.zone.shape === 'circle') b.pos = clearOfTrees(g, { ...done.zone.at }, CFG.bossBody)
+    if (done.kind === 'dive' && done.zone.shape === 'circle') {
+      if (armed(b, 'afterburner')) trail(g, b.pos, done.zone.at)
+      b.pos = clearOfTrees(g, { ...done.zone.at }, CFG.bossBody)
+    }
     if ((done.kind === 'stampede' || done.kind === 'rampage') && done.zone.shape === 'lane') {
       const fell = crash(g, done.kind, done.zone.from, done.zone.to)
       if (fell.length) return fell
@@ -255,7 +264,7 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
     // The curse replays the slam in the same place.
     if (done.kind === 'glitch') return [begin(g, 'slam', done.zone, CFG.attacks.glitch.repeat, true)]
     const next = b.chain > 0 && chooseTarget(g)
-    if (next && (done.kind === 'charge' || done.kind === 'stampede' || done.kind === 'rampage' || done.kind === 'dive' || done.kind === 'grasp' || done.kind === 'toll')) {
+    if (next && (done.kind === 'charge' || done.kind === 'stampede' || done.kind === 'rampage' || done.kind === 'dive' || done.kind === 'grasp' || done.kind === 'toll' || done.kind === 'volley')) {
       b.chain--
       b.target = next.id
       return [begin(g, done.kind, aimAt(g, done.kind, next, !!rage, b.chain), CFG.attacks[done.kind].repeat, true)]

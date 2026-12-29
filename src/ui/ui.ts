@@ -89,6 +89,7 @@ const PART_NAMES: Record<MonsterKind, Record<Part, string>> = {
 }
 /** What's new about each mecha variant. The cursed Crustjaw's is the Crustjaw's. */
 const MECHA_TIPS: Partial<Record<MonsterKind, string>> = {
+  mourngale: "Stay off the line it dives along, because it burns. Its feathers come three fans in a row, each further around, so don't stop where the first one missed.",
   crustjaw: 'Find the gap in each row of missiles. Its roar ends in flames, so dodge it. Break the shell and horn to tear the weapons off.',
 }
 const TIPS: Partial<Record<MonsterKind, string>> = {

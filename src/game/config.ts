@@ -113,8 +113,8 @@ export const CFG = {
     glitch: { r: 2.5, windup: 1.3, damage: 35, repeat: 0.9 },
     /** Leaps onto a hunter. */
     dive: { r: 2.6, windup: 1.1, damage: 35, repeat: 0.8 },
-    /** Razor feathers in a fan of lanes. */
-    volley: { w: 1.5, length: 15, gap: 0.42, lanes: 3, rageLanes: 5, windup: 1.2, damage: 30 },
+    /** Razor feathers in a fan of lanes. A gatling fires `bursts` fans, `sweep` radians apart. */
+    volley: { w: 1.5, length: 15, gap: 0.42, lanes: 3, rageLanes: 5, windup: 1.2, damage: 30, repeat: 0.8, bursts: 3, sweep: 0.63 },
     /** Hurts everyone except those right next to it or far away. */
     shriek: { inner: 3, r: 9.5, windup: 1.4, damage: 35 },
     /** Hands burst out of the ground under every hunter. */
@@ -310,7 +310,7 @@ export function stageOf(stage: number): { hp: number; damage: number } {
 /** The cursed Crustjaw is the same animal as the plain one. */
 export const baseOf = (kind: MonsterKind): Exclude<MonsterKind, 'cursed'> => (kind === 'cursed' ? 'crustjaw' : kind)
 /** Monsters that have a mecha variant. */
-export const MECHAS: MonsterKind[] = ['crustjaw']
+export const MECHAS: MonsterKind[] = ['crustjaw', 'mourngale']
 /** Which monster carries each mecha weapon, and on which part. Breaking the part takes the weapon away. */
 export const MECHA: Record<Ability, { on: Exclude<MonsterKind, 'cursed'>; part: Part }> = {
   missiles: { on: 'crustjaw', part: 'shell' }, flame: { on: 'crustjaw', part: 'horn' },

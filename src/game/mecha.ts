@@ -16,5 +16,7 @@ export function monsterOf(b: Boss): Monster {
   const fast = b.kind === 'cursed' ? {} : b.kind === 'crustjaw' ? { walk, turn, gap, rage } : { walk: m.walk * CFG.mecha.walk, turn: m.turn * CFG.mecha.turn, gap: m.gap * CFG.mecha.gap }
   const moves = [...m.moves, ...(Object.keys(MOVES) as Ability[]).filter((a) => armed(b, a)).map((a) => MOVES[a]!)]
   const total = moves.reduce((sum, [, odds]) => sum + odds, 0)
-  return { ...m, ...fast, temper: true, moves: moves.map(([kind, odds]) => [kind, odds / total]) }
+  const { bursts } = CFG.attacks.volley
+  const chain = { ...m.chain, ...(armed(b, 'gatling') && { volley: [bursts, bursts] as [number, number] }) }
+  return { ...m, ...fast, temper: true, chain, moves: moves.map(([kind, odds]) => [kind, odds / total]) }
 }
