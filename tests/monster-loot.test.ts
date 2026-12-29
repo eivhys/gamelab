@@ -2,10 +2,9 @@ import { expect, test } from 'vitest'
 import { stepBoss } from '../src/game/boss'
 import { CFG, DROPS, MONSTERS, STAGES } from '../src/game/config'
 import { dist, inZone } from '../src/game/geometry'
-import { slotFor } from '../src/game/loot'
 import { closeCall, hitBoss, hurt } from '../src/game/sim'
 import type { Attack, Game, GameEvent, ItemKind, MonsterKind, Part, Weapon } from '../src/game/types'
-import { become, drop, fight, give } from './helpers'
+import { become, fight, give } from './helpers'
 
 const PARTS: Part[] = ['tail', 'shell', 'horn']
 const spots = { tail: { x: 0, z: -3 }, shell: { x: 3, z: 0 }, horn: { x: 0, z: 3 } }
@@ -49,24 +48,6 @@ test.each(['mourngale', 'tollkeeper'] as const)('%s drops its own loot, never a 
     expect(['whip', 'shield', 'lance']).not.toContain(i.kind)
     expect(i.cursed).toBeUndefined()
   }
-})
-
-test('better loot replaces the weakest thing you hold, but never a charm', () => {
-  const g = fight('a')
-  const a = g.players.a
-  const at = { ...a.pos }
-  const whip = give(g, 'a', 'whip')
-  g.items[whip].cursed = true
-  give(g, 'a', 'lance')
-  expect(slotFor(g, a, g.items[drop(g, 'fan', at)])).toBe(1)
-  a.items = [give(g, 'a', 'fan'), whip]
-  expect(slotFor(g, a, g.items[drop(g, 'bell', at)])).toBe(0)
-  expect(slotFor(g, a, g.items[drop(g, 'cage', at)])).toBe(-1)
-  a.items = []
-  give(g, 'a', 'bell')
-  give(g, 'a', 'charm')
-  expect(slotFor(g, a, g.items[drop(g, 'fan', at)])).toBe(-1)
-  expect(slotFor(g, a, g.items[drop(g, 'grave', at)])).toBe(-1)
 })
 
 /** The damage one use does to the boss. */

@@ -122,26 +122,32 @@ test('the item named in a hit is the one that recharges', () => {
   expect(hitBoss(g, 'a', 'lance', 'horn', [], 'made-up')).toEqual([])
 })
 
-test('full hands swap plain loot for cursed loot, the same kind first, but never the other way', () => {
-  const g = facing('cursed')
-  const whip = give(g, 'a', 'whip')
-  const lance = give(g, 'a', 'lance')
-  const at = { ...g.players.a.pos }
-  const better = drop(g, 'lance', at)
-  g.items[better].cursed = true
-  expect(pickUp(g, 'a', better)).toBe(true)
-  expect(g.players.a.items).toEqual([whip, better])
-  expect(g.items[lance].pos).toEqual(at)
-  expect(pickUp(g, 'a', lance)).toBe(false)
+test('full hands keep what they hold, however good the loot on the ground is', () => {
+  const g = facing('tollkeeper')
+  const held = [give(g, 'a', 'whip'), give(g, 'a', 'charm')]
+  const bell = drop(g, 'bell', { ...g.players.a.pos })
+  expect(pickUp(g, 'a', bell)).toBe(false)
+  expect(g.players.a.items).toEqual(held)
 })
 
-test('full hands of charms and cursed loot stay as they are', () => {
-  const g = facing('cursed')
-  const held = [give(g, 'a', 'charm'), curse(g, 'a', 'whip')]
-  const more = drop(g, 'shield', { ...g.players.a.pos })
-  g.items[more].cursed = true
-  expect(pickUp(g, 'a', more)).toBe(false)
-  expect(g.players.a.items).toEqual(held)
+test.each([0, 1] as const)('a swap trades exactly the item you chose (%s)', (slot) => {
+  const g = facing('tollkeeper')
+  const held = [give(g, 'a', 'whip'), give(g, 'a', 'lance')]
+  const at = { ...g.players.a.pos }
+  const bell = drop(g, 'bell', at)
+  expect(pickUp(g, 'a', bell, slot)).toBe(true)
+  expect(g.players.a.items[slot]).toBe(bell)
+  expect(g.players.a.items[1 - slot]).toBe(held[1 - slot])
+  expect(g.items[held[slot]].pos).toEqual(at)
+  expect(g.items[bell].pos).toBe(null)
+})
+
+test('a swap with a free hand gives nothing up', () => {
+  const g = facing('tollkeeper')
+  const whip = give(g, 'a', 'whip')
+  const bell = drop(g, 'bell', { ...g.players.a.pos })
+  expect(pickUp(g, 'a', bell, 0)).toBe(true)
+  expect(g.players.a.items).toEqual([whip, bell])
 })
 
 test('a cursed whip reaches farther and pulls surviving crustlings in, calling off their bites', () => {
@@ -430,4 +436,24 @@ test('the tollkeeper calls tougher mourners, and mourngale hunts alone', () => {
   const lone = facing('mourngale')
   lone.boss.hp = 1
   expect(run(lone, 0.05)).not.toContainEqual({ e: 'swarm' })
+})
+
+test('the cursed version of something you hold replaces it by itself, but only that', () => {
+  const g = facing('cursed')
+  const at = { ...g.players.a.pos }
+  const lance = give(g, 'a', 'lance')
+  const whip = give(g, 'a', 'whip')
+  const better = drop(g, 'whip', at)
+  g.items[better].cursed = true
+  const other = drop(g, 'shield', at)
+  g.items[other].cursed = true
+  expect(pickUp(g, 'a', other)).toBe(false)
+  expect(pickUp(g, 'a', better)).toBe(true)
+  expect(g.players.a.items).toEqual([lance, better])
+  expect(g.items[whip].pos).toEqual(at)
+  // Not back again, and not for a second cursed one.
+  expect(pickUp(g, 'a', whip)).toBe(false)
+  const twin = drop(g, 'whip', at)
+  g.items[twin].cursed = true
+  expect(pickUp(g, 'a', twin)).toBe(false)
 })

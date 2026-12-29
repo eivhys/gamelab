@@ -14,7 +14,8 @@ export type GuestMsg =
   | { t: 'swing'; weapon: Weapon; item?: string }
   | { t: 'hit'; weapon: Weapon; part: HitPart | null; mobs?: string[]; item?: string; /** How far a bow was drawn. */ draw?: number }
   | { t: 'hurt' | 'closecall'; attack: number }
-  | { t: 'pickup' | 'claim'; item: string }
+  | { t: 'claim'; item: string }
+  | { t: 'pickup'; item: string; /** Which held item to put down for it. */ swap?: number }
   | { t: 'charm' }
   | { t: 'blocked'; attack: number; item: string }
   | { t: 'upgrade'; upgrade: UpgradeKind }
@@ -80,9 +81,11 @@ export function parseGuestMsg(raw: unknown): GuestMsg | null {
     case 'hurt':
     case 'closecall':
       return int(m.attack) ? { t: m.t, attack: m.attack } : null
-    case 'pickup':
     case 'claim':
-      return isId(m.item) ? { t: m.t, item: m.item } : null
+      return isId(m.item) ? { t: 'claim', item: m.item } : null
+    case 'pickup':
+      if (!isId(m.item) || (m.swap !== undefined && !(int(m.swap) && m.swap < CFG.maxItems))) return null
+      return { t: 'pickup', item: m.item, ...(m.swap !== undefined && { swap: m.swap as number }) }
     case 'blocked':
       return int(m.attack) && isId(m.item) ? { t: 'blocked', attack: m.attack, item: m.item } : null
     case 'upgrade':

@@ -1,5 +1,5 @@
-import { CFG, DROPS, TYPE_OF } from './config'
-import type { Game, Item, ItemKind, MonsterKind, Player, Rng, UpgradeKind, Vec } from './types'
+import { CFG } from './config'
+import type { Game, Item, ItemKind, Player, Rng, UpgradeKind, Vec } from './types'
 
 export function addItem(g: Game, kind: ItemKind, pos: Vec | null, cursed = false): string {
   const id = `i${g.nextId++}`
@@ -25,18 +25,10 @@ export function pickUpgrade(g: Game, id: string, upgrade: UpgradeKind): void {
   if (g.phase === 'loot' && p?.offers.includes(upgrade)) p.pick = upgrade
 }
 
-/** Loot from later fights is better: 0 for the first monster's, 1 for any in the middle, and 2 for the last one's. */
-function tier(i: Item): number {
-  const from = (m: MonsterKind) => Object.values<ItemKind>(DROPS[m]).includes(i.kind)
-  return from('tollkeeper') ? 2 : from('crustjaw') && !i.cursed ? 0 : 1
-}
-
-/** Where an item from the ground would go: a free slot, or in place of the weakest worse loot. -1 means nowhere. */
+/** Where loot from the ground goes by itself: a free hand, or in place of the plain version of the same thing. -1 means nowhere. */
 export function slotFor(g: Game, p: Player, item: Item): number {
   if (p.items.length < CFG.maxItems) return p.items.length
-  const worse = p.items.filter((i) => g.items[i] && Object.hasOwn(TYPE_OF, g.items[i].kind) && tier(g.items[i]) < tier(item))
-  const [old] = worse.sort((a, b) => tier(g.items[a]) - tier(g.items[b]) || +(g.items[b].kind === item.kind) - +(g.items[a].kind === item.kind))
-  return old ? p.items.indexOf(old) : -1
+  return item.cursed ? p.items.findIndex((i) => g.items[i]?.kind === item.kind && !g.items[i].cursed) : -1
 }
 
 export function toggleClaim(g: Game, id: string, itemId: string): void {

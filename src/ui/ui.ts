@@ -202,6 +202,14 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
       el.dataset.hold = key.toLowerCase()
       return { label, wait, el }
     })
+    const swaps = [0, 1].map((slot) => {
+      const label = h('span')
+      const el = h('div', { class: 'choice' }, h('kbd', {}, String(slot + 1)), label)
+      el.dataset.hold = `swap${slot}`
+      return { label, el }
+    })
+    const found = h('strong')
+    const swap = h('div', { class: 'swap' }, h('p', {}, 'Take ', found, ' and drop:'), h('div', { class: 'row' }, ...swaps.map((s) => s.el)))
     const help = h('p', { class: 'help' })
     // Only shown on touch screens. Players hold them, so they aren't regular buttons.
     const pads = ['Attack', 'Dodge'].map((name) => {
@@ -213,7 +221,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     notice.setAttribute('role', 'status')
     const el = h('main', { class: 'hud' },
       h('section', { class: 'bossbox' }, name, health.el, resist, h('ul', { class: 'parts' }, ...parts.map((p) => p.el))),
-      notice, team, h('div', { class: 'bottom' }, help, h('div', { class: 'slots' }, ...slots.map((s) => s.el))), ...pads)
+      notice, swap, team, h('div', { class: 'bottom' }, help, h('div', { class: 'slots' }, ...slots.map((s) => s.el))), ...pads)
     let began = -1
     let armed = -1
     let swarmed = -1
@@ -262,6 +270,15 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
           r.b.set(p.hp / maxHp(p))
         }
         const self = g.players[myId]
+        const offer = me.offer && g.items[me.offer]
+        swap.hidden = !offer || !self
+        if (offer) {
+          text(found, about(offer).name)
+          swaps.forEach((s, i) => {
+            const mine = g.items[self?.items[i] ?? '']
+            text(s.label, mine ? about(mine).name : '')
+          })
+        }
         slots.forEach((s, i) => {
           const item = g.items[self?.items[i] ?? '']
           const kind = item?.kind

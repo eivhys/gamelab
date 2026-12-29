@@ -78,6 +78,12 @@ button[aria-pressed='true'] { background: #8dffb0; color: var(--ink); }
 .team .note { grid-row: 1; grid-column: 2; }
 .team .bar { grid-column: 1 / -1; }
 .bottom { width: min(760px, 60%); position: absolute; bottom: 16px; left: 50%; translate: -50%; display: grid; gap: 10px; justify-items: center; text-align: center; }
+.swap { position: absolute; bottom: 150px; right: 16px; background: var(--panel); border: 2px solid #8dffb0; padding: 8px 14px; text-align: center; }
+.swap strong { font-weight: 400; color: #8dffb0; }
+.swap .row { justify-content: center; margin-top: 6px; }
+.swap .choice { display: flex; align-items: center; gap: 8px; min-height: 44px; border: 2px solid var(--pale); padding: 4px 12px; background: var(--ink); cursor: pointer; pointer-events: auto; touch-action: none; }
+.swap .choice:hover, .swap .choice:active { background: #4a4290; }
+.swap kbd { font: inherit; background: var(--pale); color: var(--ink); padding: 0 8px; }
 .help { text-shadow: 2px 2px 0 var(--ink), -1px -1px 0 var(--ink); }
 .slots { display: flex; gap: 10px; }
 .slot { display: flex; gap: 10px; align-items: center; min-width: 190px; background: var(--panel); border: 2px solid var(--pale); padding: 6px 12px; }
@@ -120,6 +126,8 @@ canvas { touch-action: none; }
 .touch .slot kbd { display: none; }
 .touch .slot .wait { margin: 0; font-size: 24px; }
 .touch .slot.off { background: #1f1b4070; border-color: #a9b8b066; }
+.touch .swap { font-size: 18px; padding: 6px 10px; }
+.touch .swap kbd { display: none; }
 .touch .bottom, .touch .slots { display: contents; }
 .touch .help, .touch .notice { position: absolute; left: 50%; translate: -50%; font-size: 22px; text-align: center; }
 .touch .team { top: 12px; bottom: auto; left: max(16px, env(safe-area-inset-left)); width: 160px; gap: 4px; font-size: 20px; }
@@ -133,12 +141,16 @@ canvas { touch-action: none; }
 @media (orientation: landscape) {
   .touch .bossbox { top: 8px; width: min(420px, 46%); }
   .touch .help, .touch .notice { bottom: 14px; width: min(400px, calc(100% - 480px)); }
+  .touch .swap { right: auto; left: max(16px, env(safe-area-inset-left)); bottom: auto; top: 84px; }
 }
 @media (orientation: portrait) {
   .touch .bossbox { top: 58px; width: calc(100% - 32px); }
   .touch .team { width: calc(100% - 110px); grid-template-columns: 1fr 1fr; column-gap: 12px; font-size: 18px; }
   .touch .team .bar { height: 8px; }
   .touch .help, .touch .notice { bottom: calc(var(--low) + 226px); width: calc(100% - 32px); }
+  .touch .swap { right: auto; left: 16px; bottom: calc(var(--low) + 120px); max-width: calc(100% - 210px); }
+  .touch .swap .row { flex-direction: column; align-items: stretch; }
+  .touch .hud:has(.swap:not([hidden])) :is(.help, .notice) { display: none; }
 }
 
 /* Small windows and phones. */

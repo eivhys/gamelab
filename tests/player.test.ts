@@ -326,15 +326,30 @@ test('a cursed whip swings farther than a plain one', () => {
   expect(swings).toMatchObject([{ item: plain }, { item: cursed }])
 })
 
-test('full hands still ask for cursed loot, but not for plain loot', () => {
-  for (const k of ['whip', 'lance'] as const) give(g, 'a', k)
-  const loot = drop(g, 'shield', { x: 0, z: 8 })
-  const { run } = player()
-  run(0.1)
+test('full hands never pick anything up by themselves, but offer a swap', () => {
+  give(g, 'a', 'whip')
+  give(g, 'a', 'lance')
+  const loot = drop(g, 'bell', { x: 0, z: 8 })
+  const { p, run } = player()
+  run(1)
   expect(sent).toEqual([])
-  g.items[loot].cursed = true
+  expect(p.offer).toBe(loot)
+  run(0.5, { swap: 1 })
+  expect(sent).toEqual([{ t: 'pickup', item: loot, swap: 1 }])
+  g.items[loot].pos = { x: 9, z: 0 }
   run(0.1)
-  expect(sent).toEqual([{ t: 'pickup', item: loot }])
+  expect(p.offer).toBe(null)
+})
+
+test('the 1 and 2 keys choose what to swap', () => {
+  const input = bindInput(document.body, () => ({ x: 0, z: 0 }))
+  expect(input.read().swap).toBe(null)
+  dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2' }))
+  expect(input.read().swap).toBe(1)
+  dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit2' }))
+  dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1' }))
+  expect(input.read().swap).toBe(0)
+  input.dispose()
 })
 
 test('quicken shortens one item only', () => {
@@ -483,4 +498,15 @@ test('the feather fan hits all around you, even behind your back', () => {
   player().run(0.05, { q: true, aim: { x: 9, z: 6 } })
   expect(sent).toMatchObject([{ t: 'hit', weapon: 'fan', mobs: ['m1'], item: fan }])
   expect(sent[0].part).not.toBeNull()
+})
+
+test('full hands ask for an upgrade of what they hold without being told', () => {
+  give(g, 'a', 'lance')
+  give(g, 'a', 'whip')
+  const loot = drop(g, 'whip', { x: 0, z: 8 })
+  g.items[loot].cursed = true
+  const { p, run } = player()
+  run(0.1)
+  expect(sent).toEqual([{ t: 'pickup', item: loot }])
+  expect(p.offer).toBe(null)
 })

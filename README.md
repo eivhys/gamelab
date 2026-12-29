@@ -17,6 +17,7 @@ One player hosts from their browser and everyone else connects directly to it. T
 | Left-click | Attack |
 | Space | Dodge |
 | Q, E | Use loot |
+| 1, 2 | Swap your first or second loot for the loot you stand on |
 
 A run is four fights. It always starts with Old Crustjaw and ends with the Tollkeeper. The two in between are drawn at random from the other three:
 

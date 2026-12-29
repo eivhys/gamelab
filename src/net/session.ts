@@ -78,7 +78,7 @@ export async function hostSession(transport: Transport, code: string, look: Look
         pickUpgrade(g, id, m.upgrade)
         break
       case 'pickup':
-        pickUp(g, id, m.item)
+        pickUp(g, id, m.item, m.swap)
         break
       case 'claim':
         toggleClaim(g, id, m.item)

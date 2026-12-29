@@ -337,12 +337,14 @@ function strikeBoss(g: Game, p: Player, weapon: Weapon, claimed: HitPart, power:
   return [{ e: 'hit', by: id, weapon, part, amount, resisted, strong, wound, ...marked(item) }, ...events]
 }
 
-export function pickUp(g: Game, id: string, itemId: string): boolean {
+/** Picks loot off the ground. Unless it's an upgrade, full hands have to say which of their items (0 or 1) to put down for it. */
+export function pickUp(g: Game, id: string, itemId: string, swap?: number): boolean {
   const p = g.players[id]
   const item = Object.hasOwn(g.items, itemId) ? g.items[itemId] : undefined
   if (!fighting(g) || !p || p.statue || !item?.pos) return false
-  const slot = slotFor(g, p, item)
-  if (slot < 0) return false
+  const own = slotFor(g, p, item)
+  const slot = own < 0 ? swap : own
+  if (slot === undefined) return false
   if (dist(p.pos, item.pos) > CFG.pickupRadius + CFG.lagReach) return false
   item.pos = null
   const old = p.items[slot]

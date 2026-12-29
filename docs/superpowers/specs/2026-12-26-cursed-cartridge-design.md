@@ -141,7 +141,7 @@ Boss health scales with player count. Each part has its own health, and breaking
 
 ### Cursed loot and upgrades
 
-- The cursed Crustjaw's parts drop cursed loot: 40% more damage and a perk. With full hands, picking up better loot replaces the weakest worse loot, which stays on the ground. The order is plain, then anything from the three middle monsters, then the Tollkeeper's.
+- The cursed Crustjaw's parts drop cursed loot: 40% more damage and a perk. Loot on the ground goes into a free hand by itself. A cursed item also replaces the plain version of itself. Otherwise, full hands never lose anything unless the player swaps: standing on loot offers a choice of which item to put down for it (1 or 2, or a tap).
   - Tail whip: reaches 6.5 instead of 5, and drags in small monsters that survive it.
   - Shell shield: each blocked hit adds 50% to the next bash, up to three times.
   - Horn lance: a kill or an open wound halves its cooldown.

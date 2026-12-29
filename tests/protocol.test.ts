@@ -51,3 +51,6 @@ test('markup in a name stays literal text', () => expect(cleanLook({ name: '<b>B
 const shot = { t: 'hit', weapon: 'bow', part: 'horn', item: 'i4', draw: 0.5 }
 test('accepts a bow shot', () => expect(parseGuestMsg(shot)).toEqual(shot))
 test.each([NaN, -1, 2, '1', null])('rejects a draw of %j', (draw) => expect(parseGuestMsg({ ...shot, draw })).toBeNull())
+
+test('accepts a swap', () => expect(parseGuestMsg({ t: 'pickup', item: 'i4', swap: 1 })).toEqual({ t: 'pickup', item: 'i4', swap: 1 }))
+test.each([2, -1, 0.5, '1', null])('rejects a swap with slot %j', (swap) => expect(parseGuestMsg({ t: 'pickup', item: 'i4', swap })).toBeNull())

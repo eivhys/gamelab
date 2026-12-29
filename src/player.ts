@@ -3,12 +3,12 @@ import { ahead, angleTo, autoAim, clampToArena, dist, inZone, mobsInReach, struc
 import { slotFor } from './game/loot'
 import { fighting, reachOf } from './game/sim'
 import { clearOfTrees } from './game/terrain'
-import type { Attack, Phase, Vec, Weapon } from './game/types'
+import type { Attack, Item, Phase, Vec, Weapon } from './game/types'
 import { cooldownOf, dodgeCooldown, walkSpeed } from './game/upgrades'
 import type { Session } from './net/session'
 
 /** Without an aim, the player aims at whatever is closest. */
-export type Input = { x: number; z: number; aim: Vec | null; attack: boolean; dodge: boolean; q: boolean; e: boolean }
+export type Input = { x: number; z: number; aim: Vec | null; attack: boolean; dodge: boolean; q: boolean; e: boolean; /** Which held item to swap for the loot on the ground. */ swap?: number | null }
 
 /** How far the thumb stick's knob travels, in pixels. */
 const STICK = 46
@@ -39,6 +39,8 @@ export function createLocalPlayer(session: Session) {
     dodging: false,
     /** How far the bow is drawn, from 0 to 1. */
     draw: 0,
+    /** Loot on the ground that full hands could swap for. */
+    offer: null as string | null,
     swungAt: -9,
     /** Seconds until an item (by id) or starting weapon (by name) can be used again. */
     cooldown: (key: string, now: number) => Math.max(0, (ready[key] ?? 0) - now),
@@ -86,6 +88,7 @@ export function createLocalPlayer(session: Session) {
       const g = session.game()
       const self = g.players[session.myId]
       if (!self) return
+      me.offer = null
       if (phase !== g.phase) {
         phase = g.phase
         me.pos = { ...self.pos }
@@ -99,7 +102,7 @@ export function createLocalPlayer(session: Session) {
       }
       if (stun && (now >= stun.until || self.statue)) stun = null
       // Keys held through a stun count again when it ends.
-      if (stun) input = { ...input, x: 0, z: 0, attack: false, dodge: false, q: false, e: false }
+      if (stun) input = { ...input, x: 0, z: 0, attack: false, dodge: false, q: false, e: false, swap: null }
       const before = held
       held = input
       if (!fighting(g)) return
@@ -241,9 +244,13 @@ export function createLocalPlayer(session: Session) {
         return false
       })
 
-      if (now >= askedForLoot) {
-        const loot = Object.values(g.items).find((i) => i.pos && dist(i.pos, me.pos) <= CFG.pickupRadius && slotFor(g, self, i) >= 0)
-        if (loot) {
+      const away = (i: Item) => (i.pos ? dist(i.pos, me.pos) : Infinity)
+      const loot = Object.values(g.items).sort((a, b) => away(a) - away(b))[0]
+      if (loot && away(loot) <= CFG.pickupRadius) {
+        if (slotFor(g, self, loot) < 0) {
+          me.offer = loot.id
+          if (typeof input.swap === 'number' && input.swap !== before?.swap) session.send({ t: 'pickup', item: loot.id, swap: input.swap })
+        } else if (now >= askedForLoot) {
           session.send({ t: 'pickup', item: loot.id })
           askedForLoot = now + 0.3
         }
@@ -363,6 +370,7 @@ export function bindInput(el: HTMLElement, groundAt: (x: number, y: number) => V
         dodge: keys.has('Space') || held.has('dodge'),
         q: keys.has('KeyQ') || held.has('q'),
         e: keys.has('KeyE') || held.has('e'),
+        swap: keys.has('Digit1') || held.has('swap0') ? 0 : keys.has('Digit2') || held.has('swap1') ? 1 : null,
       }
     },
     dispose() {

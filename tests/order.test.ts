@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
-import { CFG, DROPS, MIDDLE, STAGES, newRun } from '../src/game/config'
-import { openSplit, slotFor } from '../src/game/loot'
+import { CFG, MIDDLE, STAGES, newRun } from '../src/game/config'
+import { openSplit } from '../src/game/loot'
 import { addPlayer, newGame, startFight, startRun, step } from '../src/game/sim'
 import type { MonsterKind } from '../src/game/types'
-import { become, drop, fight, give, look } from './helpers'
+import { become, fight, look } from './helpers'
 
 test('a run starts with Crustjaw, ends with the Tollkeeper, and draws two different monsters in between', () => {
   for (let i = 0; i < 100; i++) {
@@ -54,14 +54,3 @@ test('the heart comes from whoever is second', () => {
     }
 })
 
-test('loot from the middle monsters never replaces itself, but beats plain loot and loses to the last', () => {
-  const g = fight('a')
-  give(g, 'a', 'fan')
-  const cursed = give(g, 'a', 'whip')
-  g.items[cursed].cursed = true
-  const at = { x: 0, z: 0 }
-  for (const kind of ['bow', 'cloak', 'hooves', 'beak'] as const) expect(slotFor(g, g.players.a, g.items[drop(g, kind, at)])).toBe(-1)
-  expect(slotFor(g, g.players.a, g.items[drop(g, DROPS.tollkeeper.horn, at)])).toBeGreaterThanOrEqual(0)
-  g.items[cursed].cursed = undefined
-  expect(slotFor(g, g.players.a, g.items[drop(g, 'bow', at)])).toBe(1)
-})
