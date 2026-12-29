@@ -3,6 +3,8 @@ export type Phase = 'lobby' | 'fight' | 'loot' | 'result'
 export type MonsterKind = 'crustjaw' | 'cursed' | 'mourngale' | 'stag' | 'gnawdeep' | 'tollkeeper'
 /** One fight of a run: a monster, or its mecha variant. */
 export type Fight = { kind: MonsterKind; mecha?: true }
+/** A weapon bolted onto a mecha monster. */
+export type Ability = 'missiles' | 'flame' | 'afterburner' | 'gatling' | 'saws' | 'rocket' | 'sonar' | 'mines' | 'searchlight' | 'magnet'
 export type DamageType = 'slash' | 'blunt' | 'pierce'
 export type Part = 'tail' | 'shell' | 'horn'
 export type HitPart = Part | 'weak' | 'body'
@@ -64,7 +66,7 @@ export type Zone =
   | { shape: 'many'; zones: Zone[] }
   | { shape: 'arc'; at: Vec; angle: number; half: number; r: number }
 
-export type AttackKind = 'slam' | 'charge' | 'stampede' | 'rampage' | 'burrow' | 'toss' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'hail' | 'roar' | 'bite'
+export type AttackKind = 'slam' | 'charge' | 'stampede' | 'rampage' | 'burrow' | 'toss' | 'sweep' | 'glitch' | 'dive' | 'volley' | 'shriek' | 'grasp' | 'toll' | 'hail' | 'roar' | 'bite' | 'flame'
 export type Attack = {
   id: number
   kind: AttackKind

@@ -1,4 +1,4 @@
-import type { AttackKind, DamageType, Fight, LootKind, MonsterKind, Part, Rng, Starter, UpgradeKind, Weapon } from './types'
+import type { Ability, AttackKind, DamageType, Fight, LootKind, MonsterKind, Part, Rng, Starter, UpgradeKind, Weapon } from './types'
 
 const rad = (deg: number) => (deg * Math.PI) / 180
 
@@ -125,6 +125,8 @@ export const CFG = {
     hail: { r: 1.7, windup: 1, damage: 16, drops: [4, 6, 8, 10], rageDrops: [6, 9, 12, 14], step: 0.3, strays: 2, rows: 6, rowStep: 0.55, rowGap: 3.6, spacing: 3 },
     /** Does no damage, but stuns. */
     roar: { r: 7, loud: 9.5, windup: 1.1, damage: 0 },
+    /** Follows a mecha Crustjaw's roar, sooner than the stun ends. `ring` is how far out it leaves fire. */
+    flame: { r: 7, windup: 0.7, damage: 35, ring: 5 },
     bite: { r: 0.95, windup: 0.7, damage: 8 },
   } satisfies Record<AttackKind, { windup: number; damage: number; [k: string]: number | number[] | number[][] }>,
   /** Odds that an attack leads into another one, normally and in a rage, and how much shorter the second one's warning is. */
@@ -171,6 +173,8 @@ export const CFG = {
   lootTime: 45,
   /** How much each fight after the fourth multiplies health and damage. */
   deep: { hp: 1.15, damage: 1.08 },
+  /** How much faster the mecha variants of fast monsters walk and turn, and how much shorter they rest. */
+  mecha: { walk: 1.2, turn: 1.2, gap: 0.8 },
   /** A beating heart comes with every this many splits, starting with the second. */
   heartEvery: 4,
 }
@@ -214,7 +218,7 @@ export type Monster = {
   /** Seconds of rest between attacks. */
   gap: number
   /** Attacks and their odds. All of them also sweep their tail at anyone behind. */
-  moves: [Exclude<AttackKind, 'bite' | 'sweep'>, number][]
+  moves: [Exclude<AttackKind, 'bite' | 'sweep' | 'flame'>, number][]
   /** Roars at these parts of its health. */
   roars: number[]
   /** Below this part of its health, it rests less and winds up faster. */
@@ -228,7 +232,7 @@ export type Monster = {
   /** Goes wild after a part breaks. */
   temper?: true
   /** What an attack, or the last of a chain of them, can lead into. */
-  combos: Partial<Record<AttackKind, Exclude<AttackKind, 'bite' | 'hail' | 'burrow'>>>
+  combos: Partial<Record<AttackKind, Exclude<AttackKind, 'bite' | 'hail' | 'burrow' | 'flame'>>>
   /** How many of an attack come in a row, normally and in a rage. */
   chain?: Partial<Record<AttackKind, [number, number]>>
   /** Calls small monsters at these parts of its health. */
@@ -306,7 +310,15 @@ export function stageOf(stage: number): { hp: number; damage: number } {
 /** The cursed Crustjaw is the same animal as the plain one. */
 export const baseOf = (kind: MonsterKind): Exclude<MonsterKind, 'cursed'> => (kind === 'cursed' ? 'crustjaw' : kind)
 /** Monsters that have a mecha variant. */
-export const MECHAS: MonsterKind[] = []
+export const MECHAS: MonsterKind[] = ['crustjaw']
+/** Which monster carries each mecha weapon, and on which part. Breaking the part takes the weapon away. */
+export const MECHA: Record<Ability, { on: Exclude<MonsterKind, 'cursed'>; part: Part }> = {
+  missiles: { on: 'crustjaw', part: 'shell' }, flame: { on: 'crustjaw', part: 'horn' },
+  afterburner: { on: 'mourngale', part: 'tail' }, gatling: { on: 'mourngale', part: 'shell' },
+  saws: { on: 'stag', part: 'horn' }, rocket: { on: 'stag', part: 'tail' },
+  sonar: { on: 'gnawdeep', part: 'horn' }, mines: { on: 'gnawdeep', part: 'tail' },
+  searchlight: { on: 'tollkeeper', part: 'tail' }, magnet: { on: 'tollkeeper', part: 'horn' },
+}
 const MECHA_NAMES: Record<MonsterKind, string> = {
   crustjaw: 'Mecha Crustjaw', cursed: 'Cursed Mecha Crustjaw', mourngale: 'Mecha Mourngale', stag: 'Mecha Stag', gnawdeep: 'Mecha Gnawdeep', tollkeeper: 'Mecha Tollkeeper',
 }

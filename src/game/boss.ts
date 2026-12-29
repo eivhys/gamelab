@@ -1,4 +1,5 @@
-import { CFG, MONSTERS, STUNS, stageOf } from './config'
+import { CFG, MONSTERS, STUNS, baseOf, stageOf } from './config'
+import { armed, monsterOf } from './mecha'
 import { ahead, angleTo, clampToArena, dist, inZone, turn } from './geometry'
 import { arenaOf, clearOfTrees, plant, sizeOf, treeAhead, treesUp } from './terrain'
 import type { Attack, AttackKind, Game, GameEvent, Player, Rng, Tree, Vec, Zone } from './types'
@@ -74,7 +75,10 @@ function chooseLoner(g: Game, target: Prey): Prey {
   return up.length < 2 ? target : up.reduce((a, b) => (apart(b) > apart(a) ? b : a))
 }
 
-type Move = Exclude<AttackKind, 'bite' | 'hail'>
+type Move = Exclude<AttackKind, 'bite' | 'hail' | 'flame'>
+
+/** Whether its hail comes in rows with a gap: graves, or a mecha Crustjaw's missiles. */
+const inRows = (b: Game['boss']) => b.kind === 'tollkeeper' || (b.mecha && baseOf(b.kind) === 'crustjaw')
 
 /** How far it can run before it leaves the arena. */
 function room(g: Game, at: Vec, angle: number, most = CFG.arena * 2): number {
@@ -149,7 +153,7 @@ function chooseMove(g: Game, rng: Rng): Move | 'hail' {
   const swept = b.recent.at(-1)?.kind === 'sweep'
   const sweep: Zone = { shape: 'arc', at: b.pos, angle: b.angle + Math.PI, half: CFG.attacks.sweep.half, r: CFG.attacks.sweep.r }
   if (!swept && Object.values(g.players).some((p) => !p.statue && inZone(p.pos, sweep))) return 'sweep'
-  const { moves } = MONSTERS[b.kind]
+  const { moves } = monsterOf(b)
   let roll = rng()
   return (moves.find(([, odds]) => (roll -= odds) < 0) ?? moves.at(-1)!)[0]
 }
@@ -169,7 +173,7 @@ function hailZone(g: Game, rng: Rng): Zone {
   const { r, rows, rowGap, spacing, strays } = CFG.attacks.hail
   const { left, angle } = b.hail!
   let spots: Vec[]
-  if (b.kind === 'tollkeeper') {
+  if (inRows(b)) {
     const line = ahead({ x: 0, z: 0 }, angle, (rows - left - (rows - 1) / 2) * rowGap)
     const gap = 2 + Math.floor(rng() * 4)
     spots = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => i !== gap).map((i) => ahead(line, angle + Math.PI / 2, (i - 3.5) * spacing))
@@ -196,7 +200,7 @@ function settle(g: Game, zone: Zone): void {
 export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
   const b = g.boss
   if (g.time < b.toppledUntil || (g.caveAt !== null && g.time < g.caveAt)) return []
-  const monster = MONSTERS[b.kind]
+  const monster = monsterOf(b)
   const wild = g.time < b.enragedUntil
   const rage = wild ? CFG.frenzy : monster.rage && b.hp < b.maxHp * monster.rage.at ? monster.rage : null
   if (b.hail) {
@@ -205,7 +209,7 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
     const event = begin(g, 'hail', zone, CFG.attacks.hail.windup)
     if (b.kind === 'stag' && zone.shape === 'many') for (const z of zone.zones) if (z.shape === 'circle') light(g, z.at, g.time + CFG.attacks.hail.windup, CFG.fire.ember)
     if (b.kind === 'gnawdeep') settle(g, zone)
-    b.hail.nextAt = g.time + (b.kind === 'tollkeeper' ? CFG.attacks.hail.rowStep : CFG.attacks.hail.step) * (rage?.windup ?? 1)
+    b.hail.nextAt = g.time + (inRows(b) ? CFG.attacks.hail.rowStep : CFG.attacks.hail.step) * (rage?.windup ?? 1)
     if (--b.hail.left <= 0) b.hail = null
     return [event]
   }
@@ -241,6 +245,13 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
         return [{ e: 'dig' }]
       }
     }
+    // The flamethrower fires while the roar still has everyone cowering.
+    if (done.kind === 'roar' && armed(b, 'flame')) return [begin(g, 'flame', done.zone, CFG.attacks.flame.windup, true)]
+    if (done.kind === 'flame' && done.zone.shape === 'circle') {
+      const { ring } = CFG.attacks.flame
+      const count = Math.floor((ring * Math.PI * 2) / CFG.fire.gap)
+      for (let i = 0; i < count; i++) light(g, ahead(done.zone.at, (i / count) * Math.PI * 2, ring), g.time, CFG.fire.ember)
+    }
     // The curse replays the slam in the same place.
     if (done.kind === 'glitch') return [begin(g, 'slam', done.zone, CFG.attacks.glitch.repeat, true)]
     const next = b.chain > 0 && chooseTarget(g)
@@ -275,7 +286,7 @@ export function stepBoss(g: Game, dt: number, rng: Rng): GameEvent[] {
     b.roars = passed
     if (kind === 'hail') {
       const { rows, drops, rageDrops } = CFG.attacks.hail
-      b.hail = { left: b.kind === 'tollkeeper' ? rows : (rage ? rageDrops : drops)[Object.keys(g.players).length - 1], nextAt: g.time, angle: angleTo(b.pos, target.pos) }
+      b.hail = { left: inRows(b) ? rows : (rage ? rageDrops : drops)[Object.keys(g.players).length - 1], nextAt: g.time, angle: angleTo(b.pos, target.pos) }
       b.chain = 0
       return stepBoss(g, 0, rng)
     }

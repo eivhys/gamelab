@@ -1,6 +1,7 @@
 import { stepBoss, topple } from './boss'
 import { CFG, DROPS, MONSTERS, STARTERS, STUNS, TYPE_OF, WEAK_TO, newRun, nextFight, stageOf } from './config'
 import { ahead, angleTo, bodyInReach, clampToArena, dist, inZone, mobReach, tailInReach } from './geometry'
+import { monsterOf } from './mecha'
 import { spawnSwarm, stepMobs } from './mobs'
 import { addItem, openSplit, settleLoot, slotFor } from './loot'
 import type { Attack, Boss, DamageType, Game, GameEvent, HitPart, Item, ItemKind, Look, Mob, MonsterKind, Player, Rng, Vec, Weapon } from './types'
@@ -343,7 +344,7 @@ function strikeBoss(g: Game, p: Player, weapon: Weapon, claimed: HitPart, power:
       // Charges end at the arena edge, so keep the drop where players can walk.
       addItem(g, DROPS[b.kind][zone], clampToArena(ahead(b.pos, b.angle + side, 3), arenaOf(g) - 1), b.kind === 'cursed' || b.mecha)
       events.push({ e: 'break', part }, ...topple(g))
-      if (MONSTERS[b.kind].temper) {
+      if (monsterOf(b).temper) {
         b.enragedUntil = Math.max(g.time, b.toppledUntil) + CFG.frenzy.time[Object.keys(g.players).length - 1]
         events.push({ e: 'enrage' })
       }

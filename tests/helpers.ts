@@ -39,3 +39,10 @@ export function drop(g: Game, kind: ItemKind, pos: Vec): string {
 
 export const behindBoss = (g: Game) => ahead(g.boss.pos, g.boss.angle + Math.PI, 3)
 export const far: Vec = { x: 0, z: CFG.arena }
+
+/** The same fight against a mecha variant. */
+export function mecha(g: Game, kind: MonsterKind): Game {
+  become(g, kind)
+  g.boss.mecha = true
+  return g
+}
