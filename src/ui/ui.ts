@@ -93,7 +93,7 @@ const PART_NAMES: Record<MonsterKind, Record<Part, string>> = {
 /** What's new about each mecha variant. The cursed Crustjaw's is the Crustjaw's. */
 const MECHA_TIPS: Partial<Record<MonsterKind, string>> = {
   mourngale: 'Stay off the line it dives along, because it burns. Its feathers come three fans in a row, each further around. Break the plume to stop the fire, and the ribs to stop the extra fans.',
-  stag: 'Its saws come back along the same two lanes. Its stampede bounces off the wall once, and a tree stops either leg. Break the antlers to stop the saws, and the hind legs to stop the bounce.',
+  stag: 'Its saws cross where you stand and come back the same way, so step aside and stay there. Its stampede bounces off the wall once, and a tree stops either leg. Break the antlers to stop the saws, and the hind legs to stop the bounce.',
   gnawdeep: 'When the pale blue pulse appears, stop at once and do nothing until it passes. It leaves mines where it tunnels. Break the snout to stop the pulse, and the tail claw to stop the mines.',
   tollkeeper: 'Walk ahead of the searchlight as it turns, or dodge through it. When the bell drags you in, get out of the first ring. Break the chain to stop the light, and the bell to stop the pull.',
   crustjaw: 'Find the gap in each row of missiles. Its roar ends in flames, so dodge away from it. Break the shell to stop the missiles, and the horn to stop the flames.',

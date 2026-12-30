@@ -120,7 +120,12 @@ function aimAt(g: Game, kind: Move, target: Prey, raging: boolean, left: number)
       return { shape: 'circle', at, r: a.burrow.r }
     case 'toss':
       b.angle = angleTo(b.pos, target.pos)
-      if (armed(b, 'saws')) return { shape: 'many', zones: [-1, 1].map((s) => ({ shape: 'lane', from: at, to: ahead(at, b.angle + s * a.toss.sawGap, room(g, at, b.angle + s * a.toss.sawGap)), w: a.toss.sawW })) }
+      // One saw from each antler, crossing where the prey stands, so standing still is no answer.
+      if (armed(b, 'saws')) return { shape: 'many', zones: [-1, 1].map((s) => {
+        const from = ahead(at, b.angle + (s * Math.PI) / 2, a.toss.sawSide)
+        const aim = angleTo(from, target.pos)
+        return { shape: 'lane', from, to: ahead(from, aim, room(g, from, aim)), w: a.toss.sawW }
+      }) }
       return { shape: 'arc', at, angle: b.angle, half: a.toss.half, r: a.toss.r }
     case 'charge':
       b.angle = angleTo(b.pos, target.pos)

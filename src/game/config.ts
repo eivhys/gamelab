@@ -108,8 +108,8 @@ export const CFG = {
     rampage: { w: 2.6, windup: 1.4, damage: 30, repeat: 0.85 },
     /** Bursts out of the ground. */
     burrow: { r: 2.4, windup: 0.9, damage: 32 },
-    /** Saw antlers fly along two lanes instead, `sawGap` radians to each side, and come back after `repeat`. */
-    toss: { r: 5, half: rad(65), windup: 1.1, damage: 26, sawW: 1.4, sawGap: 0.25, repeat: 0.9 },
+    /** Saw antlers fly along two lanes instead. They start `sawSide` to each side of the monster, cross at its prey, and come back after `repeat`. */
+    toss: { r: 5, half: rad(65), windup: 1.1, damage: 26, sawW: 1.4, sawSide: 1.2, repeat: 0.9 },
     sweep: { r: 5, half: rad(60), windup: 1.1, damage: 30 },
     glitch: { r: 2.5, windup: 1.3, damage: 35, repeat: 0.9 },
     /** Leaps onto a hunter. */

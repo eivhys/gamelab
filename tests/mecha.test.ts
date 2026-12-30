@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { stepBoss, topple } from '../src/game/boss'
 import { CFG, MONSTERS } from '../src/game/config'
-import { dist } from '../src/game/geometry'
+import { dist, inZone } from '../src/game/geometry'
 import { armed, monsterOf } from '../src/game/mecha'
 import { hitBoss } from '../src/game/sim'
 import type { Attack, Game, Part } from '../src/game/types'
@@ -185,12 +185,25 @@ test('saw antlers fly out along two lanes and come back once', () => {
   g.boss.nextAttackAt = 0
   const [out] = run(g, 0.05, toss)
   const lanes = out.zone.shape === 'many' ? out.zone.zones : []
-  expect(lanes.map((l) => (l.shape === 'lane' ? [l.w, Math.atan2(l.to.x, l.to.z).toFixed(2)] : []))).toEqual([[1.4, '-0.25'], [1.4, '0.25']])
+  // One from each antler, 1.2 to either side of its head.
+  expect(lanes.map((l) => (l.shape === 'lane' ? [l.w, l.from.x, l.from.z].map((n) => +n.toFixed(2)) : []))).toEqual([[1.4, -1.2, 0], [1.4, 1.2, 0]])
   expect(out.back).toBeUndefined()
   const [back, ...more] = run(g, 1.1 + 0.9 + 0.05, toss)
   expect(back).toMatchObject({ kind: 'toss', zone: out.zone, windup: 0.9, back: true })
   expect(more.filter((a) => a.back)).toEqual([])
 })
+
+for (const z of [3, 8, CFG.arena - 0.5])
+  test(`saw antlers cross where their target stands, ${z} units away`, () => {
+    const g = mecha(fight('a'), 'stag')
+    g.players.a.pos = { x: 0, z }
+    g.boss.nextAttackAt = 0
+    const [out] = run(g, 0.05, toss)
+    const lanes = out.zone.shape === 'many' ? out.zone.zones : []
+    expect(lanes.map((l) => inZone({ x: 0, z }, l))).toEqual([true, true])
+    // A step to the side is the way out.
+    expect(inZone({ x: 1.6, z }, out.zone)).toBe(false)
+  })
 
 test('without its antlers, a mecha Stag tosses the plain way', () => {
   const g = mecha(fight('a'), 'stag')
