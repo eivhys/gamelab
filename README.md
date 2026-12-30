@@ -6,6 +6,7 @@ A small arcade of browser games. The front page is a row of cabinets, and each g
 
 | Game | What it is |
 |---|---|
+| [Double Doodle](games/double-doodle/README.md) | Online draw-and-guess party for 2-16 players, with drawing duels |
 | [Monster Mash](games/monster-mash/README.md) | Online co-op boss hunt for 1-4 players |
 
 ## Add a game

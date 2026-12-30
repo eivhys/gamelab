@@ -7,6 +7,7 @@ test('Monster Mash starts from the arcade and comes back', async ({ page }) => {
   const game = page.getByRole('link', { name: 'Monster Mash' })
   await expect(game).toContainText('No best yet')
   await page.evaluate(() => localStorage.setItem('monster-mash-best', '7'))
+  // Cabinets are in alphabetical order, and Double Doodle comes first.
   await page.keyboard.press('ArrowRight')
   await expect(game).toBeFocused()
   await page.keyboard.press('Enter')

@@ -1,0 +1,7 @@
+{
+  "title": "Double Doodle",
+  "tagline": "Draw it, guess it, beat the other artist",
+  "players": "2-16 players",
+  "color": "#5cc8ff",
+  "best": { "key": "double-doodle-best", "label": "points" }
+}
