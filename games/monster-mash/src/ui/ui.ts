@@ -116,6 +116,11 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...
   return el
 }
 const button = (text: string, onclick: () => void, cls = '') => h('button', { class: cls, type: 'button', onclick }, text)
+const arcade = () => {
+  const el = h('a', { class: 'arcade' }, 'Arcade')
+  el.href = '../../'
+  return el
+}
 const text = (el: Element, value: string) => {
   if (el.textContent !== value) el.textContent = value
 }
@@ -191,6 +196,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     return {
       el: h('main', { class: 'lobby' },
         h('h1', {}, 'Monster Mash'),
+        arcade(),
         h('section', { class: 'panel' }, h('h2', {}, 'Your hunter'), h('label', { class: 'row' }, h('span', {}, 'Name'), name), picker('Head', hat, HATS, 'hat'), picker('Body', outfit, OUTFITS, 'outfit'), picker('Weapon', weapon, WEAPONS, 'weapon'), summary),
         h('section', { class: 'panel invite' }, h('h2', {}, 'Invite friends'), h('div', { class: 'row' }, link, copy), count, ...(best ? [h('p', { class: 'best' }, `Best: fight ${best}`)] : []), go),
       ),
@@ -456,7 +462,7 @@ export function createUi(root: HTMLElement, actions: UiActions, firstLook: Look,
     error(why: Problem) {
       shown = ''
       tags.replaceChildren()
-      stage.replaceChildren(h('main', { class: 'panel message' }, h('h1', {}, PROBLEMS[why]), button('Start a new room', actions.newRoom, 'main')))
+      stage.replaceChildren(h('main', { class: 'panel message' }, h('h1', {}, PROBLEMS[why]), button('Start a new room', actions.newRoom, 'main'), arcade()))
     },
   }
 }

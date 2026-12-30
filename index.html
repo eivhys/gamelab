@@ -2,11 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="A tiny arcade of roguelike browser games. No saves, no mercy, one more run." />
     <link rel="icon" href="data:," />
-    <title>Monster Mash</title>
+    <link rel="stylesheet" href="./launcher/style.css" />
+    <title>Gamelab</title>
   </head>
   <body>
-    <script type="module" src="/src/main.ts"></script>
+    <header>
+      <h1>Gamelab</h1>
+      <p>No saves. No mercy. One more run.</p>
+    </header>
+    <main id="games"></main>
+    <footer><span class="keys"><kbd>&lt;</kbd> <kbd>&gt;</kbd> Choose <kbd>Enter</kbd> Start</span><span class="tap">Tap a cabinet to start</span></footer>
+    <script type="module" src="./launcher/main.ts"></script>
   </body>
 </html>

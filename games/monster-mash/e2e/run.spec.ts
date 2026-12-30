@@ -12,7 +12,7 @@ async function openRoom(context: BrowserContext, players: number, query: string)
     await expect(page.getByRole('heading', { name: 'Your hunter' })).toBeVisible()
     return page
   }
-  const pages = [await open(`/?${query}`)]
+  const pages = [await open(`/games/monster-mash/?${query}`)]
   const link = await pages[0].getByLabel('Invite link').inputValue()
   for (let i = 1; i < players; i++) pages.push(await open(link))
   return { pages, link, errors }
@@ -104,7 +104,7 @@ test('closing the host shows the host-left message', async ({ context }) => {
 })
 
 test('a wrong code and a started run explain themselves', async ({ context, page }) => {
-  await page.goto('/?local#nope')
+  await page.goto('/games/monster-mash/?local#nope')
   await expect(page.getByText('Room not found. Check the link.')).toBeVisible()
   const { pages, link } = await openRoom(context, 1, 'local')
   await pages[0].getByRole('button', { name: 'Start hunt' }).click()

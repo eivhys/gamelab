@@ -1,0 +1,101 @@
+@font-face {
+  font-family: 'Jersey 10';
+  src: url('./jersey-10.woff2') format('woff2');
+}
+:root {
+  --ink: #171430;
+  --night: #0c0a1c;
+  --pale: #dff0d0;
+  --dim: #a9b8b0;
+  --coin: #ffd23c;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--night); }
+body {
+  min-height: 100dvh;
+  display: grid;
+  grid-template: auto 1fr auto / minmax(0, 1fr);
+  font: 24px/1.1 'Jersey 10', 'Courier New', monospace;
+  color: var(--pale);
+  /* The back wall, the edge where it meets the floor, and a checkered floor. */
+  background:
+    linear-gradient(#0c0a1c00 62%, #0c0a1ce0),
+    linear-gradient(var(--ink) 70%, #0c0a1c 70%, #0c0a1c calc(70% + 4px), #0000 0),
+    repeating-conic-gradient(#251f52 0 25%, #1a163c 0 50%) 0 0 / 48px 24px;
+}
+/* Scanlines and a dark edge, like an old screen. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(#0000 0 2px, #0003 2px 4px), radial-gradient(#0000 60%, #0008);
+}
+
+header { text-align: center; padding: max(20px, env(safe-area-inset-top)) 16px 0; }
+h1 {
+  font-size: clamp(64px, 14vmin, 128px);
+  font-weight: 400;
+  line-height: 0.9;
+  text-transform: uppercase;
+  color: var(--coin);
+  text-shadow: 3px 3px 0 #ff4b3a, 6px 6px 0 #8c2470, 9px 9px 0 var(--night);
+}
+header p { margin-top: 14px; color: var(--dim); }
+
+main { display: flex; align-items: end; gap: 36px; padding: 24px 32px; overflow-x: auto; scroll-snap-type: x proximity; }
+/* Centers the row, but still lets a long one scroll from its start. */
+main::before, main::after { content: ''; margin: auto; }
+
+.cabinet {
+  --c: #5a5488;
+  flex: none;
+  width: 270px;
+  display: grid;
+  color: inherit;
+  text-decoration: none;
+  text-align: center;
+  scroll-snap-align: center;
+  background: #2a2558;
+  border: solid var(--c);
+  border-width: 4px 10px;
+  filter: brightness(0.65);
+}
+.cabinet.on { filter: none; box-shadow: 0 0 60px -12px var(--c); }
+.cabinet:focus-visible { outline: 4px solid var(--coin); outline-offset: 4px; }
+.cabinet.off { filter: brightness(0.55); }
+.marquee { padding: 8px 6px; font-size: 38px; line-height: 1; color: var(--ink); background: var(--c); }
+.screen { position: relative; margin: 14px 14px 10px; aspect-ratio: 4 / 3; overflow: hidden; background: #000; border: 6px solid var(--night); }
+.screen img, .static { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.static { background: repeating-conic-gradient(#35305f 0 25%, #14112b 0 50%) 0 0 / 12px 12px; }
+.start { position: absolute; inset: auto 0 0; padding: 4px; font-size: 28px; color: var(--coin); background: #0c0a1cc0; visibility: hidden; }
+.on .start { visibility: visible; animation: blink 1.2s steps(1) infinite; }
+@keyframes blink { 60% { color: #0000; } }
+.controls { display: flex; justify-content: space-between; align-items: center; height: 46px; padding: 0 30px; background: #3d3775; border-block: 4px solid var(--night); }
+.stick { width: 6px; height: 30px; margin-top: -26px; background: var(--dim); position: relative; }
+.stick::before { content: ''; position: absolute; left: -7px; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: #ff4b3a; }
+.buttons { display: flex; gap: 10px; }
+.buttons i { width: 18px; height: 18px; border-radius: 50%; background: var(--c); border-bottom: 3px solid var(--night); }
+.front { display: grid; gap: 4px; align-content: center; min-height: 112px; padding: 12px; }
+.best { color: var(--coin); }
+
+footer { text-align: center; color: var(--dim); padding: 0 16px max(16px, env(safe-area-inset-bottom)); }
+kbd { font: inherit; color: var(--ink); background: var(--pale); padding: 0 8px; }
+kbd:last-of-type { margin-left: 16px; }
+.tap { display: none; }
+@media (pointer: coarse) {
+  .keys { display: none; }
+  .tap { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) { .on .start { animation: none; } }
+
+@media (min-width: 900px) and (min-height: 800px) { .cabinet { zoom: 1.2; } }
+/* A phone held sideways: everything fits without scrolling. */
+@media (max-height: 520px) {
+  header { padding-top: 10px; }
+  h1 { font-size: 44px; }
+  header p { display: none; }
+  main { padding-block: 10px; }
+  .cabinet { zoom: 0.56; }
+  footer { font-size: 18px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+}

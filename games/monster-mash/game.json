@@ -1,0 +1,7 @@
+{
+  "title": "Monster Mash",
+  "tagline": "Co-op boss hunt",
+  "players": "1-4 players",
+  "color": "#ff70c4",
+  "best": { "key": "monster-mash-best", "label": "fight" }
+}

@@ -57,6 +57,8 @@ async function play() {
     return ui.error(why ?? 'failed')
   }
   addEventListener('pagehide', () => session.leave())
+  // Going back from the arcade can restore this page as it was, but its room is gone.
+  addEventListener('pageshow', (e) => e.persisted && location.reload())
 
   const seconds = () => performance.now() / 1000
   const scene = createScene(canvas, reducedMotion, (s) => audio.play(s))

@@ -31,6 +31,9 @@ button[aria-pressed='true'] { background: #8dffb0; color: var(--ink); }
 .panel { background: var(--panel); border: 2px solid var(--pale); padding: 20px 24px; pointer-events: auto; }
 .row { display: flex; align-items: center; gap: 12px; }
 .mute { position: fixed; right: 16px; top: 16px; font-size: 20px; }
+.arcade { position: fixed; right: max(16px, env(safe-area-inset-right)); top: 64px; font-size: 20px; color: inherit; text-decoration: none; border: 2px solid var(--pale); background: var(--ink); padding: 6px 14px; pointer-events: auto; }
+.arcade:hover { background: #3a3470; }
+.message .arcade { position: static; }
 
 .tags span { position: fixed; left: 0; top: 0; font-size: 24px; white-space: nowrap; text-shadow: 2px 2px 0 var(--ink), -1px -1px 0 var(--ink); pointer-events: none; }
 .c0 { --c: #8fc0ff; } .c1 { --c: #ffe070; } .c2 { --c: #8df0a4; } .c3 { --c: #ff9cbc; }
