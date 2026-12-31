@@ -97,3 +97,38 @@ test('damage robs power, and nothing turns into NaN', () => {
   }
   expect(sprint(true)).toBeLessThan(sprint(false) * 0.75)
 })
+
+test('manual gears do what the driver says, within reason', () => {
+  const car = createCar(summer, 3000), go = (o: Partial<Input>, seconds: number) => run(car, { ...COAST, direct: true, ...o }, seconds)
+  car.held = false
+  go({ gear: 0, throttle: 1 }, 1)
+  expect(car.speed()).toBeLessThan(1)
+  expect(car.engine.rpm).toBeGreaterThan(6000)
+  go({ gear: 1, throttle: 1 }, 2.2)
+  const quick = car.speed()
+  expect(quick).toBeGreaterThan(6)
+  // It never shifts up by itself, so the limiter holds the car back.
+  expect(car.gear).toBe(1)
+  go({ gear: 2, throttle: 1 }, 1.5)
+  expect(car.gear).toBe(2)
+  expect(car.speed()).toBeGreaterThan(quick)
+  // First gear would wreck the engine at this speed. The car starts over in the middle of the road, as nobody steers.
+  car.place(3000)
+  car.gear = 2
+  const f = car.forward()
+  car.vel = [f[0] * 25, f[1] * 25, f[2] * 25]
+  go({ gear: 1 }, 0.2)
+  expect(car.gear).toBe(2)
+  car.place(3000)
+  go({ gear: -1, brake: 1 }, 1)
+  expect(car.gear).toBe(-1)
+  go({ gear: -1, throttle: 0.8 }, 2)
+  const g = car.forward()
+  expect(car.vel[0] * g[0] + car.vel[2] * g[2]).toBeLessThan(-1)
+})
+
+test('the clutch pedal lets the engine rev freely', () => {
+  const pull = (clutch: number) => { const car = createCar(summer, 3000); car.held = false; run(car, { ...COAST, throttle: 1, gear: 1, clutch }, 1.5); return car }
+  expect(pull(1).speed()).toBeLessThan(1)
+  expect(pull(0).speed()).toBeGreaterThan(4)
+})

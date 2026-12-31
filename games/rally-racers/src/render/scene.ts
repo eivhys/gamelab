@@ -1,8 +1,10 @@
 import * as THREE from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import type { Car, Hit } from '../car'
+import { type Screens, SCREENS, windowOf } from '../rig'
 import type { SeasonId } from '../season'
 import { FINISH, START, type World } from '../world'
+import { AIR, AIR_PARS, driftClouds, setAir } from './air'
 import { type CarModel, createCarModel } from './car'
 import { STRIP, farMesh, groundMaterial, houseMeshes, roadMesh, tileMesh, waterMesh } from './land'
 import { createLens } from './lens'
@@ -22,7 +24,10 @@ export function createStage(canvas: HTMLCanvasElement) {
   renderer.shadowMap.type = THREE.PCFShadowMap
   // The lens develops the picture.
   renderer.toneMapping = THREE.NoToneMapping
-  const lens = createLens(renderer)
+  const depth: THREE.IUniform = { value: null }
+  /** One lens for each screen. The side ones only get made when you have them. */
+  const lenses = [createLens(renderer, depth)], eyes = [0, 1, 2].map(() => new THREE.PerspectiveCamera())
+  let screens: Screens = SCREENS
   const camera = new THREE.PerspectiveCamera(58, 1, 0.12, 14000)
   let detail = Math.min(devicePixelRatio, 1.75)
   function resize() {
@@ -58,7 +63,8 @@ export function createStage(canvas: HTMLCanvasElement) {
       new HDRLoader().loadAsync(asset(`${id}.hdr`)), fetch(asset('trees.bin')).then((r) => r.arrayBuffer()),
     ])
     const scene = new THREE.Scene()
-    scene.fog = new THREE.FogExp2(look.fog, look.haze)
+    // This only turns the air on. `air.ts` says what it does.
+    scene.fog = new THREE.Fog(look.fog)
     hdr.mapping = THREE.EquirectangularReflectionMapping
     const pmrem = new THREE.PMREMGenerator(renderer), env = pmrem.fromEquirectangular(hdr)
     scene.environment = env.texture
@@ -76,6 +82,7 @@ export function createStage(canvas: HTMLCanvasElement) {
     const lat = Math.max(0.2, (0.5 - (Math.floor(spot / width) + 0.5) / height) * Math.PI), lon = (((spot % width) + 0.5) / width - 0.5) * Math.PI * 2
     const toSun = new THREE.Vector3(Math.cos(lon) * Math.cos(lat), Math.sin(lat), Math.sin(lon) * Math.cos(lat))
     hdr.dispose()
+    setAir(look, toSun)
     const sun = createSun(look.sunColor, look.sun, toSun)
     // Light bounces off the ground, and the sky pictures don't include that.
     scene.add(sun.group, new THREE.HemisphereLight(0x000000, look.snow ? 0xc8d4e4 : 0x8a7a5c, look.snow ? 0.8 : 0.9))
@@ -84,15 +91,16 @@ export function createStage(canvas: HTMLCanvasElement) {
       new THREE.SphereGeometry(12000, 48, 32),
       new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false, fog: false,
-        uniforms: { map: { value: sky }, haze: { value: new THREE.Color(look.fog) }, power: { value: look.sky }, toSun: { value: toSun }, disc: { value: look.disc } },
+        uniforms: { ...AIR, map: { value: sky }, power: { value: look.sky }, disc: { value: look.disc } },
         vertexShader: 'varying vec3 v; void main() { v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `varying vec3 v; uniform sampler2D map; uniform vec3 haze, toSun; uniform float power, disc;
+        fragmentShader: `varying vec3 v; uniform sampler2D map; uniform float power, disc;${AIR_PARS}
           void main() { vec3 d = normalize(v); float u = atan(d.z, d.x) / 6.2831853 + .5, h = asin(d.y) / 3.14159265;
             // The picture holds the sky down to a little below the horizon.
             float y = clamp(1. - (.5 - h) / .53125, .002, .998);
             vec3 c = textureGrad(map, vec2(u, y), vec2(dFdx(d.x) * .2, 0.), vec2(0., dFdy(d.y) * .4)).rgb; c = c * power + c * c * c * .7;
-            float s = max(0., dot(d, toSun)); c += disc * vec3(1., .9, .72) * (smoothstep(.99985, .99995, s) * 60. + pow(s, 900.) * 3. + pow(s, 60.) * .25);
-            gl_FragColor = vec4(mix(c, haze, smoothstep(.09, -.005, h)), 1.);
+            float s = max(0., dot(d, airSun)); c += disc * vec3(1., .9, .72) * (smoothstep(.99985, .99995, s) * 60. + pow(s, 900.) * 3. + pow(s, 60.) * .25);
+            // At the horizon you look through so much air that hills and sky get the same color.
+            gl_FragColor = vec4(mix(c, airLight(d), exp(-max(0., d.y) * .009 / airMix.x)), 1.);
           }`,
       }),
     )
@@ -107,7 +115,8 @@ export function createStage(canvas: HTMLCanvasElement) {
     const plants = createPlants(renderer, world, trees, { boughs, boughsN, bark, meadow, rock, rockN }, look, toSun)
     scene.add(plants.group)
     scene.add(props(world))
-    lens.look({ toSun, haze: new THREE.Color(look.sunColor).multiplyScalar(look.disc), thick: look.haze * 1.6, exposure: look.exposure, warm: look.warm, cold: look.snow ? 0.03 : 0 })
+    const film = { toSun, exposure: look.exposure, warm: look.warm, cold: look.snow ? 0.03 : 0 }
+    lenses.forEach((l) => l.look(film))
 
     const model: CarModel = createCarModel(look)
     scene.add(model.root)
@@ -142,7 +151,7 @@ export function createStage(canvas: HTMLCanvasElement) {
       shine = next
       side = -1
     }
-    const particles = createParticles(look)
+    const particles = createParticles(look, depth, sun.shade)
     scene.add(particles.points)
 
     // Land and road pieces come and go with the car.
@@ -156,7 +165,7 @@ export function createStage(canvas: HTMLCanvasElement) {
     /** Loads what's missing around `s`. Returns whether anything is left to load. */
     function stream(s: number, most: number): boolean {
       let left = most
-      const REACH = look.haze > 0.001 ? 1100 : 1500, S = world.SIZE
+      const REACH = look.haze > 0.0014 ? 1100 : 1500, S = world.SIZE
       const wantTiles = new Set<string>()
       for (let a = -250; a < REACH; a += 45) {
         const p = world.at(Math.min(world.length, Math.max(0, s + a)))
@@ -195,6 +204,10 @@ export function createStage(canvas: HTMLCanvasElement) {
     const debris: { o: THREE.Object3D; v: THREE.Vector3; spin: THREE.Vector3; age: number }[] = []
     const eye = new THREE.Vector3(), aim = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Quaternion(), back = new THREE.Vector3(0, 0, 1)
     let shake = 0, seconds = 0, fresh = true
+    /** Whether the last picture covered three screens. */
+    let wide = false
+    /** How long each wheel has been in the air, in seconds. */
+    const flying = [0, 0, 0, 0]
 
     function impact(hits: Hit[]) {
       for (const h of hits) {
@@ -233,19 +246,21 @@ export function createStage(canvas: HTMLCanvasElement) {
 
       // Dust and stones from the tires, and smoke from what's broken
       car.wheels.forEach((w, i) => {
-        if (!w.contact) return
+        if (!w.contact) { flying[i] += dt; return }
+        if (flying[i] > 0.12) particles.land(v.set(w.x, w.y, w.z), car.vel, Math.min(2, flying[i] * 2.5))
+        flying[i] = 0
         const throwing = Math.min(1, (speed / 38 + w.slide / 14) * 0.75) * look.dustAmount * (w.surface === 'road' ? 1 : look.snow ? 1.4 : 0.45)
-        particles.dust(v.set(w.x, w.y + 0.12, w.z), car.vel, throwing * (i > 1 ? 1.2 : 0.5), dt)
+        particles.dust(v.set(w.x, w.y + 0.12, w.z), car.vel, i % 2 ? 1 : -1, i, throwing * (i > 1 ? 1.2 : 0.5), dt)
         if (w.slide > 4 || speed > 24) particles.stones(v, car.vel, Math.min(1, w.slide / 12 + speed / 90), dt)
       })
       v.set(0, 0.4, -1.4).applyQuaternion(model.root.quaternion).add(model.root.position)
-      if (car.engine.temp > 112) particles.smoke(v, 0xe8ecf0, Math.min(1, (car.engine.temp - 112) / 14), dt)
-      if (car.health.engine < 0.45) particles.smoke(v, car.health.engine <= 0 ? 0x26241f : 0x5a5650, 0.25 + (0.45 - car.health.engine) * 1.6, dt)
+      if (car.engine.temp > 112) particles.smoke(v, 0xe8ecf0, Math.min(1, (car.engine.temp - 112) / 14), car.vel, dt)
+      if (car.health.engine < 0.45) particles.smoke(v, car.health.engine <= 0 ? 0x26241f : 0x5a5650, 0.25 + (0.45 - car.health.engine) * 1.6, car.vel, dt)
       if (look.snow) particles.snowfall(camera.position, car.vel, dt)
-      particles.update(dt)
 
       // Camera
       const cut = fresh
+      model.cabin.sit(view === 'cockpit' && orbit === undefined)
       const quat = model.root.quaternion, pos = model.root.position
       shake = Math.max(0, shake - dt * 2.2)
       const rumble = Math.min(1, speed / 55) * 0.012 + shake * 0.11
@@ -258,13 +273,15 @@ export function createStage(canvas: HTMLCanvasElement) {
         camera.fov = 42
         fresh = true
       } else if (view === 'hood' || view === 'cockpit') {
-        const at = view === 'hood' ? v.set(0, 0.68, -0.62) : v.set(-0.33, 0.65, 0.04)
+        const at = view === 'hood' ? v.set(0, 0.68, -0.62) : v.set(-0.36, 0.63, 0.13)
         camera.position.copy(at.applyQuaternion(quat)).add(pos)
         camera.quaternion.copy(quat)
         if (input.lookBack) camera.quaternion.multiply(q.setFromAxisAngle(aim.set(0, 1, 0), Math.PI))
-        camera.rotateX(-0.045 + jy * 0.35)
-        camera.rotateY(-car.steer * 0.12 + jx * 0.25)
-        camera.fov = 66 + speed * 0.12
+        // In the driver's seat only the car moves your head. A view that turns or zooms by itself makes people sick.
+        const seat = view === 'cockpit'
+        camera.rotateX((seat ? -0.085 : -0.045) + jy * (seat ? 0.12 : 0.35))
+        camera.rotateY(seat ? jx * 0.08 : -car.steer * 0.12 + jx * 0.25)
+        camera.fov = seat ? screens.fov : 66 + speed * 0.12
         fresh = true
       } else {
         // The camera trails the way the car travels, which shows the slide.
@@ -288,16 +305,35 @@ export function createStage(canvas: HTMLCanvasElement) {
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       dome.position.copy(camera.position)
+      driftClouds(seconds)
+      particles.update(dt, camera)
       for (const h of houses.children) h.visible = h.position.distanceToSquared(camera.position) < 700 ** 2
       plants.update(camera.position, seconds)
       sun.update(pos, v.set(-back.x, 0, -back.z), orbit === undefined ? 1 : 0, cut)
       reflect()
-      lens.render(scene, camera, model.root, dt, cut)
+      if (screens.count === 1 || orbit !== undefined) { lenses[0].render(scene, camera, model.root, dt, cut || wide, particles.clouds); wide = false; return }
+      while (lenses.length < 3) { const l = createLens(renderer, depth); l.look(film); lenses.push(l) }
+      const tall = (innerHeight / (innerWidth / 3)) * screens.width / 2
+      for (const [i, side] of ([0, -1, 1] as const).entries()) {
+        const e = eyes[i], w = windowOf(screens, side), n = camera.near
+        e.position.copy(camera.position)
+        e.quaternion.copy(camera.quaternion).multiply(q.setFromAxisAngle(aim.set(0, 1, 0), w.yaw))
+        e.near = n; e.far = camera.far
+        e.projectionMatrix.makePerspective(w.left * n, w.right * n, tall * w.unit * n, -tall * w.unit * n, n, camera.far)
+        e.projectionMatrixInverse.copy(e.projectionMatrix).invert()
+        e.updateMatrixWorld()
+        // All screens share the shadows of the first.
+        renderer.shadowMap.autoUpdate = i === 0
+        lenses[i].render(scene, e, model.root, dt, cut || !wide, particles.clouds, [(side + 1) / 3, (side + 2) / 3], lenses[0].meter)
+      }
+      renderer.shadowMap.autoUpdate = true
+      wide = true
     }
     function dispose() {
       for (const p of [...tiles.values(), ...strips.values()]) drop(p)
       scene.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); for (const m of [o.material].flat()) m.dispose() } })
       plants.dispose()
+      particles.dispose()
       env.dispose()
       sun.dispose(); around.dispose(); shine?.dispose(); mirror.dispose()
     }
@@ -305,7 +341,8 @@ export function createStage(canvas: HTMLCanvasElement) {
   }
   /** Lowers or raises the resolution to hold the frame rate. */
   const setDetail = (v: number) => { detail = v; resize() }
-  return { renderer, camera, build, setDetail, detail: () => detail }
+  const setScreens = (s: Screens) => { screens = s }
+  return { renderer, camera, build, setDetail, setScreens, detail: () => detail }
 }
 export type Stage = ReturnType<typeof createStage>
 export type Built = Awaited<ReturnType<Stage['build']>>

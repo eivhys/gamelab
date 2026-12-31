@@ -56,11 +56,19 @@
         <h1>Rally Racers</h1>
         <p>Ouninpohja, Finland. 25.0 km from Kakaristo to Hämepohja, flat out over the crests in a 1984 Audi Sport Quattro.</p>
       </header>
-      <div id="seasons" role="group" aria-label="Season"></div>
+      <div id="choices">
+        <div id="seasons" role="group" aria-label="Season"></div>
+        <div id="setup">
+          <label>View <select id="camera"><option value="chase">Behind the car</option><option value="far">Far behind</option><option value="hood">Hood</option><option value="cockpit">First person</option></select></label>
+          <label>Gears <select id="gears"><option value="auto">Automatic</option><option value="manual">Manual</option></select></label>
+          <button id="open-rig" class="quiet">Set up a wheel</button>
+          <button id="open-screens" class="quiet">Screens</button>
+        </div>
+      </div>
       <div id="go"><button id="start">Start the stage</button><p id="best"></p><p id="road"></p></div>
       <p id="status" role="status"></p>
       <dl id="keys">
-        <div><dt>Drive</dt><dd>Arrows or WASD</dd></div><div><dt>Handbrake</dt><dd>Space</dd></div><div><dt>Camera</dt><dd>C</dd></div><div><dt>Look back</dt><dd>B</dd></div><div><dt>Get pushed out</dt><dd>R, +20 s</dd></div><div><dt>Pause</dt><dd>Esc</dd></div>
+        <div><dt>Drive</dt><dd>Arrows or WASD</dd></div><div><dt>Handbrake</dt><dd>Space</dd></div><div><dt>Camera</dt><dd>C</dd></div><div><dt>Look back</dt><dd>B</dd></div><div><dt>Get pushed out</dt><dd>R, +20 s</dd></div><div><dt>Pause</dt><dd>Esc</dd></div><div id="shift-keys"><dt>Shift up and down</dt><dd>E and Q</dd></div>
       </dl>
       <button id="sound" class="quiet">Sound on</button>
       <p id="credits">Road © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Terrain: National Land Survey of Finland, 12/2026. Forest: Natural Resources Institute Finland, 2023. CC BY 4.0.</p>
@@ -75,6 +83,25 @@
       <table id="splits"></table>
       <button id="again">Drive again</button><button class="quiet" data-menu>Change season</button>
     </section>
+
+    <dialog id="rigbox" aria-labelledby="rig-title">
+      <h2 id="rig-title">Set up a wheel</h2>
+      <p id="rig-step" role="status"></p>
+      <div id="rig-test"></div>
+      <p><button id="rig-next">Skip</button><button id="rig-forget" class="quiet">Forget my wheel</button><button id="rig-close" class="quiet">Close</button></p>
+    </dialog>
+    <dialog id="screenbox" aria-labelledby="screens-title">
+      <form method="dialog">
+        <h2 id="screens-title">Screens</h2>
+        <label>Number of screens <select name="count"><option value="1">One</option><option value="3">Three</option></select></label>
+        <label data-for="1">Field of view in first person, in degrees <input name="fov" type="number" min="25" max="100" required /></label>
+        <label data-for="3">Width of one screen, in cm <input name="width" type="number" min="30" max="200" required /></label>
+        <label data-for="3">From your eyes to the middle screen, in cm <input name="distance" type="number" min="30" max="300" required /></label>
+        <label data-for="3">How far the side screens turn in, in degrees <input name="angle" type="number" min="0" max="85" required /></label>
+        <p data-for="3">Stretch this window over all three screens. The display and menus stay on the middle one.</p>
+        <p><button>Done</button></p>
+      </form>
+    </dialog>
 
     <section id="failed" aria-label="Error"><h2>The stage didn't load</h2><p>Check your connection, and that your browser supports WebGL 2. Then try again.</p><button id="reload">Try again</button><a href="../../">Arcade</a></section>
     <script type="module" src="./src/main.ts"></script>

@@ -42,7 +42,7 @@ export function createHud(world: World, notes: Note[]) {
   function update(car: Car, time: number) {
     $('#time').textContent = clock(time, 1)
     $('#speed').textContent = String(Math.round(car.speed() * 3.6))
-    $('#gear').textContent = car.gear < 0 ? 'R' : car.held || (car.speed() < 0.5 && car.engine.load === 0) ? 'N' : String(car.gear)
+    $('#gear').textContent = car.gear < 0 ? 'R' : !car.gear || (!car.manual && car.held) || (!car.manual && car.speed() < 0.5 && car.engine.load === 0) ? 'N' : String(car.gear)
     needle.style.transform = `rotate(${-130 + (Math.min(9000, car.engine.rpm) / 9000) * 260}deg)`
     arc.style.strokeDashoffset = String(100 - car.engine.boost * 100)
     const at = Math.min(1, Math.max(0, (car.s - START) / (FINISH - START)))

@@ -2,7 +2,9 @@ import * as THREE from 'three'
 import { toCreasedNormals, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { CAR, type Car, type Hit } from '../car'
 import { noise } from '../world'
+import { createCabin } from './cabin'
 import type { Look } from './look'
+import { box, pipe, rod, slab } from './shapes'
 
 /**
  * The Sport Quattro, 4.16 m long, built in code. Measurements are in meters from the ground, with z = 0 at the center of
@@ -10,6 +12,8 @@ import type { Look } from './look'
  */
 const NOSE = -1.86, TAIL = 2.22, FRONT = -CAR.front, REAR = CAR.rear, ARCH = 0.375, AXLE = CAR.radius
 
+/** Something that can bend, and fall off when it has taken `holds` worth of hits. */
+type Piece = { mesh: THREE.Mesh; at: THREE.Vector3; taken: number; holds: number; name: string; original: Float32Array; gone: boolean }
 type Key = [number, number]
 const curve = (keys: Key[]) => (x: number) => {
   if (x <= keys[0][0]) return keys[0][1]
@@ -235,35 +239,6 @@ function cracks() {
   return new THREE.CanvasTexture(c)
 }
 
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d, Math.ceil(w / 0.12), Math.ceil(h / 0.12), Math.ceil(d / 0.12)).translate(x, y, z)
-/** A box with rounded edges, fine enough to bend. */
-function slab(w: number, h: number, d: number, x: number, y: number, z: number, r = 0.02) {
-  const cuts = (l: number) => { const e = Math.min(r, l * 0.499), n = Math.max(1, Math.round((l - 2 * e) / 0.07)); return [-l / 2, -l / 2 + e * 0.3, ...Array.from({ length: n + 1 }, (_, i) => -l / 2 + e + ((l - 2 * e) * i) / n), l / 2 - e * 0.3, l / 2] }
-  const size = [w, h, d], C = size.map(cuts), pos: number[] = [], inner = new THREE.Vector3(), p = new THREE.Vector3(), e = Math.min(r, Math.min(w, h, d) * 0.499)
-  for (let axis = 0; axis < 3; axis++) for (const s of [-1, 1]) {
-    const A = (axis + 1) % 3, B = (axis + 2) % 3, at = (i: number, j: number) => {
-      const v = [0, 0, 0]; v[axis] = (s * size[axis]) / 2; v[A] = C[A][i]; v[B] = C[B][j]
-      p.set(v[0], v[1], v[2]); inner.set(...(v.map((q, k) => Math.max(-size[k] / 2 + e, Math.min(size[k] / 2 - e, q))) as [number, number, number]))
-      return p.sub(inner).normalize().multiplyScalar(e).add(inner).toArray()
-    }
-    for (let i = 0; i < C[A].length - 1; i++) for (let j = 0; j < C[B].length - 1; j++) {
-      const q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]
-      for (const k of s > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) pos.push(q[k][0] + x, q[k][1] + y, q[k][2] + z)
-    }
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3))
-  return g
-}
-const rod = (a: number[], b: number[], r: number) => {
-  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), g = new THREE.CylinderGeometry(r, r, A.distanceTo(B), 8)
-  return g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
-}
-const pipe = (points: number[][], r: number) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 20, r, 8)
-
-/** Something that can bend, and fall off when it has taken `holds` worth of hits. */
-type Piece = { mesh: THREE.Mesh; at: THREE.Vector3; taken: number; holds: number; name: string; original: Float32Array; gone: boolean }
-
 export function createCarModel(look: Look) {
   const root = new THREE.Group(), body = new THREE.Group()
   body.position.y = -CAR.height
@@ -326,7 +301,8 @@ export function createCarModel(look: Look) {
   const pieces: Piece[] = []
   const piece = (name: string, g: THREE.BufferGeometry, material: THREE.Material, holds: number) => {
     const mesh = new THREE.Mesh(g, material)
-    mesh.castShadow = true
+    // Sunlight falls in through the windows.
+    mesh.castShadow = material !== glass
     mesh.receiveShadow = true
     g.computeBoundingBox()
     const p: Piece = { mesh, at: g.boundingBox!.getCenter(new THREE.Vector3()), taken: 0, holds, name, original: new Float32Array(g.attributes.position.array), gone: false }
@@ -403,19 +379,7 @@ export function createCarModel(look: Look) {
   // Gearbox, propshaft, exhaust, and diff under the floor
   inner(alloy, new THREE.CylinderGeometry(0.15, 0.1, 0.62, 12).rotateX(Math.PI / 2).translate(0, 0.33, -0.82), box(0.24, 0.2, 0.24, 0, 0.32, REAR))
   inner(steel, rod([0, 0.27, -0.5], [0, 0.29, REAR], 0.032), rod([-0.62, 0.31, FRONT], [0.62, 0.31, FRONT], 0.022), rod([-0.62, 0.31, REAR], [0.62, 0.31, REAR], 0.022), pipe([[0.3, 0.42, -1.2], [0.32, 0.23, -0.7], [0.32, 0.215, 0.8], [0.5, 0.26, 1.7], [0.52, 0.27, 2.3]], 0.036))
-  // Roll cage, seats, dashboard, and crew
-  const hoop = (z: number, h: number) => pipe([[-0.68, 0.3, z], [-0.66, 0.88, z], [-0.5, h, z], [0.5, h, z], [0.66, 0.88, z], [0.68, 0.3, z]], 0.02)
-  inner(std(0x54575a, 0.55), hoop(0.52, 1.27), pipe([[-0.7, 0.35, -0.5], [-0.66, 0.92, -0.52], [-0.5, 1.24, -0.05], [-0.5, 1.27, 0.52], [-0.6, 0.9, 1.4]], 0.02), pipe([[0.7, 0.35, -0.5], [0.66, 0.92, -0.52], [0.5, 1.24, -0.05], [0.5, 1.27, 0.52], [0.6, 0.9, 1.4]], 0.02), rod([-0.5, 1.24, -0.06], [0.5, 1.24, -0.06], 0.018), rod([-0.62, 0.45, 0.54], [0.5, 1.25, 0.54], 0.018))
-  inner(black, slab(1.4, 0.15, 0.26, 0, 0.85, -0.5, 0.05), ...[-0.36, 0.36].flatMap((x) => [box(0.46, 0.12, 0.46, x, 0.42, 0.18), box(0.46, 0.66, 0.1, x, 0.74, 0.44)]), slab(0.36, 0.09, 0.2, -0.36, 0.93, -0.47, 0.035))
-  const suit = std(0xb8b4aa, 0.9), helmet = std(0xf2f0ea, 0.25), visor = std(0x141618, 0.1, 0.3)
-  inner(suit, ...[-0.36, 0.36].map((x) => box(0.38, 0.46, 0.22, x, 0.72, 0.3)), rod([-0.5, 0.82, 0.22], [-0.45, 0.82, -0.16], 0.045), rod([-0.22, 0.82, 0.22], [-0.27, 0.82, -0.16], 0.045))
-  inner(helmet, ...[-0.36, 0.36].map((x) => new THREE.SphereGeometry(0.135, 20, 14).scale(1, 1.1, 1.12).translate(x, 1.08, 0.26)))
-  inner(visor, ...[-0.36, 0.36].map((x) => new THREE.SphereGeometry(0.137, 20, 8, Math.PI * 1.18, Math.PI * 0.64, 1.15, 0.55).scale(1, 1.1, 1.12).translate(x, 1.08, 0.255)))
-  const wheelHand = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.016, 8, 28), black)
-  wheelHand.add(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.035, 0.012), black))
-  wheelHand.position.set(-0.36, 0.86, -0.2)
-  wheelHand.rotation.x = -0.35
-  body.add(wheelHand)
+  const cabin = createCabin(body)
 
   // Wheels
   const rubber = weather(std(0x18181a, 0.95)), rimPaint = weather(std(0xe6e4dc, 0.4, 0.1))
@@ -521,7 +485,7 @@ export function createCarModel(look: Look) {
     const lit = car.health.lights > 0.3
     lamp.emissiveIntensity = lit ? 2.6 : 0
     tail.emissiveIntensity = braking ? 5 : 0.5
-    wheelHand.rotation.z = -car.steer * 5
+    cabin.update(car, kilometers, dt)
     car.wheels.forEach((w, i) => {
       const m = wheels[i], name = (['FL', 'FR', 'RL', 'RR'] as const)[i], health = car.health[`wheel${name}`]
       const rest = CAR.radius - CAR.height - (i < 2 ? 0.105 : 0.095)
@@ -545,6 +509,6 @@ export function createCarModel(look: Look) {
   }
   /** Shows new surroundings in everything shiny. */
   const reflect = (t: THREE.Texture) => root.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) { o.material.envMap = t; o.material.envMapIntensity = 1.1 } })
-  return { root, body, dent, update, reflect, loose, wheels, paint }
+  return { root, body, cabin, dent, update, reflect, loose, wheels, paint }
 }
 export type CarModel = ReturnType<typeof createCarModel>

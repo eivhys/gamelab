@@ -13,12 +13,25 @@ A solo time attack on Ouninpohja, the famous Finnish rally stage: 25.0 km from K
 | Get pushed back to the road, for 20 seconds | R | B |
 | Pause | Esc | Start |
 | Sound | M | |
+| Shift up and down, with manual gears | E and Q | Bumpers. Look back moves to X |
 
-Phones get buttons on the screen. The gearbox shifts by itself, which the real car's didn't. Hold the brake at a standstill to reverse.
+Phones get buttons on the screen. The gearbox shifts by itself unless you pick manual gears in the menu. With the automatic one, hold the brake at a standstill to reverse. With manual gears, reverse is below neutral.
 
 Numbers in the pace notes go from 1, a junction, to 6, nearly flat out. The co-driver uses your browser's voice.
 
 Damage lasts the whole run, and nothing gets repaired. A holed radiator overheats the engine, a hurt gearbox shifts slowly and loses gears, bent steering pulls, and wheels come off. The run ends when the engine or gearbox dies.
+
+## Drive on a sim rig
+
+1. In the menu, set **View** to **First person** and **Gears** to **Manual**.
+2. Select **Set up a wheel**, and use each control once when it's asked for. Skip what you don't have. Any wheel, pedals, and shifter that your browser sees as a gamepad should work, also as separate USB devices.
+3. With three monitors, select **Screens** and enter their size, distance, and angle. The window must cover all three, for example with NVIDIA Surround or AMD Eyefinity.
+
+- Paddles and an H-pattern shifter both work, and the one you moved last counts. An H-pattern lever between gears is neutral.
+- The clutch pedal is optional. Without it, the clutch works by itself.
+- A gear that would wreck the engine waits until the car is slow enough.
+- With a wheel, steering is direct, without the help that keyboards and gamepads get.
+- There's no force feedback, because browsers can't send it to wheels.
 
 ## What's real, and what isn't
 
@@ -34,9 +47,13 @@ Damage lasts the whole run, and nothing gets repaired. A holed radiator overheat
 | `src/world.ts` | Loads the land and answers what's at a spot: height, surface, and trees |
 | `src/car.ts` | The car: suspension, tires, drivetrain, collisions, and damage, at 300 steps a second |
 | `src/notes.ts` | Writes pace notes from the road's shape |
+| `src/rig.ts` | Finds and reads the controls of a wheel, and works out what each of three screens shows |
+| `src/render/air.ts` | Haze, mist, and cloud shadows. It replaces the fog in every material, so land, sky, and dust fade into the same color |
+| `src/render/particles.ts` | Dust, spray, and smoke, which the sun lights and trees shade. Stones and snowflakes |
+| `src/render/cabin.ts` | The inside of the car, with working gauges, hands, and gear lever |
 | `src/render/plants.ts` | Trees in three levels of detail, and undergrowth. Models up to 24 m, simpler ones up to 58 m, then photos of the models from six sides |
 | `src/render/light.ts` | One sun with two shadow maps: a sharp one near the car, and a wide one for the forest |
-| `src/render/lens.ts` | The camera: contact shadows, glow, haze, motion blur, film colors, and grain |
+| `src/render/lens.ts` | The camera: contact shadows, glow, motion blur, soft distance, film colors, and grain |
 | `src/render/` | The rest of what you see. The car is built in code |
 | `tests/driver.ts` | A scripted driver that proves the whole stage can be finished |
 

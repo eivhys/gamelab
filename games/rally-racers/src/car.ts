@@ -3,7 +3,15 @@ import { type World, noise } from './world'
 export type V3 = [number, number, number]
 export type Quat = [number, number, number, number]
 /** 0 to 1, except `steer`, which is -1 (left) to 1. */
-export type Input = { throttle: number; brake: number; steer: number; handbrake: number }
+export type Input = {
+  throttle: number; brake: number; steer: number; handbrake: number
+  /** How far down the clutch pedal is. Without one, the clutch works by itself. */
+  clutch?: number
+  /** The gear the driver wants: -1 is reverse, and 0 is neutral. Without one, the gearbox shifts by itself. */
+  gear?: number
+  /** A real steering wheel turns the front wheels directly. Everything else gets help. */
+  direct?: boolean
+}
 export const PARTS = ['engine', 'turbo', 'cooling', 'gearbox', 'driveshaft', 'steering', 'lights', 'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR', 'tireFL', 'tireFR', 'tireRL', 'tireRR'] as const
 export type Part = (typeof PARTS)[number]
 export type Hit = {
@@ -107,7 +115,7 @@ export function createCar(world: World, s = 38) {
     pos: [0, 0, 0] as V3, rot: [0, 0, 0, 1] as Quat, vel: [0, 0, 0] as V3, spin: [0, 0, 0] as V3,
     wheels, health,
     engine: { rpm: CAR.idle, boost: 0, temp: 82, on: true, load: 0 },
-    gear: 1, shifting: 0, steer: 0, held: true,
+    gear: 1, shifting: 0, steer: 0, held: true, manual: false,
     /** Where on the road the car is. */
     s, d: 0,
     airborne: 0,
@@ -257,6 +265,17 @@ export function createCar(world: World, s = 38) {
       // A hurt gearbox is slow to find the next gear.
       car.shifting = 0.16 + (1 - health.gearbox) * 0.9
     }
+    // A failing gearbox loses its top gears, and then sticks.
+    const top = health.gearbox > 0.5 ? 5 : health.gearbox > 0.25 ? 4 : 3
+    car.manual = input.gear !== undefined
+    if (input.gear !== undefined) {
+      const want = Math.min(input.gear, top)
+      if (want === 0) car.gear = 0
+      // The next gear has to wait while it would wreck the engine, or while the car rolls the other way.
+      else if (want !== car.gear && health.gearbox > 0.12 && (want < 0 ? forward < 2 : forward > -2 && rpmIn(want) < CAR.limit + 700)) go(want)
+      return
+    }
+    if (car.gear === 0) return go(1)
     if (car.gear === -1) {
       if (input.throttle > 0.1 && forward > -1) go(1)
       return
@@ -266,8 +285,6 @@ export function createCar(world: World, s = 38) {
       return
     }
     rest = 0
-    // A failing gearbox loses its top gears, and then sticks.
-    const top = health.gearbox > 0.5 ? 5 : health.gearbox > 0.25 ? 4 : 3
     if (health.gearbox < 0.12 && car.gear === 3) return
     const up = 5400 + 2350 * input.throttle
     if (car.gear < top && engine.rpm > up && rpmIn(car.gear) > up * 0.72 && sinceShift > 0.25) go(car.gear + 1)
@@ -287,10 +304,10 @@ export function createCar(world: World, s = 38) {
     car.d = p.d
 
     // Steering. The wheels want to roll the way the car is moving, as they do through a real steering rack.
-    const lock = CAR.lock / (1 + (speed / 17) ** 1.5) + 0.07
-    const drift = speed > 4 && forward > 2 ? Math.atan2(dot(car.vel, right), forward) - (dot(car.spin, up) * -CAR.front) / Math.max(6, forward) : 0
+    const lock = input.direct ? CAR.lock : CAR.lock / (1 + (speed / 17) ** 1.5) + 0.07
+    const drift = !input.direct && speed > 4 && forward > 2 ? Math.atan2(dot(car.vel, right), forward) - (dot(car.spin, up) * -CAR.front) / Math.max(6, forward) : 0
     const aim = clamp(clamp(input.steer, -1, 1) * lock + clamp(drift, -0.5, 0.5) * 0.72, -CAR.lock, CAR.lock) * (0.45 + 0.55 * health.steering)
-    car.steer += clamp(aim - car.steer, -3.4 * dt, 3.4 * dt)
+    car.steer += clamp(aim - car.steer, (input.direct ? -9 : -3.4) * dt, (input.direct ? 9 : 3.4) * dt)
 
     // Suspension
     const force: V3 = [0, -G * CAR.mass, 0]
@@ -339,8 +356,9 @@ export function createCar(world: World, s = 38) {
     // Engine
     const running = engine.on && health.engine > 0
     const cut = engine.rpm > CAR.limit || car.shifting > 0
-    const reverse = car.gear === -1
-    const pedal = car.held ? input.throttle : reverse ? input.brake : input.throttle, brake = reverse ? input.throttle : input.brake
+    // The automatic gearbox reverses with the brake pedal.
+    const reverse = car.gear === -1, swap = reverse && input.gear === undefined
+    const pedal = swap && !car.held ? input.brake : input.throttle, brake = swap ? input.throttle : input.brake
     const misfire = health.engine < 0.5 && noise(rest + car.pos[0] * 0.7 + engine.rpm * 0.002, 3) > health.engine * 1.6 ? 0.2 : 1
     const spool = running ? pedal * clamp((engine.rpm - 2300) / 2300, 0, 1) * (0.25 + 0.75 * health.turbo) * (health.turbo > 0 ? 1 : 0) : 0
     engine.boost += (spool - engine.boost) * (1 - Math.exp(-dt / (spool > engine.boost ? 0.38 : 0.16)))
@@ -363,8 +381,9 @@ export function createCar(world: World, s = 38) {
     const slipping = input.handbrake > 0.3
     const launch = clamp((engine.rpm - 1500) / 3200, 0, 1)
     const rolling = Math.abs(forward) > 5 || Math.abs(wheels[2].spin * total * 9.55) > 2600
-    const bite = car.held || slipping || car.shifting > 0 || health.gearbox <= 0 || !running ? 0 : rolling ? 900 : 620 * launch * Math.min(1, pedal * 3)
-    const couplings: Coupling[] = [{ g: [1, ...live.map((l) => (l ? -total / count : 0))], k: 45, cap: bite }]
+    const bite = car.held || !car.gear || slipping || car.shifting > 0 || health.gearbox <= 0 || !running ? 0 : rolling ? 900 : 620 * launch * Math.min(1, pedal * 3)
+    const grab = bite * (1 - clamp(((input.clutch ?? 0) - 0.15) / 0.6, 0, 1))
+    const couplings: Coupling[] = [{ g: [1, ...live.map((l) => (l ? -total / count : 0))], k: 45, cap: grab }]
     if (!slipping && live[0] && live[1] && live[2] && live[3]) couplings.push({ g: [0, -0.5, -0.5, 0.5, 0.5], k: 500, cap: 1700 })
     if (live[2] && live[3]) couplings.push({ g: [0, 0, 0, -1, 1], k: 260, cap: 420 })
     if (live[0] && live[1]) couplings.push({ g: [0, -1, 1, 0, 0], k: 60, cap: 90 })

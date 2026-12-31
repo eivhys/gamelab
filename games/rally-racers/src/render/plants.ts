@@ -184,18 +184,19 @@ export function createPlants(renderer: THREE.WebGLRenderer, world: World, raw: A
     renderer.setRenderTarget(null)
   }
 
-  const picturePars = `attribute float variant; attribute float tone; attribute float turn; uniform vec3 eye; varying vec2 vA, vB; varying float vMix, vTone, vTurn, vFar;
+  const picturePars = `attribute float variant; attribute float tone; attribute float turn; uniform vec3 eye; varying vec2 vA, vB; varying float vMix, vTone, vTurn, vFar, vHigh;
     vec2 cellAt(float view, vec2 at) { float i = variant * ${VIEWS}. + mod(view, ${VIEWS}.); return vec2((mod(i, ${COLS}.) + clamp(at.x, .004, .996)) / ${COLS}., (floor(i / ${COLS}.) + clamp(at.y, .003, .997)) / ${ROWS}.); }`
   const pictureAim = (to: string) => `vec3 base = instanceMatrix[3].xyz; vec3 to = ${to}; to.y = 0.; float farAway = length(eye.xz - base.xz); to = normalize(to);
-    float view = (atan(to.x, to.z) - turn) / 6.2831853 * ${VIEWS}. + ${VIEWS * 2}.; vA = cellAt(floor(view), uv); vB = cellAt(floor(view) + 1., uv); vMix = fract(view); vTone = tone; vTurn = turn; vFar = farAway;
+    float view = (atan(to.x, to.z) - turn) / 6.2831853 * ${VIEWS}. + ${VIEWS * 2}.; vA = cellAt(floor(view), uv); vB = cellAt(floor(view) + 1., uv); vMix = fract(view); vTone = tone; vTurn = turn; vFar = farAway; vHigh = position.y;
     vec3 transformed = vec3(to.z, 0., -to.x) * position.x + vec3(0., position.y, 0.);`
-  const picture = new THREE.MeshLambertMaterial({ alphaTest: 0.38 })
+  // Shadows usually come from the back of a surface, and these pictures always face the sun with their front.
+  const picture = new THREE.MeshLambertMaterial({ alphaTest: 0.38, shadowSide: THREE.FrontSide })
   picture.alphaToCoverage = true
   const photos = { color: { value: target.textures[0] }, facing: { value: target.textures[1] } }
   picture.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { eye, glow, ...photos })
     s.vertexShader = swap(s.vertexShader, [['#include <common>', `#include <common>\n${picturePars}`], ['#include <begin_vertex>', `${pictureAim('eye - instanceMatrix[3].xyz')} if (farAway < ${NEAR - BLEND - 1}.) transformed *= 0.;`]])
-    s.fragmentShader = swap(s.fragmentShader, [['#include <common>', '#include <common>\nuniform sampler2D color, facing; varying vec2 vA, vB; varying float vMix, vTone, vTurn, vFar;'],
+    s.fragmentShader = swap(s.fragmentShader, [['#include <common>', '#include <common>\nuniform sampler2D color, facing; varying vec2 vA, vB; varying float vMix, vTone, vTurn, vFar, vHigh;'],
       ['#include <map_fragment>', `${DISSOLVE} if (vFar < ${NEAR}. - grainAt * ${BLEND}.) discard;
         // Two neighboring views dissolve into each other, so a tree turns smoothly as you pass.
         vec2 seen = smoothstep(.44, .56, vMix) > fract(grainAt * 7.13) ? vB : vA; vec2 dx = dFdx(vA), dy = dFdy(vA); vec4 k = textureGrad(color, seen, dx, dy);
@@ -204,13 +205,14 @@ export function createPlants(renderer: THREE.WebGLRenderer, world: World, raw: A
       ['#include <normal_fragment_begin>', `vec4 f = textureGrad(facing, seen, dx, dy); vec3 o = f.xyz / max(f.a, .05) * 2. - 1.; float cs = cos(vTurn), sn = sin(vTurn);
         vec3 normal = normalize((viewMatrix * vec4(o.x * cs + o.z * sn, o.y, -o.x * sn + o.z * cs, 0.)).xyz); vec3 nonPerturbedNormal = normal;`],
       ['#include <lights_lambert_pars_fragment>', LEAF]])
-    occlude(s, '1.')
+    // Little light reaches the foot of a forest.
+    occlude(s, '(.4 + .6 * smoothstep(0., .7, vHigh))')
   }
   // In the sun's eyes, the pictures turn toward the sun.
   const pictureShadow = new THREE.MeshDepthMaterial({ alphaTest: 0.4 })
   pictureShadow.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { eye, ...photos, toSun: { value: toSun } })
-    s.vertexShader = swap(s.vertexShader, [['#include <common>', `#include <common>\nuniform vec3 toSun;\n${picturePars}`], ['#include <begin_vertex>', `${pictureAim('toSun')} if (${IN_NEAR_MAP}) transformed *= 0.;`]])
+    s.vertexShader = swap(s.vertexShader, [['#include <common>', `#include <common>\nuniform vec3 toSun;\n${picturePars}`], ['#include <begin_vertex>', `${pictureAim('toSun')} if (${IN_NEAR_MAP} && farAway < ${NEAR}.) transformed *= 0.;`]])
     s.fragmentShader = swap(s.fragmentShader, [['#include <common>', '#include <common>\nuniform sampler2D color; varying vec2 vA;'], ['#include <map_fragment>', 'diffuseColor.a = texture2D(color, vA).a * 1.3;']])
   }
   const card = new THREE.PlaneGeometry(WIDE, 1).translate(0, 0.5, 0)
@@ -235,7 +237,7 @@ export function createPlants(renderer: THREE.WebGLRenderer, world: World, raw: A
     return mesh
   }
 
-  // The near shadow map holds the models, and the far one holds the pictures.
+  // The near shadow map holds the models and the pictures beyond them, and the far one holds only pictures.
   const nearOnly = (m: THREE.MeshDepthMaterial) => { m.onBeforeCompile = (s) => { s.vertexShader = swap(s.vertexShader, [['#include <begin_vertex>', `#include <begin_vertex>\nif (!(${IN_NEAR_MAP})) transformed *= 0.;`]]) }; return m }
   const leafShadow = nearOnly(new THREE.MeshDepthMaterial({ map: maps.boughs, alphaTest: 0.4, side: THREE.DoubleSide })), woodShadow = nearOnly(new THREE.MeshDepthMaterial())
   const MOST = 420, group = new THREE.Group()

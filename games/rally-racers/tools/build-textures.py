@@ -2,7 +2,7 @@
 import shutil, sys
 from pathlib import Path
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 from scipy.ndimage import gaussian_filter, uniform_filter
 
 SRC, BAKE, OUT = Path(sys.argv[1]), Path(sys.argv[2]), Path(__file__).parent.parent / 'assets'
@@ -15,11 +15,12 @@ for a, (b, size) in {'gravel_ground_01': ('road', 2048), 'gravel_floor_02': ('gr
     im.putalpha(Image.fromarray(((h - lo) / (hi - lo) * 254 + 1).clip(1, 255).astype('u1')))
     im.save(OUT / f'{b}-color.webp', quality=80, alpha_quality=70, exact=True)
     Image.open(SRC / f'{a}_nor_gl.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(OUT / f'{b}-normal.webp', quality=84)
-for a, b in {'kloofendal_48d_partly_cloudy': 'summer', 'autumn_field': 'autumn', 'snow_field_2': 'winter', 'kloofendal_overcast': 'spring'}.items():
+for a, b in {'kloofendal_48d_partly_cloudy': 'summer', 'evening_road_01': 'autumn', 'kloppenheim_02': 'winter', 'kloofendal_overcast': 'spring'}.items():
     shutil.copy(SRC / f'{a}_puresky.hdr', OUT / f'{b}.hdr')
     # The HDR lights the scene. This sharper picture is the sky you see: the top half, and a little below the horizon.
-    sky = Image.open(SRC / f'{a}_puresky.jpg').convert('RGB').resize((4096, 2048), Image.LANCZOS)
-    sky.crop((0, 0, 4096, 1088)).save(OUT / f'{b}-sky.webp', quality=80)
+    sky = Image.open(SRC / f'{a}_puresky.jpg').convert('RGB').resize((6144, 3072), Image.LANCZOS)
+    if b == 'winter': sky = sky.filter(ImageFilter.GaussianBlur(1.1)) # Its clear sky is full of camera noise.
+    sky.crop((0, 0, 6144, 1632)).save(OUT / f'{b}-sky.webp', quality=76 if b == 'winter' else 84)
 def bark():
     """Trunks, side by side: pine, spruce, and birch. Each wraps around."""
     N, c = 512, Image.new('RGB', (1536, 2048))

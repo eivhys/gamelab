@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import './air'
 
 /** Soft noise for shaders. Coordinates reach 8 km here, which is too much for the usual sine hash. */
 export const NOISE = `
@@ -22,6 +23,9 @@ if (LINE.test(C.lights_fragment_begin)) {
   C.lights_fragment_begin = C.lights_fragment_begin.replace(LINE, `
     #if UNROLLED_LOOP_INDEX == 0
       directLight.color *= receiveShadow ? sunShadow() : 1.0;
+      #ifdef USE_FOG
+        directLight.color *= cloudShade( cameraPosition + vAir );
+      #endif
     #endif`)
   const one = (i: number) => `getShadow( directionalShadowMap[ ${i} ], directionalLightShadows[ ${i} ].shadowMapSize, directionalLightShadows[ ${i} ].shadowIntensity, directionalLightShadows[ ${i} ].shadowBias, directionalLightShadows[ ${i} ].shadowRadius, vDirectionalShadowCoord[ ${i} ] )`
   C.shadowmap_pars_fragment += `
@@ -58,6 +62,8 @@ export function createSun(color: number, power: number, toSun: THREE.Vector3) {
   }
   return {
     group,
+    /** The wide shadow map, for what draws outside the scene. */
+    shade: { shade: { get value() { return far.shadow.map?.depthTexture ?? null } }, toShade: { value: far.shadow.matrix } },
     /** Follows the view. The wide map only redraws every few meters. */
     update(focus: THREE.Vector3, ahead: THREE.Vector3, push: number, force: boolean) {
       put((at.copy(focus).addScaledVector(ahead, push * 20), near), NEAR_MAP)
