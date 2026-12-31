@@ -4,8 +4,8 @@ type GameInfo = {
   players: string
   /** The cabinet's color. */
   color: string
-  /** Where the game keeps its best score in localStorage, and what the number counts. */
-  best?: { key: string; label: string }
+  /** Where the game keeps its best score in localStorage, and what the number counts. A clock score is in seconds. */
+  best?: { key: string; label: string; format?: 'clock' }
 }
 
 const infos = import.meta.glob<GameInfo>('/games/*/game.json', { eager: true, import: 'default' })
@@ -21,7 +21,9 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, ...childr
 function bestScore({ best }: GameInfo): string {
   try {
     const score = best && Number(localStorage.getItem(best.key))
-    return score ? `Best: ${best.label} ${score}` : 'No best yet'
+    if (!best || !score) return 'No best yet'
+    const text = best.format === 'clock' ? `${Math.floor(score / 60)}:${String(Math.floor(score % 60)).padStart(2, '0')}` : score
+    return `Best: ${best.label} ${text}`
   } catch {
     // Storage can be blocked. The game still runs.
     return 'No best yet'

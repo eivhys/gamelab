@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#1b1a18" />
+    <link rel="icon" href="data:," />
+    <title>Rally Racers</title>
+  </head>
+  <body data-mode="loading">
+    <canvas id="view" aria-label="The rally stage"></canvas>
+
+    <div id="hud" aria-hidden="true">
+      <div id="timing"><b id="time">0:00.0</b><span id="delta"></span></div>
+      <div id="pace"><ol id="notes"></ol><span id="ahead"></span></div>
+      <div id="profile"></div>
+      <div id="car">
+        <svg id="damage" viewBox="0 0 90 170">
+          <path class="shell" d="M20 12Q45 2 70 12L76 30V145Q74 162 45 163 16 162 14 145V30Z" />
+          <rect data-part="lights" x="22" y="10" width="46" height="5" rx="2" />
+          <rect data-part="cooling" x="24" y="18" width="42" height="6" rx="1" />
+          <rect data-part="engine" x="35" y="27" width="16" height="24" rx="2" />
+          <circle data-part="turbo" cx="59" cy="40" r="6" />
+          <path data-part="steering" d="M18 55H72V59H18Z" />
+          <path data-part="gearbox" d="M38 62H52L49 84H41Z" />
+          <path data-part="driveshaft" d="M43 88H47V126H43ZM26 126H64V130H26Z" />
+          <rect data-part="wheelFL" x="13" y="34" width="5" height="22" /><rect data-part="wheelFR" x="72" y="34" width="5" height="22" />
+          <rect data-part="wheelRL" x="13" y="117" width="5" height="22" /><rect data-part="wheelRR" x="72" y="117" width="5" height="22" />
+          <rect data-part="tireFL" x="2" y="31" width="9" height="28" rx="3" /><rect data-part="tireFR" x="79" y="31" width="9" height="28" rx="3" />
+          <rect data-part="tireRL" x="2" y="114" width="9" height="28" rx="3" /><rect data-part="tireRR" x="79" y="114" width="9" height="28" rx="3" />
+        </svg>
+        <span id="temp">82°</span>
+      </div>
+      <div id="dial">
+        <svg viewBox="-60 -60 120 120">
+          <path class="ring" d="M-39.8 33.4A52 52 0 1 1 39.8 33.4" />
+          <path class="red" d="M51.6 -6.3A52 52 0 0 1 39.8 33.4" />
+          <path id="boost" pathLength="100" d="M-32.9 27.6A43 43 0 1 1 32.9 27.6" />
+          <g id="needle"><path d="M-1.6 0 0 -50 1.6 0Z" /></g>
+        </svg>
+        <b id="gear">N</b><span><b id="speed">0</b> km/h</span>
+      </div>
+    </div>
+    <p id="toast" role="status"></p>
+    <p id="count" aria-live="assertive"></p>
+
+    <div id="touch" aria-hidden="true">
+      <div><button data-hold="left" tabindex="-1">←</button><button data-hold="right" tabindex="-1">→</button></div>
+      <div class="tools"><button id="touch-pause" tabindex="-1">Pause</button><button id="touch-reset" tabindex="-1">Reset</button></div>
+      <div><button data-hold="hand" tabindex="-1">Hand</button><button data-hold="brake" tabindex="-1">Brake</button><button data-hold="gas" tabindex="-1">Gas</button></div>
+    </div>
+
+    <main id="menu">
+      <a class="back" href="../../">Arcade</a>
+      <header>
+        <h1>Rally Racers</h1>
+        <p>Ouninpohja, Finland. 25.0 km from Kakaristo to Hämepohja, flat out over the crests in a 1984 Audi Sport Quattro.</p>
+      </header>
+      <div id="seasons" role="group" aria-label="Season"></div>
+      <div id="go"><button id="start">Start the stage</button><p id="best"></p><p id="road"></p></div>
+      <p id="status" role="status"></p>
+      <dl id="keys">
+        <div><dt>Drive</dt><dd>Arrows or WASD</dd></div><div><dt>Handbrake</dt><dd>Space</dd></div><div><dt>Camera</dt><dd>C</dd></div><div><dt>Look back</dt><dd>B</dd></div><div><dt>Get pushed out</dt><dd>R, +20 s</dd></div><div><dt>Pause</dt><dd>Esc</dd></div>
+      </dl>
+      <button id="sound" class="quiet">Sound on</button>
+      <p id="credits">Road © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Terrain: National Land Survey of Finland, 12/2026. Forest: Natural Resources Institute Finland, 2023. CC BY 4.0.</p>
+    </main>
+
+    <section id="pausebox" aria-label="Paused"><h2>Paused</h2><button id="resume">Keep driving</button><button id="retry" class="quiet">Restart the stage</button><button class="quiet" data-menu>Quit to the menu</button></section>
+
+    <section id="over" aria-label="Result">
+      <h2 id="verdict"></h2>
+      <p id="result"></p>
+      <p id="story"></p>
+      <table id="splits"></table>
+      <button id="again">Drive again</button><button class="quiet" data-menu>Change season</button>
+    </section>
+
+    <section id="failed" aria-label="Error"><h2>The stage didn't load</h2><p>Check your connection, and that your browser supports WebGL 2. Then try again.</p><button id="reload">Try again</button><a href="../../">Arcade</a></section>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

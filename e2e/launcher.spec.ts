@@ -10,6 +10,10 @@ test('Monster Mash starts from the arcade and comes back', async ({ page }) => {
   // Cabinets are in alphabetical order, and Double Doodle comes first.
   await page.keyboard.press('ArrowRight')
   await expect(game).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('link', { name: 'Rally Racers' })).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(game).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/games\/monster-mash\/$/)
   await page.goto('/games/monster-mash/?local')

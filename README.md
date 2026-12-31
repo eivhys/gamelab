@@ -8,6 +8,7 @@ A small arcade of browser games. The front page is a row of cabinets, and each g
 |---|---|
 | [Double Doodle](games/double-doodle/README.md) | Online draw-and-guess party for 2-16 players, with drawing duels |
 | [Monster Mash](games/monster-mash/README.md) | Online co-op boss hunt for 1-4 players |
+| [Rally Racers](games/rally-racers/README.md) | Time attack on the real Ouninpohja rally stage, in four seasons |
 
 ## Add a game
 
@@ -18,7 +19,7 @@ A small arcade of browser games. The front page is a row of cabinets, and each g
    |---|---|
    | `title`, `tagline`, `players` | The text on the cabinet |
    | `color` | The cabinet's color. Pick a bright one, because the title on it is dark |
-   | `best` | Optional. The `localStorage` key that holds the best score as a number, and what it counts |
+   | `best` | Optional. The `localStorage` key that holds the best score as a number, and what it counts. Add `"format": "clock"` for a time in seconds |
 
 3. Optional: add a 4:3 `cover.png` for the cabinet's screen.
 4. Restart `npm run dev`. The cabinet is in the arcade.

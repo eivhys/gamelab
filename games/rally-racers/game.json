@@ -1,0 +1,7 @@
+{
+  "title": "Rally Racers",
+  "tagline": "Ouninpohja, 25 km flat out",
+  "players": "1 player",
+  "color": "#ffd23e",
+  "best": { "key": "rally-racers-best", "label": "time", "format": "clock" }
+}
