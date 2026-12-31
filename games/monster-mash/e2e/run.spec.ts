@@ -95,6 +95,17 @@ test('four tabs finish a run', async ({ context }) => {
   expect(errors).toEqual([])
 })
 
+test('the address bar works as an invite, and survives a reload', async ({ context }) => {
+  const { pages: [host], link } = await openRoom(context, 1, 'local')
+  expect(host.url()).toBe(link)
+  await host.reload()
+  await expect(host.getByLabel('Invite link')).toHaveValue(link)
+  const guest = await context.newPage()
+  await guest.goto(host.url())
+  await expect(guest.getByText('2 of 4 hunters here')).toBeVisible()
+  await expect(host.getByText('2 of 4 hunters here')).toBeVisible()
+})
+
 test('closing the host shows the host-left message', async ({ context }) => {
   const { pages } = await openRoom(context, 2, 'local')
   await pages[0].close({ runBeforeUnload: false })

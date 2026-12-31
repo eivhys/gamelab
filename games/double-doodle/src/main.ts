@@ -11,8 +11,12 @@ async function play() {
   // ?local connects tabs of this browser without a network, for development and tests.
   const params = new URLSearchParams(location.search)
   const transport = params.has('local') ? localTransport(Number(params.get('lag')) || 0) : peerTransport()
-  const joining = location.hash.slice(1)
-  const code = joining || newRoomCode()
+  const invited = location.hash.slice(1)
+  const code = invited || newRoomCode()
+  // The host's address bar holds the room code too, so this tab remembers that the room is its own. Reloading reopens it.
+  const HOSTING = 'double-doodle-hosting'
+  const mine = sessionStorage.getItem(HOSTING) === code
+  const joining = invited && !mine
   const name = loadName()
   addEventListener('hashchange', () => location.reload())
   // Going back from the arcade can restore this page as it was, but its room is gone.
@@ -20,8 +24,16 @@ async function play() {
 
   showMessage(root, joining ? 'Joining the room…' : 'Opening a room…')
   try {
-    if (joining && !/^[a-z2-9]{10}$/.test(joining)) throw { why: 'not-found' }
-    const session = joining ? await joinSession(transport, code, name) : await hostSession(transport, code, name, Math.random)
+    if (joining && !/^[a-z2-9]{10}$/.test(code)) throw { why: 'not-found' }
+    const session = joining ? await joinSession(transport, code, name) : await hostSession(transport, code, name, Math.random).catch((e) => {
+      // A duplicated tab also remembers the room, but the first tab still runs it.
+      if (mine) return joinSession(transport, code, name)
+      throw e
+    })
+    if (session.isHost) {
+      sessionStorage.setItem(HOSTING, code)
+      history.replaceState(null, '', `#${code}`)
+    }
     addEventListener('pagehide', () => session.leave())
     addEventListener('beforeunload', (e) => {
       // Closing the host's tab ends the game for everyone.
