@@ -1,7 +1,7 @@
 import { type Op, type Stroke, applyOp, toOps } from './drawing'
 import { type Rng, type View, addPlayer, canSee, credit, guess, newGame, pick, removePlayer, start, step, viewFor } from './game'
 import { type Feed, type GuestMsg, type HostMsg, type Refusal, VERSION, cleanName, parseGuestMsg } from './protocol'
-import type { Link, Transport } from './transport'
+import { type Link, type Transport, retry } from './transport'
 import type { Lang } from './words'
 
 /** Seconds without a message before a connection counts as lost. */
@@ -119,7 +119,7 @@ export async function hostSession(transport: Transport, code: string, name: stri
     setTimeout(() => link.close(), 1000)
   }
 
-  await transport.host(code, (link) => {
+  await retry(transport, () => transport.host(code, (link) => {
     link.onClose(() => drop(link.id))
     link.onMessage((raw) => {
       const m = parseGuestMsg(raw)
@@ -138,7 +138,7 @@ export async function hostSession(transport: Transport, code: string, name: stri
         sendDrawings(link.id)
       }
     })
-  })
+  }))
   sync()
 
   return {
@@ -176,7 +176,9 @@ export async function hostSession(transport: Transport, code: string, name: stri
 }
 
 /** Rejects with { why }, where why is a Refusal or a JoinError. */
-export async function joinSession(transport: Transport, code: string, name: string): Promise<Session> {
+export const joinSession = (transport: Transport, code: string, name: string): Promise<Session> => retry(transport, () => joinOnce(transport, code, name))
+
+async function joinOnce(transport: Transport, code: string, name: string): Promise<Session> {
   const link = await transport.join(code)
   const me = mirror()
   let myId = ''

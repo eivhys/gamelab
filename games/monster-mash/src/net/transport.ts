@@ -17,13 +17,27 @@ export interface Transport {
 }
 
 /**
- * The PeerJS broker introduces browsers and the STUN server tells each browser its public address.
+ * The PeerJS broker introduces browsers and a STUN server tells each browser its public address.
  * To support strict networks, add a TURN relay to iceServers.
  */
 export const PEER_OPTIONS: PeerOptions = {
-  config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] },
+  config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] },
 }
-const JOIN_TIMEOUT = 12_000
+const JOIN_TIMEOUT = 8_000
+const TRIES = 3
+
+/** The broker and the network drop a message now and then, so a failed connection gets a fresh start before the player sees an error. */
+export async function retry<T>(transport: Transport, connect: () => Promise<T>): Promise<T> {
+  for (let tried = 1; ; tried++) {
+    try {
+      return await connect()
+    } catch (e) {
+      if ((e as { why?: string }).why !== 'failed' || tried === TRIES) throw e
+      transport.close()
+      await new Promise((r) => setTimeout(r, tried * 1000))
+    }
+  }
+}
 
 function peerLink(conn: DataConnection): Link {
   const listeners: ((m: unknown) => void)[] = []

@@ -2,7 +2,7 @@ import { pickUpgrade, setReady, toggleClaim } from '../game/loot'
 import { addPlayer, backToLobby, block, closeCall, hitBoss, hurt, movePlayer, newGame, pickUp, removePlayer, startRun, step, swing, useCharm } from '../game/sim'
 import type { Game, GameEvent, Look, Rng, Vec } from '../game/types'
 import { type GuestMsg, type HostMsg, type Refusal, VERSION, parseGuestMsg } from './protocol'
-import type { Link, Transport } from './transport'
+import { type Link, type Transport, retry } from './transport'
 
 const SILENCE = 5
 /** A computer that wakes from sleep must not skip the fight ahead. */
@@ -98,7 +98,7 @@ export async function hostSession(transport: Transport, code: string, look: Look
     setTimeout(() => link.close(), 1000)
   }
 
-  await transport.host(code, (link) => {
+  await retry(transport, () => transport.host(code, (link) => {
     link.onClose(() => drop(link.id))
     link.onMessage((raw) => {
       const m = parseGuestMsg(raw)
@@ -120,7 +120,7 @@ export async function hostSession(transport: Transport, code: string, look: Look
         link.send(state())
       }
     })
-  })
+  }))
 
   return {
     myId,
@@ -146,7 +146,9 @@ export async function hostSession(transport: Transport, code: string, look: Look
 }
 
 /** Rejects with { why }, where why is a Refusal or a JoinError. */
-export async function joinSession(transport: Transport, code: string, look: Look): Promise<Session> {
+export const joinSession = (transport: Transport, code: string, look: Look): Promise<Session> => retry(transport, () => joinOnce(transport, code, look))
+
+async function joinOnce(transport: Transport, code: string, look: Look): Promise<Session> {
   const link = await transport.join(code)
   const eventListeners: ((l: GameEvent[]) => void)[] = []
   const endListeners: ((why: 'host-left') => void)[] = []

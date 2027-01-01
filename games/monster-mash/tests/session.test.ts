@@ -213,3 +213,16 @@ test('guests get the game, but not the list the host checks hits against', async
   expect(guests[0].game().boss.recent).toEqual([])
   expect(host.game().boss.recent).toEqual([attack])
 })
+
+test('a dropped connection is tried again, but not forever', async () => {
+  const { transport } = await room(0)
+  let drops = 1
+  const flaky: Transport = {
+    ...transport,
+    close() {},
+    join: (code) => (drops-- > 0 ? Promise.reject({ why: 'failed' }) : transport.join(code)),
+  }
+  expect((await joinSession(flaky, 'code', look('G1'))).isHost).toBe(false)
+  drops = Infinity
+  await expect(joinSession(flaky, 'code', look('G1'))).rejects.toEqual({ why: 'failed' })
+})

@@ -156,3 +156,16 @@ test('undo, clear, and undoing a clear', () => {
   while (applyOp(s, ink(...Array(400).fill(5)))) n++
   expect(n).toBeLessThan(200)
 })
+
+test('a dropped connection is tried again, but not forever', async () => {
+  const { transport } = await room(1)
+  let drops = 1
+  const flaky: Transport = {
+    ...transport,
+    close() {},
+    join: (code) => (drops-- > 0 ? Promise.reject({ why: 'failed' }) : transport.join(code)),
+  }
+  expect((await joinSession(flaky, 'code', 'P1')).isHost).toBe(false)
+  drops = Infinity
+  await expect(joinSession(flaky, 'code', 'P1')).rejects.toEqual({ why: 'failed' })
+})

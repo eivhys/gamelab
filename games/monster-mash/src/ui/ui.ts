@@ -35,7 +35,7 @@ const PROBLEMS: Record<Problem, string> = {
   started: 'This run has already started.',
   version: 'Your version is out of date. Refresh the page.',
   'not-found': 'Room not found. Check the link.',
-  failed: "Couldn't connect. A strict network might be blocking direct connections.",
+  failed: "Couldn't connect. Check that the host's tab is still open, then reload this page.",
 }
 const ITEMS: Record<ItemKind, { name: string; text: string }> = {
   whip: { name: 'Tail whip', text: 'Slash. A wide sweep that clears a whole crowd and makes the boss come after you. Good against tails.' },
