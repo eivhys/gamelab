@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { type Op, type Stroke, applyOp, toOps } from '../src/drawing'
 import { parseGuestMsg } from '../src/protocol'
 import { type Session, hostSession, joinSession } from '../src/session'
-import type { Link, Transport } from '../src/transport'
+import { PEER_OPTIONS, type Link, type Transport } from '../src/transport'
 
 /** Connects sessions in memory, with JSON copies as on a real connection. */
 function memory() {
@@ -155,6 +155,12 @@ test('undo, clear, and undoing a clear', () => {
   let n = 0
   while (applyOp(s, ink(...Array(400).fill(5)))) n++
   expect(n).toBeLessThan(200)
+})
+
+test('ICE config keeps a TURN relay, because PeerJS drops its defaults when config is set', () => {
+  const servers: RTCIceServer[] = PEER_OPTIONS.config?.iceServers ?? []
+  const urls = servers.flatMap((s) => s.urls).flat()
+  expect(urls.some((u) => String(u).startsWith('turn:'))).toBe(true)
 })
 
 test('a dropped connection is tried again, but not forever', async () => {

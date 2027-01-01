@@ -93,7 +93,7 @@ Every health, damage, and timing number is in `src/game/config.ts`.
 
 ## If someone can't connect
 
-Strict networks can block direct connections. To fix that, add a TURN relay to `PEER_OPTIONS` in `src/net/transport.ts`.
+The game tries a direct connection first, then the PeerJS TURN relay in `PEER_OPTIONS` in `src/net/transport.ts`. A network that blocks both still cannot join.
 
 ## Credits
 

@@ -17,13 +17,19 @@ export interface Transport {
 }
 
 /**
- * The PeerJS broker introduces browsers and a STUN server tells each browser its public address.
- * To support strict networks, add a TURN relay to iceServers.
+ * PeerJS replaces its whole ICE config when `config` is set, so STUN and TURN both have to be listed.
+ * Without TURN, two players who cannot reach each other directly never finish joining.
  */
 export const PEER_OPTIONS: PeerOptions = {
-  config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] },
+  config: {
+    iceServers: [
+      { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+      { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+    ],
+    sdpSemantics: 'unified-plan',
+  },
 }
-const JOIN_TIMEOUT = 8_000
+const JOIN_TIMEOUT = 12_000
 const TRIES = 3
 
 /** The broker and the network drop a message now and then, so a failed connection gets a fresh start before the player sees an error. */
@@ -43,19 +49,22 @@ function peerLink(conn: DataConnection): Link {
   const listeners: ((m: unknown) => void)[] = []
   const emit = (m: unknown) => listeners.forEach((f) => f(m))
   // PeerJS only offers reliable delivery, so positions use an extra channel on the same connection.
-  const fast = conn.peerConnection.createDataChannel('fast', { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 })
-  fast.onmessage = (e) => {
-    try {
-      emit(JSON.parse(e.data))
-    } catch {
-      // Not JSON, so not from this game.
+  const pc = conn.peerConnection
+  const fast = pc?.createDataChannel('fast', { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 })
+  if (fast) {
+    fast.onmessage = (e) => {
+      try {
+        emit(JSON.parse(e.data))
+      } catch {
+        // Not JSON, so not from this game.
+      }
     }
   }
   conn.on('data', emit)
   return {
     id: conn.connectionId,
     send(m, isFast) {
-      if (isFast && fast.readyState === 'open') fast.send(JSON.stringify(m))
+      if (isFast && fast?.readyState === 'open') fast.send(JSON.stringify(m))
       else if (conn.open) void conn.send(m)
     },
     onMessage: (f) => void listeners.push(f),
@@ -71,8 +80,20 @@ export function peerTransport(): Transport {
     host: (code, onLink) =>
       new Promise((resolve, reject) => {
         const p = (peer = new Peer(peerId(code), PEER_OPTIONS))
-        p.on('open', () => resolve())
-        p.on('error', () => reject({ why: 'failed' }))
+        let opened = false
+        const timer = setTimeout(() => {
+          if (!opened) reject({ why: 'failed' })
+        }, JOIN_TIMEOUT)
+        p.on('open', () => {
+          opened = true
+          clearTimeout(timer)
+          resolve()
+        })
+        p.on('error', () => {
+          if (opened) return
+          clearTimeout(timer)
+          reject({ why: 'failed' })
+        })
         // Losing the broker doesn't affect connected players, but new ones need it.
         p.on('disconnected', () => setTimeout(() => !p.destroyed && p.disconnected && p.reconnect(), 2000))
         p.on('connection', (conn) => conn.on('open', () => onLink(peerLink(conn))))
@@ -80,7 +101,10 @@ export function peerTransport(): Transport {
     join: (code) =>
       new Promise((resolve, reject) => {
         const p = (peer = new Peer(PEER_OPTIONS))
+        let settled = false
         const fail = (why: JoinError) => {
+          if (settled) return
+          settled = true
           clearTimeout(timer)
           reject({ why })
         }
@@ -88,7 +112,11 @@ export function peerTransport(): Transport {
         p.on('error', (e) => fail(e.type === 'peer-unavailable' ? 'not-found' : 'failed'))
         p.on('open', () => {
           const conn = p.connect(peerId(code), { reliable: true, serialization: 'json' })
+          if (!conn) return fail('failed')
+          conn.on('error', () => fail('failed'))
           conn.on('open', () => {
+            if (settled) return
+            settled = true
             clearTimeout(timer)
             resolve(peerLink(conn))
           })

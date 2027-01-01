@@ -27,7 +27,7 @@ One player hosts from their browser and everyone else connects directly to it. T
 - The words are in `src/words.ts`, and the timings are in `CFG` in `src/game.ts`.
 - When you change the messages, raise `VERSION` in `src/protocol.ts`.
 
-Strict networks can block direct connections. To fix that, add a TURN relay to `PEER_OPTIONS` in `src/transport.ts`.
+The game tries a direct connection first, then the PeerJS TURN relay in `PEER_OPTIONS` in `src/transport.ts`. A network that blocks both still cannot join.
 
 ## Credits
 

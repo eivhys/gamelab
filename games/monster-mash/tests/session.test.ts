@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { GameEvent } from '../src/game/types'
 import { VERSION } from '../src/net/protocol'
 import { hostSession, joinSession, newRoomCode } from '../src/net/session'
-import type { Link, Transport } from '../src/net/transport'
+import { PEER_OPTIONS, type Link, type Transport } from '../src/net/transport'
 
 const look = (name: string, hat = 0) => ({ name, hat, outfit: 0, weapon: 0 })
 const rng = () => 0.5
@@ -212,6 +212,12 @@ test('guests get the game, but not the list the host checks hits against', async
   expect(guests[0].game().stage).toBe(0)
   expect(guests[0].game().boss.recent).toEqual([])
   expect(host.game().boss.recent).toEqual([attack])
+})
+
+test('ICE config keeps a TURN relay, because PeerJS drops its defaults when config is set', () => {
+  const servers: RTCIceServer[] = PEER_OPTIONS.config?.iceServers ?? []
+  const urls = servers.flatMap((s) => s.urls).flat()
+  expect(urls.some((u) => String(u).startsWith('turn:'))).toBe(true)
 })
 
 test('a dropped connection is tried again, but not forever', async () => {
